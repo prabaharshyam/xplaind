@@ -1,0 +1,159 @@
+---
+id: transformer-block-in-depth
+level: P3
+tier: expert
+theme: llm
+title: "The transformer block in depth: residuals, norms and feed-forward layers"
+outcome: "Trace one token through a transformer block, explain residual connections, pre-norm and RMSNorm, the gated feed-forward layer, count a model's parameters from its shape, and estimate its compute per token."
+answer: "Each block reads from and writes back to a residual stream: attention mixes information across tokens, a feed-forward layer transforms each token, and normalisation keeps the numbers stable."
+why_it_matters: "Model cards list layers, hidden size and heads; experts can turn those into parameters, memory, compute per token and a sense of what each part does. That is how you compare models, debug fine-tunes and reason about cost."
+hours: 4
+gap_tags: []
+primary_resource: illustrated-transformer
+alternates: [dlai-how-transformer-llms-work, intro-to-llms-karpathy]
+format: deep
+key_terms: [transformer, attention, next-token-prediction]
+check:
+  type: mcq
+  question_ids: [transformer-block-in-depth-1, transformer-block-in-depth-2, transformer-block-in-depth-3]
+flashcards:
+  - q: "What is the residual stream?"
+    a: "The running vector for each token that every block reads from and adds its output back to. Each layer writes small updates instead of replacing the representation."
+  - q: "Why do residual connections help deep networks train?"
+    a: "Gradients can flow straight back through the additions, so very deep stacks still learn, and each layer only needs to learn a correction."
+  - q: "What is pre-norm?"
+    a: "Normalising the input to each sub-layer (attention, feed-forward) rather than the output. It makes deep transformers train more stably and is standard in current models."
+  - q: "How does RMSNorm differ from LayerNorm?"
+    a: "RMSNorm only divides by the root mean square and applies a learned scale; it skips subtracting the mean and the bias. It is cheaper and works as well in practice."
+  - q: "What does the feed-forward layer do?"
+    a: "Transforms each token on its own: expands to a wider hidden size, applies a non-linearity, and projects back. Most of a model's parameters are here."
+  - q: "What is SwiGLU?"
+    a: "A gated feed-forward layer: one projection passes through a SiLU (Swish) activation and multiplies another projection element by element, then a third projects back. It uses three matrices instead of two."
+  - q: "Roughly how many parameters does one standard block have?"
+    a: "About 12 × d² for hidden size d with a 4× feed-forward: 4d² for attention (Q, K, V, output) and 8d² for the feed-forward layer."
+  - q: "How much compute does a forward pass take per token?"
+    a: "About 2 floating-point operations per parameter (one multiply and one add), so roughly 2N FLOPs per token for N parameters, plus attention's cost that grows with context."
+exercise:
+  title: "Count a 7B model"
+  setup: "A model card says: 32 layers, hidden size 4,096, 32 attention heads, a SwiGLU feed-forward with inner size 11,008, a vocabulary of 32,000 tokens, separate input and output embedding matrices, RMSNorm before each sub-layer and at the end."
+  questions:
+    - q: "How many parameters are in one block's attention and feed-forward layers?"
+      a: "Attention: 4 × 4,096² ≈ 67.1 million. SwiGLU: 3 × 4,096 × 11,008 ≈ 135.3 million. With two RMSNorm scales (8,192), about 202.4 million per block."
+    - q: "What is the total?"
+      a: "32 × 202.4 million ≈ 6.48 billion in blocks, plus 2 × 32,000 × 4,096 ≈ 262 million for the embeddings and a final norm: about 6.74 billion."
+    - q: "How much memory do the weights need in 16-bit?"
+      a: "About 6.74 billion × 2 bytes ≈ 13.5 GB."
+    - q: "Roughly how many FLOPs does one token's forward pass take?"
+      a: "About 2 × 6.74 billion ≈ 13.5 GFLOPs, plus attention over the context."
+ask:
+  - "What happens inside one transformer block?"
+  - "How do I count a model's parameters from its config?"
+  - "Why do modern models use RMSNorm and SwiGLU?"
+explain_in_interview:
+  answer: "A transformer is a stack of blocks around a residual stream: each token's vector is read by every block and each block adds its output back. Inside a block, pre-norm RMSNorm feeds multi-head attention, which mixes information across tokens, and then another RMSNorm feeds a feed-forward layer, usually SwiGLU, which transforms each token on its own and holds most of the parameters. From the shape you can count parameters, roughly 12 d squared per block for a 4x feed-forward plus embeddings, which gives memory, and about 2 FLOPs per parameter per token for compute."
+  follow_up: "Where are most of a transformer's parameters?"
+  follow_up_answer: "In the feed-forward layers: about two thirds of each block with a 4x expansion. Attention projections are about a third, and embeddings matter mostly in small models or with very large vocabularies."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A transformer language model is a stack of identical **blocks**. Tokens enter as embedding vectors, pass through every block, and the final vectors are turned into next-token probabilities. Attention, covered in the previous lesson, is one half of each block. This lesson covers the rest: the residual stream that connects everything, normalisation that keeps it stable, and the feed-forward layer that holds most of the parameters.
+
+```flow
+title: One block, for one token
+Residual stream in -> RMSNorm 1
+RMSNorm 1 -> Multi-head attention | mixes across tokens
+Multi-head attention -[add]-> Residual stream mid
+Residual stream mid -> RMSNorm 2
+RMSNorm 2 -> Feed-forward, SwiGLU | each token on its own
+Feed-forward, SwiGLU -[add]-> Residual stream out
+```
+
+## How it works
+
+### The residual stream
+
+Each token has a vector of size d (the hidden size) that flows through the model. Every sub-layer reads it and **adds** its result back, rather than replacing it: `x = x + Attention(Norm(x))`, then `x = x + FeedForward(Norm(x))`. The stream is the model's working memory for that token; each layer writes small updates to it.
+
+### Normalisation
+
+Without normalisation, the scale of the numbers drifts as layers add to the stream, and training becomes unstable. Current models normalise the input to each sub-layer (**pre-norm**) with **RMSNorm**: divide the vector by its root mean square and multiply by a learned scale. A final norm is applied before the output layer.
+
+### The feed-forward layer
+
+Attention moves information between tokens; the feed-forward layer processes each token on its own. A classic version expands the vector to 4d, applies a non-linearity and projects back to d. Most current models use **SwiGLU**: two projections up (one through a SiLU activation, used as a gate multiplying the other element by element) and one down. To keep parameters similar to a 4× layer, the inner size is usually about 8/3 × d.
+
+### From vectors to tokens
+
+After the last block, a final norm and an output matrix (often called the unembedding or language-model head) turn each vector into one score per vocabulary token; softmax gives the next-token probabilities.
+
+## Under the hood
+
+### Counting parameters
+
+| Part | Parameters | For d = 4,096 |
+| --- | --- | --- |
+| Attention: Q, K, V and output projections | 4d² (with full multi-head attention) | 67.1 million |
+| Feed-forward, 4× classic | 8d² | 134.2 million |
+| Feed-forward, SwiGLU with inner size f | 3 × d × f | 135.3 million for f = 11,008 |
+| Norms | 2d per block | 8,192 |
+| Embeddings (input, and output if separate) | V × d each | 131 million each for V = 32,000 |
+
+Grouped-query attention shrinks the K and V projections; very large vocabularies make the embeddings a large share of small models.
+
+### Compute per token
+
+A forward pass does about one multiply and one add per parameter for each token: roughly **2N FLOPs per token** for N parameters, plus attention's own cost, which grows with context length. Training costs about three times the forward pass (forward plus backward), about 6N FLOPs per training token, the basis of compute estimates for training runs.
+
+### Why these choices
+
+- **Residuals** let gradients flow back through additions, so stacks of dozens of layers train.
+- **Pre-norm** keeps the residual stream's scale under control and trains more stably than normalising after each sub-layer.
+- **RMSNorm** drops the mean subtraction and bias of LayerNorm with little or no loss, and is cheaper.
+- **SwiGLU's gate** lets each hidden unit decide how much of its value to pass, which improved quality at the same parameter count in the experiments that introduced it.
+
+## A worked example
+
+A model card: 32 layers, hidden size 4,096, 32 heads, SwiGLU with inner size 11,008, vocabulary 32,000, separate input and output embeddings, RMSNorm.
+
+1. **Per block.** Attention 4 × 4,096² ≈ 67.1 million; SwiGLU 3 × 4,096 × 11,008 ≈ 135.3 million; norms 8,192. About 202.4 million.
+2. **All blocks.** 32 × 202.4 million ≈ 6.48 billion.
+3. **Embeddings.** 2 × 32,000 × 4,096 ≈ 262 million, plus a final norm of 4,096.
+4. **Total.** About 6.74 billion: what is published for this shape of model (the original LLaMA 7B).
+5. **Memory.** In 16-bit, about 13.5 GB of weights; in 4-bit, about 3.4 GB plus scales.
+6. **Compute.** About 13.5 GFLOPs per token forward. A 1,000-token answer is about 13.5 TFLOPs, before attention over the context.
+
+## How it fails in production
+
+- **Wrong memory estimates** from counting attention and forgetting the feed-forward layers or untied embeddings.
+- **Assuming all "7B" models cost the same:** vocabulary size, KV heads and context change memory and speed.
+- **Fine-tuning instabilities** from too-high learning rates, often first visible as exploding values in the residual stream and norms.
+- **Precision issues:** some norms and the final layers are sensitive to low precision; quantising them aggressively can hurt more than elsewhere.
+
+## Common mistakes
+
+- **Thinking attention holds most of the parameters.** The feed-forward layers usually do.
+- **Treating the residual stream as layer-by-layer replacement.** Layers add to it.
+- **Ignoring embeddings in small models** with large vocabularies.
+- **Using parameters alone to estimate speed,** forgetting attention's context cost and memory bandwidth.
+
+## Original sources
+
+- Vaswani and others, *Attention Is All You Need* (NeurIPS 2017): the transformer block.
+- He and others, *Deep Residual Learning for Image Recognition* (CVPR 2016): residual connections.
+- Xiong and others, *On Layer Normalization in the Transformer Architecture* (ICML 2020): why pre-norm trains more stably.
+- Zhang and Sennrich, *Root Mean Square Layer Normalization* (NeurIPS 2019): RMSNorm.
+- Shazeer, *GLU Variants Improve Transformer* (2020): SwiGLU and the 8/3 inner size.
+- Touvron and others, *LLaMA: Open and Efficient Foundation Language Models* (2023): a widely copied combination of pre-norm RMSNorm, SwiGLU and rotary positions.
+
+## Practice
+
+1. Do this module's drill, "Whole contracts in the prompt", and note which costs are per parameter and which grow with context.
+2. Take the configuration of an open model you use and count its parameters from layers, hidden size, feed-forward size, heads and vocabulary; compare with the published number.
+3. Compute its weight memory in 16-bit, 8-bit and 4-bit, and its forward FLOPs per token.
+4. In the playground, write RMSNorm and a SwiGLU feed-forward for a small vector and check the shapes.
+
+**You are done when you can** trace a token through a block, explain each part's job, count a model's parameters from its configuration, and estimate its memory and compute per token.

@@ -1,0 +1,165 @@
+---
+id: multi-tenant-llm-platforms
+level: P3
+tier: expert
+theme: ops
+title: "Multi-tenant LLM platforms: isolation, fair share and cost per customer"
+outcome: "Design an LLM platform shared by many customers or teams: isolate their data, prompts and caches, share provider rate limits fairly with weighted token buckets, set quotas and budgets per plan, and attribute cost to each tenant."
+answer: "A multi-tenant platform shares models and provider limits across customers while keeping each one's data, caches and budgets apart, and giving each a fair, predictable share of capacity."
+why_it_matters: "Most AI products serve many customers from one set of model accounts. Without isolation one tenant can see another's data; without fair share one batch job can slow everyone; without cost attribution you cannot tell which customers lose you money."
+hours: 4
+gap_tags: []
+primary_resource: litellm-gateway
+alternates: [claude-rate-limits, anthropic-deploying-enterprise]
+format: deep
+key_terms: [rate-limit, budget-limit, semantic-cache, llm-gateway]
+check:
+  type: mcq
+  question_ids: [multi-tenant-llm-platforms-1, multi-tenant-llm-platforms-2, multi-tenant-llm-platforms-3]
+flashcards:
+  - q: "What is a tenant?"
+    a: "A customer, team or workspace whose data, settings, limits and bills are kept separate from others on a shared platform."
+  - q: "What is the noisy-neighbour problem?"
+    a: "One tenant's heavy use, such as a batch job, uses up shared capacity like a provider's tokens-per-minute limit, so other tenants see errors or slow responses."
+  - q: "How does a token bucket limit a tenant?"
+    a: "The bucket holds up to a set number of tokens and refills at a steady rate. Each request takes its token count from the bucket; when it is empty, requests wait or are refused. It allows short bursts and caps the average."
+  - q: "What is weighted fair share?"
+    a: "Dividing a shared limit between active tenants in proportion to weights, such as plan tier. Capacity an idle tenant does not use goes to the busy ones."
+  - q: "Why must cache keys include the tenant?"
+    a: "A response or semantic cache shared across tenants can return one tenant's answer, with their data in it, to another tenant who asks a similar question."
+  - q: "How do you attribute model cost to a tenant?"
+    a: "Tag every model call with tenant and feature, record input, output and cached tokens and the model, and price them with a dated price table."
+  - q: "What is the difference between a rate limit and a quota?"
+    a: "A rate limit caps speed (tokens or requests per minute). A quota or budget caps the total over a period (tokens or money per month)."
+  - q: "Where must tenant isolation be enforced?"
+    a: "Everywhere data is stored or reused: the database (row-level security), vector index namespaces or filters, caches, logs, fine-tuned models and prompts. Not only in the app's code."
+exercise:
+  title: "Share a provider limit across 40 tenants"
+  setup: "Your platform has one provider account with an illustrative limit of 2,000,000 tokens a minute. You have 4 enterprise tenants with weight 4 and 36 standard tenants with weight 1. An average request uses 2,500 tokens. The illustrative blended price is $4 per million tokens (an example figure, not a quote; check current prices and their date)."
+  questions:
+    - q: "When every tenant is busy, what is each tenant's fair share?"
+      a: "Total weight is 4 × 4 + 36 = 52. A standard tenant gets 2,000,000 ÷ 52 ≈ 38,500 tokens a minute; an enterprise tenant gets four times that, about 153,800."
+    - q: "How many average requests a minute is a standard tenant's share?"
+      a: "38,500 ÷ 2,500 ≈ 15 requests a minute when everyone is busy; more when others are idle, because unused share is redistributed."
+    - q: "What refill rate does a standard tenant's token bucket need?"
+      a: "38,500 tokens a minute is about 641 tokens a second, with a bucket size that allows a short burst, such as 100,000 tokens."
+    - q: "A standard tenant on a $500-a-month plan used 300 million tokens. Did they make money?"
+      a: "No: 300 million × $4 per million = $1,200 of model cost against $500 of revenue, a loss of $700 before other costs. The plan needs a monthly token quota."
+ask:
+  - "How do I stop one customer slowing down everyone?"
+  - "How do I keep tenants' data apart in an LLM app?"
+  - "How do I know which customers are profitable?"
+explain_in_interview:
+  answer: "I treat the tenant as a first-class field on every request. Isolation: tenant ID in every database row with row-level security, in vector index namespaces, in every cache key and in logs. Fairness: the provider's tokens-per-minute limit is shared, so each tenant gets a token bucket and active tenants share capacity by weighted fair share, with plan tiers as weights. Cost: every call is tagged with tenant and feature and priced from a dated table, so I can see margin per customer and set quotas per plan."
+  follow_up: "A large customer's nightly batch job makes daytime users of other customers time out. What do you change?"
+  follow_up_answer: "Give each tenant a token bucket and weighted fair share of the provider limit, move batch work to a lower-priority queue or a batch API, and reserve headroom for interactive traffic. Alert when any tenant uses more than its share for long."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A **multi-tenant** LLM platform serves many customers, teams or workspaces (tenants) from shared model accounts, shared gateways and shared infrastructure. Sharing is what makes it affordable, but it creates three problems that a single-customer app does not have: one tenant's data must never reach another, one tenant's load must not starve the rest, and each tenant's cost must be known so plans and prices make sense.
+
+```flow
+title: One request through a multi-tenant gateway
+Request with tenant ID -> Authenticate tenant
+Authenticate tenant -> Tenant policy | model, quota, data rules
+Tenant policy -> Token bucket | fair share of provider limit
+Token bucket -> Tenant-scoped cache and retrieval
+Tenant-scoped cache and retrieval -> Model provider
+Model provider -> Usage record | tokens, cost, tenant, feature
+```
+
+## How it works
+
+### Isolation
+
+The tenant ID travels with every request and is checked at every place data is stored or reused:
+
+- **Database:** row-level security on every table with tenant data, so a bug in app code cannot read another tenant's rows.
+- **Retrieval:** a separate vector index namespace per tenant, or a mandatory tenant filter applied by the server, never by the model.
+- **Caches:** the tenant ID is part of every response cache and semantic cache key.
+- **Logs and traces:** tagged with tenant so they can be filtered, retained and deleted per tenant.
+- **Custom models and prompts:** a tenant's fine-tune or prompt is loaded only for that tenant.
+
+### Fair share of shared limits
+
+Provider accounts have limits in requests and tokens per minute. Without control, the first tenant to send a burst uses the whole limit. The usual design:
+
+1. A **token bucket** per tenant: a maximum size (the burst) and a refill rate (the sustained share).
+2. **Weighted fair share** between active tenants, with weights from their plan, so the shared limit is divided in proportion and idle tenants' share goes to busy ones.
+3. **Priority classes:** interactive requests ahead of batch work, and batch jobs moved to a provider batch API where one exists.
+4. **Headroom:** keep part of the limit unallocated for bursts and retries.
+
+### Quotas, budgets and plans
+
+Rate limits cap speed; **quotas** cap the total over a month. Each plan has a token or money quota, soft warnings before it is reached, and a defined behaviour after: block, slow down, switch to a cheaper model, or bill overage.
+
+### Cost attribution
+
+Every model call writes a usage record: tenant, feature, model, input tokens, output tokens, cached tokens and the price-table version (with its check date). Summed per tenant per month and set against revenue, this gives margin per customer.
+
+## Under the hood
+
+### Fair share in numbers
+
+| Situation | Standard tenant (weight 1) | Enterprise tenant (weight 4) |
+| --- | --- | --- |
+| All 40 tenants busy, limit 2,000,000 tokens a minute | about 38,500 tokens a minute | about 153,800 tokens a minute |
+| Requests a minute at 2,500 tokens each | about 15 | about 61 |
+| Token bucket refill | about 641 tokens a second | about 2,564 tokens a second |
+| Only this tenant busy | up to the whole limit, less headroom | up to the whole limit, less headroom |
+
+The scheduler is **work-conserving**: shares only bind when tenants compete. A tenant's bucket size decides how big a burst it can send before it is held to its share.
+
+### Where cross-tenant leaks happen
+
+The model itself does not leak between requests; the systems around it do. The common paths are a shared semantic cache, a retrieval query missing its tenant filter, a prompt template that includes another tenant's examples, logs shown in a support tool without a tenant check, and a fine-tune trained on several tenants' data without their consent.
+
+### Per-tenant configuration
+
+Larger customers often need their own settings: model choices, data residency (which region processes their data), retention periods, guardrail strictness, and bring-your-own provider keys so usage bills to their own account. Keep these as tenant policy read by the gateway, not as code branches.
+
+## A worked example
+
+A platform has 40 tenants on one provider account with an illustrative limit of 2,000,000 tokens a minute: 4 enterprise tenants with weight 4, 36 standard tenants with weight 1. Prices here are illustrative, at a blended $4 per million tokens (an example figure, not a quote; check current prices and their date).
+
+1. **The incident.** One standard tenant starts a nightly re-summarise job at 1.5 million tokens a minute. Daytime users in other time zones see rate-limit errors.
+2. **Fair share.** Total weight is 52. With everyone busy, a standard tenant's share is about 38,500 tokens a minute (about 15 average requests) and an enterprise tenant's about 153,800.
+3. **Buckets.** Each standard tenant gets a bucket refilling at about 641 tokens a second with a 100,000-token burst. The batch job is moved to a low-priority queue that only uses spare capacity, and to the provider's batch API.
+4. **Cost per tenant.** Usage records show median monthly use of 10 million tokens ($40) on a $500 plan, but the batch tenant used 300 million tokens ($1,200), a $700 loss.
+5. **Plans.** The standard plan gets a 100-million-token monthly quota with warnings at 80%, and heavy users are offered a plan priced for their use.
+
+## How it fails in production
+
+- **Cross-tenant data in answers** from a semantic cache keyed only on the question.
+- **Missing tenant filters** in retrieval, often in a new code path or an admin tool.
+- **Noisy neighbours** taking the provider's limit, showing up as rate-limit errors for unrelated customers.
+- **Silent losses** from a few heavy tenants on flat-price plans, found only at the monthly invoice.
+- **Retry storms:** a client retrying immediately on rate-limit errors uses up its bucket and the shared limit faster.
+- **Deletion gaps:** a tenant leaves, but their data stays in caches, logs, vector indexes or a fine-tuned model.
+
+## Common mistakes
+
+- **Enforcing isolation only in application code** instead of in the database and index.
+- **One global rate limit** with no per-tenant share.
+- **Flat-price plans with no quota** for a cost that grows with use.
+- **Pricing usage with today's price table** instead of the price in force, with its date, when the call was made.
+
+## Original sources
+
+- Demers, Keshav and Shenker, *Analysis and Simulation of a Fair Queueing Algorithm* (SIGCOMM 1989): fair queueing, the basis of weighted fair share.
+- Turner, *New Directions in Communications* (IEEE Communications Magazine, 1986): the token bucket idea as the "leaky bucket" rate controller.
+- PostgreSQL documentation, *Row Security Policies*: enforcing tenant isolation in the database.
+- Anthropic documentation, *Rate limits*: how provider limits on requests and tokens per minute work.
+
+## Practice
+
+1. Do this module's drill, "The outage that took down five features", and note which fixes also protect tenants from each other.
+2. Design token buckets for your own tenants: weights, refill rate and burst size from your provider limit.
+3. List every place your system stores or reuses tenant data, and check that each one enforces the tenant ID outside the app code.
+4. Build a usage report: cost per tenant per month against revenue, and find the least profitable tenants.
+
+**You are done when you can** isolate tenants at every storage and cache layer, share provider limits fairly with weighted token buckets, set quotas per plan, and show margin per customer.

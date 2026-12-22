@@ -179,6 +179,29 @@ test("the finished GenAI modules show all their expert lessons (EX-11)", async (
     "fine-tuning-data-quality",
     "distillation-in-depth",
     "reasoning-model-training",
+    "attention-mechanics",
+    "transformer-block-in-depth",
+    "tokenisation-in-depth",
+    "long-context-in-depth",
+    "llm-gateway-routing",
+    "multi-tenant-llm-platforms",
+    "llm-observability-in-depth",
+    "llm-incident-response",
+  ])
+    await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
+});
+
+test("the AI Engineer modules show all their expert lessons (EX-11)", async ({ page }) => {
+  await page.goto("/roadmap/ai-engineer");
+  const track = page.getByRole("region", { name: "Expert track" });
+  for (const id of [
+    "ai-system-architecture",
+    "agent-workflows-durable",
+    "ai-security-architecture",
+    "ai-release-engineering",
+    "ai-unit-economics",
+    "capacity-and-pricing-plans",
+    "ai-spend-forecasting",
   ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });

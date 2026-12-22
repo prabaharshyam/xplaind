@@ -1,0 +1,167 @@
+---
+id: llm-incident-response
+level: P3
+tier: expert
+theme: ops
+title: "LLM incident response: outages, quality drops, cost blow-ups and safety incidents"
+outcome: "Classify LLM incidents and their severity, mitigate first with kill switches, fallbacks, version pins and budgets, run the response with clear roles and updates, and turn each incident into a blameless postmortem and a regression test."
+answer: "LLM incidents include outages, but also silent quality drops, runaway costs and harmful or leaking outputs. Respond by mitigating first, then finding the cause, then adding a test so it cannot recur."
+why_it_matters: "The worst LLM incidents do not page anyone: a model update quietly worsens answers, an agent loop multiplies the bill, or a prompt injection leaks data. Experts prepare the switches, runbooks and roles in advance and keep incidents short."
+hours: 4
+gap_tags: []
+primary_resource: google-sre-incidents
+alternates: [sre-postmortem-culture, ai-incident-database]
+format: deep
+key_terms: [incident-response, runbook, fallback-model, budget-limit]
+check:
+  type: mcq
+  question_ids: [llm-incident-response-1, llm-incident-response-2, llm-incident-response-3]
+flashcards:
+  - q: "What kinds of incident are specific to LLM systems?"
+    a: "Silent quality regressions after a model or prompt change, runaway cost from loops or abuse, harmful or off-brand outputs, data leaks through prompt injection or caches, and provider outages or rate limits."
+  - q: "What is the first goal during an incident?"
+    a: "Mitigate: stop the harm with the fastest safe action, such as a kill switch, fallback, rollback or version pin. Finding the root cause comes after."
+  - q: "What is a kill switch?"
+    a: "A flag that turns a feature, tool or model path off at once without a deploy, with a safe fallback such as a canned message or a human handoff."
+  - q: "Why pin model versions?"
+    a: "So a provider's model update cannot change behaviour without your evaluations running first, and so you can roll back to a known version during an incident."
+  - q: "What roles does an incident need?"
+    a: "An incident commander who coordinates and decides, someone hands-on who works on mitigation, and a communications lead who updates users and stakeholders on a schedule."
+  - q: "What is a blameless postmortem?"
+    a: "A written review of what happened, why, and what will change, focused on systems and processes rather than who made a mistake, so people report problems openly."
+  - q: "What should every LLM incident add to your evaluations?"
+    a: "A regression case: the inputs that triggered the incident, with the expected behaviour, run before every model, prompt or code change."
+  - q: "How do budgets limit cost incidents?"
+    a: "Caps on steps and tokens per session, spend per tenant per day and spend per hour turn a runaway loop or abuse into a bounded cost and an alert."
+exercise:
+  title: "Contain a runaway agent loop"
+  setup: "An agent handles 100,000 sessions a day. A normal session runs 6 steps; step k sends 4,000 + 1,500 × (k − 1) tokens, as the conversation grows. A parsing bug makes 2% of sessions retry until the 50-step limit. The illustrative price is $3 per million tokens (an example figure, not a quote; check current prices and their date)."
+  questions:
+    - q: "How many tokens does a normal session use, and a looping one?"
+      a: "Normal: 6 × 4,000 + 1,500 × (0 + 1 + … + 5) = 46,500 tokens. Looping: 50 × 4,000 + 1,500 × (0 + … + 49) = 2,037,500 tokens, about 44 times as many."
+    - q: "What does the bug do to daily cost?"
+      a: "From 4.65 billion tokens ($13,950) to 98,000 × 46,500 + 2,000 × 2,037,500 ≈ 8.63 billion ($25,896) a day: up 86% from 2% of sessions."
+    - q: "Would a cost-per-hour alert at 1.5 times normal catch it?"
+      a: "Yes, in the first hour: cost goes from about $581 to about $1,079 an hour, 1.86 times normal. Found at the monthly invoice, it would cost about $358,000 extra."
+    - q: "What does capping sessions at 15 steps do before the bug is fixed?"
+      a: "A looping session stops at 60,000 + 1,500 × 105 = 217,500 tokens, so daily use falls to about 4.99 billion tokens ($14,976), 7% above normal."
+ask:
+  - "What is different about incidents in LLM systems?"
+  - "How should we respond to a quality regression?"
+  - "How do I protect against runaway AI costs?"
+explain_in_interview:
+  answer: "LLM incidents are wider than outages: silent quality drops, runaway costs, harmful outputs and data leaks often raise no error. So I prepare before they happen: pinned model versions, kill switches and fallbacks behind flags, step, token and spend budgets, and alerts on quality and cost per hour as well as errors. In an incident I name a commander, mitigate first by switching off, falling back or rolling back, update stakeholders on a schedule, then find the cause. The postmortem is blameless and every incident becomes a regression eval."
+  follow_up: "A provider silently updates a model and answers get worse. What do you do?"
+  follow_up_answer: "Mitigate by pinning the previous version or routing to a fallback model, confirm with the online eval scores, then run the offline suite on the new version, fix prompts if needed, and only move forward once it passes. Afterwards, pin versions so updates go through evaluation first."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An **incident** is any unplanned event that harms users, the business or safety and needs a coordinated response. LLM systems have the familiar kinds, outages and slowdowns, and several of their own that raise no errors at all: answers that quietly get worse, costs that multiply, outputs that are harmful or leak data. **Incident response** is the practice of detecting these quickly, limiting the damage, restoring service and learning so they do not recur.
+
+```flow
+title: The incident lifecycle
+Detect -> Triage | severity and incident commander
+Triage -> Mitigate | switch off, fall back, roll back
+Mitigate -> Communicate | updates on a schedule
+Communicate -> Resolve | find and fix the cause
+Resolve -> Postmortem | blameless, with actions
+Postmortem -> Regression eval | the incident becomes a test
+```
+
+## How it works
+
+### Kinds of LLM incident
+
+| Kind | How it shows | Fastest mitigation |
+| --- | --- | --- |
+| Provider outage or rate limits | Errors, timeouts, 429 responses | Fallback provider or model, shed batch traffic |
+| Latency spike | Time to first token and queue time rise | Shorter prompts, smaller model, shed load |
+| Quality regression | Online eval scores, user feedback, refusal rate | Pin previous model version, roll back prompt |
+| Cost blow-up | Cost per hour, tokens per session | Step and token caps, disable the feature |
+| Harmful or off-brand output | User reports, safety classifier flags | Kill switch, stricter filter, human review |
+| Data leak or prompt injection | Security reports, unusual tool calls | Disable the tool, revoke access, purge caches |
+
+### Preparing before the incident
+
+Most of the work happens before anything goes wrong:
+
+- **Pinned versions** of models and prompts, with a recorded last-known-good.
+- **Kill switches** behind feature flags for each feature, tool and model path, with safe fallbacks.
+- **Budgets:** steps and tokens per session, spend per tenant per day, spend per hour.
+- **Alerts** on quality, cost and safety signals, not only errors and latency.
+- **Runbooks:** for each kind of incident, the checks and switches in order, kept next to the dashboards.
+
+### Running the response
+
+1. **Declare** the incident and set a severity. Under-declaring is the more common mistake.
+2. **Assign roles:** an incident commander coordinates and decides; others work hands-on; one person writes updates to users and stakeholders on a fixed schedule.
+3. **Mitigate first.** Use the fastest safe action from the runbook. Do not debug the root cause while users are still affected if a switch can stop the harm.
+4. **Keep a timeline** of what was seen and done, with times.
+5. **Resolve** once the cause is understood and fixed, not just mitigated.
+
+## Under the hood
+
+### Severity
+
+| Severity | Example | Response |
+| --- | --- | --- |
+| 1 | Data exposed between customers; harmful output at scale; full outage | Page now, all hands, leadership and legal informed |
+| 2 | One major feature down or badly degraded; cost running at several times normal | Page now, commander assigned |
+| 3 | Partial degradation, small cost overrun, single harmful output | Working hours, tracked |
+
+Security and safety incidents also have legal duties: data protection laws can require notifying regulators and affected people within set times, so the runbook names who decides.
+
+### Why mitigate first
+
+Every minute of a cost or safety incident adds harm, and root causes in LLM systems can take days to find: a change in a provider's model, a rare input pattern, a tool returning odd data. Switches, pins and caps take seconds. The postmortem, not the incident call, is where the deep analysis happens.
+
+### Postmortems
+
+A **blameless postmortem** records the timeline, impact, causes and contributing factors, what went well and what did not, and actions with owners and dates. For LLM incidents, two actions are nearly always right: add the triggering inputs to the regression evaluation set, and add or tune the alert that should have caught it sooner.
+
+## A worked example
+
+An agent handles 100,000 sessions a day. Normal sessions run 6 steps; each step resends the growing conversation, 4,000 + 1,500 × (k − 1) tokens at step k. A release changes the tool-output format, and a parsing bug makes 2% of sessions retry until the 50-step limit. Prices are illustrative at $3 per million tokens (an example figure, not a quote; check current prices and their date).
+
+1. **Impact.** A normal session uses 46,500 tokens; a looping one 2,037,500. Daily use rises from 4.65 billion tokens ($13,950) to about 8.63 billion ($25,896): up 86% from 2% of sessions.
+2. **Detection.** The cost-per-hour alert, set at 1.5 times the same hour last week, fires in the first hour: $1,079 against $581. Without it, the overrun would surface on the monthly invoice, about $358,000 later.
+3. **Mitigation.** The commander lowers the step cap from 50 to 15 by flag. A looping session now stops at 217,500 tokens; daily use falls to about 4.99 billion ($14,976), 7% above normal. Looping sessions are handed to a human.
+4. **Resolution.** The parser is fixed and the release rolled forward; looping stops.
+5. **Postmortem.** Causes: no test for the new tool-output format, a 50-step cap far above need, and no per-session token budget. Actions: a regression case with the new format, a per-session token budget, a tokens-per-session alert at the 99th percentile, and the 15-step cap kept.
+
+## How it fails in production
+
+- **No owner:** several people debug in parallel and nobody switches anything off.
+- **Fixing forward under pressure:** a hurried prompt edit during an incident causes a second incident; roll back to last-known-good instead.
+- **Silent incidents** that run for weeks because only errors page anyone.
+- **Missing switches:** the only way to turn off a feature or tool is a deploy.
+- **Unpinned models:** a provider update changes behaviour and there is no previous version to return to.
+- **Postmortems without follow-through:** the same incident recurs because actions had no owner or date.
+
+## Common mistakes
+
+- **Treating quality drops as bugs for the backlog** rather than incidents with a severity.
+- **Hunting the root cause before mitigating.**
+- **Blaming the person** who shipped the change, which teaches people to hide problems.
+- **Not adding the incident to the evaluation set,** so the same failure can return unnoticed.
+
+## Original sources
+
+- Beyer and others, *Site Reliability Engineering* (O'Reilly, 2016), *Managing Incidents* and *Postmortem Culture: Learning from Failure*.
+- Beyer and others, *The Site Reliability Workbook* (O'Reilly, 2018), *Incident Response*.
+- Allspaw, *Blameless PostMortems and a Just Culture* (Etsy, 2012).
+- McGregor, *Preventing Repeated Real World AI Failures by Cataloging Incidents: The AI Incident Database* (AAAI 2021).
+- Greshake and others, *Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection* (AISec 2023): a class of LLM security incident.
+
+## Practice
+
+1. Do this module's drill, "The outage that took down five features", and write the timeline and postmortem actions as if you ran it.
+2. Write a one-page runbook for a quality regression in your own system: signals, checks, switches, who decides.
+3. List every kill switch, version pin and budget your system has; add the missing ones for your riskiest feature.
+4. Run a tabletop exercise: one person plays a provider update that worsens answers, the rest respond using only your dashboards and runbook.
+
+**You are done when you can** classify an LLM incident and its severity, mitigate it with prepared switches and caps, run the response with clear roles, and turn it into a blameless postmortem and a regression test.

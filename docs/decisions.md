@@ -1314,6 +1314,13 @@ The owner noticed the website menu and the app's rail had different sub-menus an
 - **AI Studio is split by use.** The tutor and Study from my notes are daily practice tools, so they joined Practice with Flashcards and the playground. "All AI tools and guides" (/ai) went to More.
 - **More opens All pages.** A tap on More (the phone tab, or the rail) opens /explore, which now opens in the app frame; the rail's More shows its four pages on hover, like the other places. It sits last in the rail's list rather than beside Help at the very foot, so it hovers and focuses like the others.
 - **Unlisted but named.** Xplorables and the weekly plan keep their colour and top-bar name (`UNLISTED` in nav.ts) and still light up Learn.
+
+## 2026-12-21: Transformer internals and LLM systems at scale complete (EX-11)
+
+- **All six GenAI modules finished.** The two modules ship together in one pull request (one preview and one production build, CO rules). Five lessons remain, all on the AI Engineer track.
+- **Numbers computed,** as before: LLaMA-7B parameter count (6.74 billion) and FLOPs per token, a BPE merge sequence on the classic toy corpus, cost and context by tokeniser fertility, KV cache per token and concurrency, attention versus linear compute by context length, weighted fair shares, logging and judge budgets with their confidence intervals, burn rates, and an agent loop's cost with and without a step cap.
+- **Prices stay illustrative** and say so, with a reminder to check current prices and their date.
+
 ## 2026-12-21: New prices and an honest holiday timer (PAY-20)
 
 The owner set Pro at ₹399 for 30 days, ₹2,394 for 6 months and ₹4,788 for 12 months, with 50% off the longer two for Christmas and New Year 2027, and asked for a first-visit pop-up with a 30-minute timer.
@@ -1324,3 +1331,9 @@ The owner set Pro at ₹399 for 30 days, ₹2,394 for 6 months and ₹4,788 for 
 - **Respectful pop-up.** Once per device, only to visitors not signed in, 5 seconds after landing, off on pricing, sign-in, policy and lesson-stop pages. Plain "Not now", a close button, Escape and a tap outside all close it; no confirmshaming. No testimonials or user counts, because the site has no real ones yet.
 - **Ordinary pages call nothing.** The pop-up asks the server only when it is about to show, and /pricing once per view, so the offer adds no function calls to normal page views (CO-1).
 - **Names for everyone who learns.** The owner dropped "Job-hunt pass": people also come to upskill, move up or simply learn AI. Of three sets offered, they chose Kickstart (30 days), Level Up (6 months) and Mastery (12 months), names that read as growth whatever the reason for learning.
+
+## 2026-12-21: AI Engineer expert lessons complete (EX-11)
+
+- **Two renames to avoid repeats.** The AI Engineer track includes the six GenAI modules, so `ai-observability-practice` would have repeated `llm-observability-in-depth`; it became `ai-release-engineering` (versioned prompts and models, paired evaluation gates with McNemar's test, shadow traffic, sized canaries, rollback, deprecations). `ai-cost-observability` would have repeated cost attribution and alerts from the multi-tenant, observability and unit-economics lessons; it became `ai-spend-forecasting` (driver-based forecasts, variance by driver, commitments by expected cost).
+- **Numbers computed,** as before: in-flight runs by Little's law and retry success rates, injection successes at scale with a 99% filter, McNemar statistics and canary sample sizes, segment costs and plan margins, peak tokens per minute, a four-driver budget variance and a commitment's expected cost.
+- **EX-11 is done.** Every GenAI and AI Engineer expert lesson is written; next come the other eight roles.

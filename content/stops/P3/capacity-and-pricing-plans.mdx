@@ -1,0 +1,153 @@
+---
+id: capacity-and-pricing-plans
+level: P3
+tier: expert
+theme: product
+title: "Capacity and pricing plans: turning a heavy-tailed cost curve into plans that pay"
+outcome: "Model cost per user from a usage distribution, find the heavy tail that drives most cost, design plans with quotas, credits and overage that keep model cost within a target share of revenue, cap free-tier exposure, and size provider capacity for what the plans promise at peak."
+answer: "AI usage is heavy-tailed: a few users drive most cost. Plans must price for that tail with quotas, upgrades and overage, and capacity must cover what the plans promise at peak."
+why_it_matters: "Flat \"unlimited\" plans that worked for ordinary software lose money on AI features, because every use costs tokens. Experts set plan limits from the cost distribution so the product stays profitable as it grows, without punishing ordinary users."
+hours: 4
+gap_tags: []
+primary_resource: yt-ai-engineer-mastering-ai-pricing-mayank-pant-stripe
+alternates: [claude-rate-limits, litellm-gateway]
+format: deep
+key_terms: [budget-limit, rate-limit, throughput]
+check:
+  type: mcq
+  question_ids: [capacity-and-pricing-plans-1, capacity-and-pricing-plans-2, capacity-and-pricing-plans-3]
+flashcards:
+  - q: "Why is AI usage cost heavy-tailed?"
+    a: "Most users try a feature lightly, while a few use it all day or run automations. Cost follows use, so a small share of users can drive most of the bill."
+  - q: "What is the model-cost share of revenue?"
+    a: "Model (inference) cost divided by revenue, per plan and overall. Teams set a target, such as 25%, so the rest covers other costs and margin."
+  - q: "What do quotas do in a plan?"
+    a: "Cap the usage included in a price, so each plan's worst-case cost is known. Ordinary users never reach it; heavy users upgrade or pay overage."
+  - q: "What is overage pricing?"
+    a: "Charging for usage beyond the plan's quota at a per-unit price above cost, so heavy use earns margin instead of losing it."
+  - q: "What are credits?"
+    a: "A plan's allowance expressed in product units (credits, actions, minutes) rather than tokens, with different features costing different amounts. It hides token prices and lets you change models without changing plans."
+  - q: "How do you cap free-tier exposure?"
+    a: "Give the free tier a small quota and limits per account, verify accounts to stop farms of free accounts, and track free cost against conversions to paid."
+  - q: "How do plans affect capacity?"
+    a: "Plans promise use at the busiest hour, not on average. Provider limits or provisioned throughput must cover peak tokens per minute with headroom."
+  - q: "What happens to plans when model prices change?"
+    a: "A price cut raises margin, a move to a pricier model lowers it. Credits and quotas let you absorb changes; plans priced in raw tokens pass them straight to users."
+exercise:
+  title: "Fix a flat $20 plan"
+  setup: "An AI writing tool has 10,000 users on a flat $20 a month. 70% use about 0.2 million tokens a month, 25% about 2 million and 5% about 20 million. The illustrative blended price is $5 per million tokens (an example figure, not a quote; check current prices and their date). The target model-cost share is under 30%."
+  questions:
+    - q: "What does each segment cost per user, and what is the average?"
+      a: "Light $1, regular $10, heavy $100 a month. Average 0.7 × 1 + 0.25 × 10 + 0.05 × 100 = $8.20, which is 41% of $20."
+    - q: "What share of cost do heavy users cause?"
+      a: "500 × $100 = $50,000 of $82,000, about 61%, from 5% of users, each losing $80 a month."
+    - q: "The team adds a 3-million-token quota to the $20 plan and a $120 Pro plan with 20 million. Half the heavy users upgrade; half stay capped. What is the new model-cost share?"
+      a: "Revenue 9,750 × $20 + 250 × $120 = $225,000. Cost 7,000 × $1 + 2,500 × $10 + 250 × $100 + 250 × $15 = $60,750: 27%, within target."
+    - q: "How much did margin after model cost change?"
+      a: "From $200,000 − $82,000 = $118,000 to $225,000 − $60,750 = $164,250 a month, with no change for 95% of users."
+ask:
+  - "How should I price an AI feature?"
+  - "Should AI plans be unlimited?"
+  - "How much provider capacity do my plans need?"
+explain_in_interview:
+  answer: "I start from the usage distribution, not the average, because AI usage is heavy-tailed and a few users drive most cost. I compute cost per user per segment against revenue and set a target model-cost share. Plans then get quotas that bound worst-case cost, an upgrade path for heavy users, and overage or credits priced above cost, while ordinary users never hit a limit. The free tier gets a small quota and abuse checks. Finally I size provider capacity for peak tokens per minute with headroom."
+  follow_up: "Why not just raise the price of the flat plan?"
+  follow_up_answer: "Raising it for everyone charges light users for heavy users' cost, which loses the light users, and still leaves heavy users unprofitable. Quotas, an upgrade tier and overage price each segment by its own use."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+Ordinary software costs almost nothing per extra use, so flat and "unlimited" plans work. AI features cost tokens on every use, and usage is **heavy-tailed**: most users are light, a few use the product all day or automate it. A flat plan priced for the average user loses money on the tail and may lose the whole business as it grows. **Capacity and pricing plans** means designing plans from the usage distribution so every plan's cost is bounded, ordinary users are not punished, and provider capacity covers what the plans promise.
+
+```flow
+title: From usage data to plans and capacity
+Usage per user -> Cost per segment | tokens times dated price
+Cost per segment -> Model-cost share | per plan, against revenue
+Model-cost share -> Plan design | quotas, tiers, overage, credits
+Plan design -> Peak demand | busiest minute
+Peak demand -> Provider capacity | limits with headroom
+```
+
+## How it works
+
+### Start from the distribution
+
+Pull a month of usage per user from your usage records (tokens by feature and model, priced with a dated price table). Group users into segments, or plot cost per user by percentile. The questions that matter: what share of users and of cost is in each segment, and which users cost more than they pay?
+
+### Set a target
+
+Pick a target **model-cost share of revenue** for each plan, for example under 25% to 30%, leaving room for other infrastructure, support and margin. Compute each plan's share at typical and at maximum use.
+
+### Design the plans
+
+| Tool | What it does | Watch out for |
+| --- | --- | --- |
+| Quota per plan | Bounds each plan's worst-case cost | Set it above what ordinary users reach |
+| Higher tier | Gives heavy users a plan that pays for their use | Price for full use, not average use |
+| Overage | Charges beyond the quota at a price above cost | Make it visible before it is billed |
+| Credits | Product units instead of tokens; features cost different amounts | Publish what a credit buys |
+| Cheaper model after quota | Keeps service going at lower cost | Tell users when quality changes |
+| Free tier quota | Caps cost of non-paying users | Account farms; verify accounts |
+
+### Size capacity for the promise
+
+Plans promise use at the busiest time, not on average. Compute monthly tokens, divide by days, multiply by the busiest hour's share of a day and convert to tokens per minute. Keep provider limits or provisioned throughput at about twice that peak for bursts, retries and growth.
+
+## Under the hood
+
+### Why averages mislead
+
+Cost per user often looks like a log-normal or power-law distribution: the median user costs little, the mean is pulled up by the tail, and the top 5% can drive half the cost or more. A plan priced against the mean overcharges most users and still loses money on the top. Look at percentiles (median, 90th, 99th) and at each segment's revenue minus cost.
+
+### Price changes and model mix
+
+Model prices change, and features move between models. If plans are priced in raw tokens, every change reaches users. If they are priced in credits or actions, you can absorb a price change or a move to a cheaper model inside the plan, and recompute the model-cost share. Record every usage record with the price table version, so margins can be recomputed for any month.
+
+### Capacity models
+
+On-demand APIs charge per token with rate limits; **provisioned throughput** reserves capacity for a fixed fee whether you use it or not. Provisioned capacity pays off when steady traffic would use most of it; the break-even is the utilisation at which the fixed fee equals the on-demand cost of the same tokens. Many products keep a provisioned base for steady load and on-demand for peaks.
+
+## A worked example
+
+An AI writing tool has 10,000 users on a flat $20 a month. Prices are illustrative, at a blended $5 per million tokens (an example figure, not a quote; check current prices and their date).
+
+1. **Segments.** 70% light users (0.2 million tokens a month, $1), 25% regular (2 million, $10), 5% heavy (20 million, $100).
+2. **The problem.** Average cost is $8.20 per user, 41% of revenue, above the 30% target. Heavy users are 5% of users and about 61% of cost, each losing $80 a month.
+3. **New plans.** The $20 plan includes 3 million tokens (worst-case cost $15) and slows to a cheaper model after that. A $120 Pro plan includes 20 million. Overage on Pro is $8 per million.
+4. **Result.** Half the heavy users upgrade, half stay capped. Revenue rises to $225,000, model cost falls to $60,750: a 27% share. Margin after model cost rises from $118,000 to $164,250 a month, and 95% of users see no change.
+5. **Capacity.** Monthly use falls from 16.4 to 12.15 billion tokens. With 12% of a day's use in the busiest hour, peak demand falls from about 1.09 to 0.81 million tokens a minute; the team keeps a 2-million-tokens-a-minute limit, over twice the new peak.
+
+## How it fails in production
+
+- **"Unlimited" plans** discovered by automation users, scripts and resellers.
+- **Quotas set at the average,** so ordinary users hit limits and churn.
+- **Free-tier farms:** many free accounts per person, each using the full quota.
+- **Peak outages:** plans sold on monthly volume while provider limits only cover the average minute.
+- **Margin drift** after moving a feature to a pricier model without recomputing plan shares.
+- **Surprise overage bills** with no warning, leading to disputes and refunds.
+
+## Common mistakes
+
+- **Pricing from average cost** instead of the distribution.
+- **Raising the flat price for everyone** instead of pricing heavy use.
+- **Pricing plans in raw tokens,** so every model change reaches users.
+- **Forgetting the free tier's cost** when computing margins.
+
+## Original sources
+
+- Newman, *Power Laws, Pareto Distributions and Zipf's Law* (Contemporary Physics, 2005): heavy-tailed distributions.
+- Varian, *Price Discrimination* (Handbook of Industrial Organization, 1989): why tiers and versions price different users differently.
+- Shapiro and Varian, *Information Rules* (Harvard Business School Press, 1998), *Versioning Information*: designing tiers.
+- Anthropic documentation, *Rate limits*: how provider limits in tokens per minute bound capacity.
+
+## Practice
+
+1. Do this module's drill, "The feature that cost more than it earned", and redesign its plan with a quota, a tier and overage.
+2. Pull your own usage per user for a month and compute cost by percentile: median, 90th, 99th.
+3. Set a target model-cost share and design quotas so every plan meets it at full use.
+4. Compute your peak tokens per minute and compare it with your provider limits.
+
+**You are done when you can** model cost per user from a usage distribution, design plans whose worst-case cost meets a target share of revenue, cap free-tier exposure, and size capacity for peak demand.

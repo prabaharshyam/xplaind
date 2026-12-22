@@ -1,0 +1,178 @@
+---
+id: tokenisation-in-depth
+level: P3
+tier: expert
+theme: llm
+title: "Tokenisation in depth: BPE, vocabularies and what tokens cost"
+outcome: "Run byte-pair encoding by hand, explain byte-level fallback and special tokens, compare tokenisers by fertility across languages, weigh vocabulary size against model size, and turn tokenisation into cost, context and latency figures."
+answer: "A tokeniser splits text into pieces from a fixed vocabulary learned from data. How it splits sets what you pay, how much fits in context and how fast answers stream."
+why_it_matters: "Every price, limit and speed figure for a language model is in tokens, not words. The same message can cost three times as much in one language as another, and tokenisation explains odd failures with numbers, spelling and code."
+hours: 3
+gap_tags: []
+primary_resource: artfish-languages-not-tokenized-equally
+alternates: [yt-data-engineering-llm-tokenization-explained, claude-token-counting]
+format: deep
+key_terms: [token, tokenizer, token-fertility]
+check:
+  type: mcq
+  question_ids: [tokenisation-in-depth-1, tokenisation-in-depth-2, tokenisation-in-depth-3]
+flashcards:
+  - q: "What does byte-pair encoding (BPE) learn?"
+    a: "An ordered list of merges. Starting from single characters or bytes, it repeatedly joins the most frequent adjacent pair in the training text into a new token, until the vocabulary reaches its target size."
+  - q: "How does a BPE tokeniser encode a word it never saw in training?"
+    a: "It applies the learned merges in order, so the word ends up as known pieces. A new word such as \"lowest\" can become \"low\" + \"est\"."
+  - q: "What is byte-level BPE?"
+    a: "BPE that starts from the 256 possible bytes instead of characters, so any text, in any script or with any emoji, can be encoded. Nothing is ever unknown; rare text just takes more tokens."
+  - q: "What is token fertility?"
+    a: "The average number of tokens per word (or per character) for a language and tokeniser. Higher fertility means higher cost, less text per context window and slower answers."
+  - q: "What does a bigger vocabulary trade?"
+    a: "Fewer tokens per text (cheaper, faster, more fits in context) against bigger embedding and output matrices, more compute in the output layer and rarer tokens that are trained less."
+  - q: "What are special tokens?"
+    a: "Reserved tokens with a role rather than text, such as end of text or the markers between system, user and assistant turns. User text must never be able to produce them."
+  - q: "Why do models struggle to count letters or reverse words?"
+    a: "They see tokens, not letters. \"strawberry\" may be two or three tokens, so the letters inside are not directly visible to the model."
+  - q: "Why must you count tokens with the model's own tokeniser?"
+    a: "Different models split the same text differently. A count from another tokeniser can be off by tens of percent, more for non-English text and code."
+exercise:
+  title: "Price a bilingual support bot"
+  setup: "A support bot handles 2 million messages a month, about 60 words each. Illustrative fertility: English 1.3 tokens a word; Hindi 4.0 on an English-centric tokeniser and 1.8 on a multilingual one. Illustrative input price: $3 per million tokens (an example figure, not a quote; check current prices and their date)."
+  questions:
+    - q: "How many input tokens a month if every message is in English?"
+      a: "2 million × 60 × 1.3 = 156 million tokens, about $468 a month."
+    - q: "And if every message is in Hindi on the English-centric tokeniser?"
+      a: "2 million × 60 × 4.0 = 480 million tokens, about $1,440: over three times the English cost for the same words."
+    - q: "And on the multilingual tokeniser?"
+      a: "2 million × 60 × 1.8 = 216 million tokens, about $648, saving about $792 a month against the English-centric tokeniser."
+    - q: "With an 8,000-token context, about how many Hindi words fit on each tokeniser?"
+      a: "About 2,000 words at 4.0 tokens a word against about 4,400 at 1.8, so the multilingual tokeniser fits more than twice as much text."
+ask:
+  - "How does byte-pair encoding work?"
+  - "Why does my non-English text cost more?"
+  - "How big should a vocabulary be?"
+explain_in_interview:
+  answer: "Models read tokens from a fixed vocabulary, usually learned with byte-pair encoding: start from bytes and repeatedly merge the most frequent adjacent pair, so common words become one token and rare text falls back to smaller pieces. That choice drives cost, context and speed, because prices, limits and generation are all per token. Fertility, tokens per word, varies a lot across languages: an English-centric tokeniser can use three times as many tokens for Hindi. Bigger vocabularies cut tokens but grow the embedding matrices."
+  follow_up: "Why does vocabulary size matter for model size?"
+  follow_up_answer: "The input embedding and output matrices are vocabulary × hidden size each. At hidden size 4,096, going from 32,000 to 128,000 tokens adds about 393 million parameters per matrix, which is large for a small model but buys fewer tokens per text."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A language model never sees letters or words. A **tokeniser** turns text into a list of integers, each standing for a piece of text from a fixed **vocabulary**, and the model predicts the next integer. The vocabulary is learned once, before the model is trained, and cannot change afterwards without retraining the embeddings. Every price, context limit and tokens-per-second figure you will ever read is measured in these pieces, so an expert has to know how they are made.
+
+```flow
+title: From text to model and back
+Raw text -> Normalise and pre-split | words, spaces, digits
+Normalise and pre-split -> Apply merges | learned BPE rules
+Apply merges -> Token IDs
+Token IDs -> Model
+Model -> Next token ID
+Next token ID -> Decode to bytes | join pieces back
+```
+
+## How it works
+
+### Byte-pair encoding
+
+Most current models use **byte-pair encoding (BPE)** or a close relative. Training a BPE tokeniser:
+
+1. Start with a vocabulary of single units: characters, or in **byte-level BPE** the 256 possible bytes.
+2. Count every adjacent pair of units across the training text.
+3. Merge the most frequent pair into a new unit and add it to the vocabulary.
+4. Repeat until the vocabulary reaches its target size, often 32,000 to 256,000.
+
+The output is an **ordered list of merges**. Encoding new text applies those merges in the same order, so frequent words become one token and rare words split into known pieces.
+
+### Pre-splitting
+
+Before merges, text is split with rules (usually a regular expression) so merges never cross certain boundaries: words, runs of digits, punctuation and leading spaces. This is why " the" with its space is often a single token, and why many tokenisers split numbers into groups of up to three digits or into single digits.
+
+### Special tokens
+
+Vocabularies reserve **special tokens** for structure: end of text, and the markers that separate system, user and assistant turns in a chat template. They are inserted by the serving code, never produced from user text. If user input could produce them, a user could forge a system turn.
+
+### Other algorithms
+
+- **WordPiece** (used by BERT) picks merges by how much they improve the likelihood of the training text rather than by raw frequency.
+- **Unigram** (in SentencePiece) starts large and prunes pieces that add least, and can sample different splits of the same text during training.
+- **SentencePiece** is a library that treats the space as an ordinary symbol, so it works on languages without spaces between words.
+
+## Under the hood
+
+### Fertility across languages
+
+**Fertility** is tokens per word (or per character, for scripts without spaces). A tokeniser trained mostly on English text learns many English merges and few for other scripts, so those languages break into many small pieces.
+
+| Effect of fertility | English, 1.3 tokens a word | Hindi, 4.0 (English-centric) | Hindi, 1.8 (multilingual) |
+| --- | --- | --- | --- |
+| Tokens for 60 words | 78 | 240 | 108 |
+| Words in an 8,000-token context | about 6,150 | about 2,000 | about 4,400 |
+| Seconds to stream 200 words at 50 tokens a second | 5.2 | 16.0 | 7.2 |
+
+Figures are illustrative: measure your own text with each model's tokeniser. The direction is consistent, though: fertility multiplies cost, divides context and slows streaming, all at once.
+
+### Vocabulary size
+
+A bigger vocabulary means fewer tokens per text but bigger matrices. The input embedding and the output layer are each vocabulary size × hidden size.
+
+| Vocabulary | Each matrix at hidden size 4,096 | Both, if not shared |
+| --- | --- | --- |
+| 32,000 | 131 million | 262 million |
+| 128,000 | 524 million | 1.05 billion |
+| 256,000 | 1.05 billion | 2.10 billion |
+
+For a 7-billion-parameter model, a 128,000 vocabulary is affordable and the shorter sequences save compute on every request. For a 1-billion-parameter model, the same vocabulary is a large share of the weights, which is why small models often **tie** (share) the input and output matrices. Very rare tokens in a huge vocabulary also get few training updates and can behave badly.
+
+### Byte fallback
+
+Byte-level tokenisers can encode anything: an unseen script or emoji just becomes several byte tokens. Decoding can therefore stop in the middle of a multi-byte character, which is why streaming code must buffer incomplete bytes before showing text.
+
+## A worked example
+
+Train BPE on a tiny corpus: "low" 5 times, "lower" 2 times, "newest" 6 times and "widest" 3 times, with an end-of-word marker `</w>`.
+
+1. **Count pairs.** "e s", "s t" and "t `</w>`" each appear 9 times (6 in "newest" plus 3 in "widest"). Ties are broken by a fixed rule; here, the first pair found. **Merge 1: e + s → es.**
+2. **Merge 2: es + t → est** (9 times).
+3. **Merge 3: est + `</w>` → est`</w>`** (9 times), a word ending.
+4. **Merge 4: l + o → lo** (7 times: 5 in "low" and 2 in "lower").
+5. **Merge 5: lo + w → low** (7 times).
+
+After five merges, "newest" encodes as `n e w est</w>` (4 tokens) and "low" as `low </w>` (2 tokens). The word "lowest" never appeared, yet it encodes as `low est</w>`, 2 tokens, from pieces learned elsewhere. Real tokenisers do the same with tens of thousands of merges.
+
+Now the cost side, with an illustrative price of $3 per million input tokens (an example figure, not a quote; check current prices and their date). A bot with 2 million messages a month of 60 words costs about $468 in English, about $1,440 in Hindi on an English-centric tokeniser (4.0 tokens a word) and about $648 on a multilingual one (1.8). Choosing the model with the better tokeniser for your users' language saves about $792 a month on that traffic, before any prompt work.
+
+## How it fails in production
+
+- **Budgets set in words.** A context or cost budget planned in English words is exceeded by other languages and by code.
+- **Counting with the wrong tokeniser.** Using one model's tokeniser to size prompts for another truncates prompts or wastes context.
+- **Forged special tokens.** User text containing a chat-template marker string is tokenised as the real special token, letting a user fake a system turn.
+- **Broken streaming.** Showing each decoded token as it arrives prints garbage when a token ends in the middle of a multi-byte character.
+- **Tokenisation drift on upgrade.** A new model version with a new tokeniser changes token counts, costs and any stored token IDs or offsets.
+- **Trailing spaces in prompts.** Ending a prompt with a space splits a token the model would normally see together, and quality drops.
+
+## Common mistakes
+
+- **Assuming one token is one word.** It is about three-quarters of an English word and much less for many other languages.
+- **Comparing prices across models without fertility.** A cheaper price per token can cost more per message if the tokeniser splits your text more finely.
+- **Blaming the model for spelling and counting failures.** They come partly from the model not seeing individual letters.
+- **Picking a huge vocabulary for a small model** without counting the embedding parameters.
+
+## Original sources
+
+- Sennrich, Haddow and Birch, *Neural Machine Translation of Rare Words with Subword Units* (ACL 2016): BPE for neural models, with this lesson's toy corpus.
+- Schuster and Nakajima, *Japanese and Korean Voice Search* (ICASSP 2012): WordPiece.
+- Kudo, *Subword Regularization* (ACL 2018): the unigram model and sampled splits.
+- Kudo and Richardson, *SentencePiece* (EMNLP 2018): language-independent tokenisation.
+- Radford and others, *Language Models are Unsupervised Multitask Learners* (2019): byte-level BPE in GPT-2.
+- Petrov and others, *Language Model Tokenizers Introduce Unfairness Between Languages* (NeurIPS 2023): fertility gaps across languages.
+
+## Practice
+
+1. Do this module's drill, "Whole contracts in the prompt", and work out how the token count changes if the contracts were in another language.
+2. Take 200 words of English and the same text in another language you know; count tokens with two different models' tokenisers and compute each fertility.
+3. In the playground, implement the five merges from the worked example and encode "lowest" and "newer".
+4. For your own product, recompute monthly cost per language with your measured fertility.
+
+**You are done when you can** run BPE by hand, explain byte fallback and special tokens, measure fertility, weigh vocabulary size against embedding parameters, and turn a tokeniser choice into cost, context and latency figures.
