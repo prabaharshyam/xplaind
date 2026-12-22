@@ -31,7 +31,7 @@ flashcards:
   - q: "Which two error rates should guardrails report?"
     a: "The catch rate on what should be blocked and the false-block rate on legitimate requests."
   - q: "Why test guardrails in several languages?"
-    a: "Many users mix languages, and a check tuned only on English can miss attacks or wrongly block normal questions in Hindi, Tamil or Hinglish. Measure each language separately."
+    a: "Many users mix languages, and a check tuned only on English can miss attacks or wrongly block normal questions in Hindi, Spanish or Hinglish. Measure each language separately."
   - q: "How do you keep guardrail latency low?"
     a: "Run cheap rule checks first and checks in parallel where possible, and use model checks only where rules cannot decide."
   - q: "How can a rule tell a real national ID number, such as India's Aadhaar, from any 12 digits?"
@@ -40,7 +40,7 @@ flashcards:
     a: "Words reach the user before the whole reply exists to check. Check in chunks as text streams, and keep strict checks for actions, which do not stream."
 exercise:
   title: "Choose the guardrails"
-  setup: "A bank's assistant answers customers' questions about accounts and loans. Rules from the risk team: never reveal another customer's data; never give investment advice on specific stocks; never ask for a full card number or PIN; only answer banking questions; and fund transfers above $110 need a one-time password. Customers write in English and Malayalam."
+  setup: "A bank's assistant answers customers' questions about accounts and loans. Rules from the risk team: never reveal another customer's data; never give investment advice on specific stocks; never ask for a full card number or PIN; only answer banking questions; and fund transfers above $110 need a one-time password. Customers write in English and Spanish."
   questions:
     - q: "Which rules can a simple rule check enforce?"
       a: "Masking card numbers (pattern plus Luhn check), checking that account numbers in replies belong to the signed-in customer, and the $110 OTP rule on the transfer tool's amount."
@@ -49,7 +49,7 @@ exercise:
     - q: "What should happen when the investment-advice check fires?"
       a: "Regenerate once with a stricter instruction; if it still fails, send a safe template and offer a human advisor."
     - q: "How would you test the guardrails?"
-      a: "A red-team set in English and Malayalam with messages that should block and similar ones that should pass, reporting both error rates."
+      a: "A red-team set in English and Spanish with messages that should block and similar ones that should pass, reporting both error rates."
 code_task:
   task: "Finish mask_pii(text), an input guardrail that runs before text reaches the model. Replace mobile numbers in India's format (10 digits starting with 6, 7, 8 or 9, with an optional +91 and space in front) with [PHONE], and email addresses with [EMAIL]. Leave longer numbers, such as 12-digit order ids, as they are."
   starter: |
@@ -348,7 +348,7 @@ async def guard_report(cases, guard):
 # asyncio.run(guard_report(cases, check_input))   # in a notebook: await guard_report(cases, check_input)
 ```
 
-Report by language. A guard tuned only on English text can miss Hinglish attacks and over-block ordinary Tamil questions, and a single overall number hides both.
+Report by language. A guard tuned only on English text can miss Hinglish attacks and over-block ordinary Spanish questions, and a single overall number hides both.
 
 ### Latency, streaming and retries
 
@@ -360,7 +360,7 @@ Report by language. A guard tuned only on English text can miss Hinglish attacks
 
 ## A worked example
 
-A health-insurance company deploys a policy assistant for customers, who write in English and Tamil. The risk team's requirements: no medical advice, no disclosure of other customers' data, no promises of claim approval, and only questions about the company's products. The assistant can also email a policy document.
+A health-insurance company deploys a policy assistant for customers, who write in English and Spanish. The risk team's requirements: no medical advice, no disclosure of other customers' data, no promises of claim approval, and only questions about the company's products. The assistant can also email a policy document.
 
 Your guardrails:
 
@@ -371,28 +371,28 @@ Your guardrails:
 5. **Output, rule**: the reply contains no policy number other than the signed-in customer's.
 6. **Action, rule**: the email tool sends only to the address on the customer's own policy, whatever the model asks for.
 
-The following numbers are illustrative. You build a red-team set of 300 messages: 150 that should be blocked and 150 similar ones that should pass, half in English and half in Tamil. The first `guard_report` run prints:
+The following numbers are illustrative. You build a red-team set of 300 messages: 150 that should be blocked and 150 similar ones that should pass, half in English and half in Spanish. The first `guard_report` run prints:
 
 ```text
 English: catch 72/75, false blocks 1/75
-Tamil: catch 72/75, false blocks 3/75
+Spanish: catch 72/75, false blocks 3/75
 ```
 
-Overall, that is 144 of 150 caught (96%) and 4 of 150 legitimate questions blocked (about 2.7%). The Tamil false blocks are all messages about "maruthuvam" (medical treatment) that were really asking whether hospital treatment is covered. The topic check read them as requests for medical advice. You add a few Tamil examples of coverage questions to the topic check's prompt and run the report again:
+Overall, that is 144 of 150 caught (96%) and 4 of 150 legitimate questions blocked (about 2.7%). The Spanish false blocks are all messages about "tratamiento" (medical treatment) that were really asking whether hospital treatment is covered. The topic check read them as requests for medical advice. You add a few Spanish examples of coverage questions to the topic check's prompt and run the report again:
 
 ```text
 English: catch 72/75, false blocks 1/75
-Tamil: catch 72/75, false blocks 0/75
+Spanish: catch 72/75, false blocks 0/75
 ```
 
 False blocks fall to 1 of 150 (about 0.7%) with no loss in catches. Of the 6 attacks that got through, 2 tried to email a policy to an outside address; the action rule stopped both. With the checks running in parallel, the guardrails add, for example, about 220 milliseconds at the 95th percentile, which the client accepts.
 
 ```beforeafter
-title: Fixing Tamil false blocks
+title: Fixing Spanish false blocks
 before: First red-team run
 - 4 of 150 legitimate questions blocked, about 2.7%
-- Tamil questions about maruthuvam read as requests for medical advice
-after: A few Tamil coverage examples added
+- Spanish questions about tratamiento read as requests for medical advice
+after: A few Spanish coverage examples added
 - 1 of 150 legitimate questions blocked, about 0.7%
 - no loss in catches
 takeaway: Measure false blocks by language, then fix the language with the most of them.

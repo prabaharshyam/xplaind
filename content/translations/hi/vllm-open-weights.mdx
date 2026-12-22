@@ -28,19 +28,19 @@ flashcards:
     a: "उसके सारे parameters के लिए memory, क्योंकि हर expert load होता है। Speed active parameters पर चलती है, इसलिए 3B active वाला 30B model memory में 30B model जितनी जगह लेता है, पर लगभग एक छोटे model जितनी तेज़ी से generate करता है।"
 exercise:
   title: "Self-hosting plan करो"
-  setup: "एक hospital को patient discharge summaries अपने ही servers पर रखनी हैं। उसे English और Malayalam में summaries draft करने के लिए एक model चाहिए: दिन में लगभग 8,000 requests, peak पर 25 concurrent requests, 6,000-token contexts के साथ। उसके पास दो 48 GB GPUs और एक Kubernetes cluster है। एक engineer सुझाव देता है कि किसी public leaderboard का top model लो और उसे उसकी full context length पर serve करो।"
+  setup: "एक hospital को patient discharge summaries अपने ही servers पर रखनी हैं। उसे English और Amharic में summaries draft करने के लिए एक model चाहिए: दिन में लगभग 8,000 requests, peak पर 25 concurrent requests, 6,000-token contexts के साथ। उसके पास दो 48 GB GPUs और एक Kubernetes cluster है। एक engineer सुझाव देता है कि किसी public leaderboard का top model लो और उसे उसकी full context length पर serve करो।"
   questions:
     - q: "Model कैसे चुनना चाहिए?"
-      a: "ऐसे models shortlist करो जिनका licence इस use की इजाज़त देता है, Malayalam में एक word पर कितने tokens बनते हैं ये नापो, फिर हर एक को hospital के अपने English और Malayalam golden set पर score करो, जिसे Malayalam पढ़ने वाले clinicians ने review किया हो।"
+      a: "ऐसे models shortlist करो जिनका licence इस use की इजाज़त देता है, Amharic में एक word पर कितने tokens बनते हैं ये नापो, फिर हर एक को hospital के अपने English और Amharic golden set पर score करो, जिसे Amharic पढ़ने वाले clinicians ने review किया हो।"
     - q: "Sizing में कौन-से memory factors ज़रूर शामिल होने चाहिए?"
       a: "चुनी हुई precision पर weights, runtime overhead, और model के bytes per token पर 25 × 6,000 = 150,000 tokens का KV cache, साथ में headroom। --max-model-len को 8,000 के आस-पास रखो, model के maximum पर नहीं।"
     - q: "Quantization कब ठीक है?"
-      a: "जब evals, ख़ासकर Malayalam में, दिखाएँ कि quality loss इतना छोटा है कि clinicians उसे मान लें। Quantization अक्सर English से ज़्यादा low-resource भाषाओं को नुकसान पहुँचाता है।"
+      a: "जब evals, ख़ासकर Amharic में, दिखाएँ कि quality loss इतना छोटा है कि clinicians उसे मान लें। Quantization अक्सर English से ज़्यादा low-resource भाषाओं को नुकसान पहुँचाता है।"
     - q: "Production में इसे कैसे चलाना चाहिए?"
       a: "हर GPU पर एक pinned container में vLLM, gateway के पीछे, साथ में एक API key, एक network policy, health checks, queue और cache alerts, और upgrades सिर्फ़ evals pass होने के बाद।"
 ask:
   - "vLLM क्या है और ये तेज़ क्यों है?"
-  - "Hindi या Tamil के लिए कौन-सा open-weight model self-host करूँ?"
+  - "Hindi या Amharic के लिए कौन-सा open-weight model self-host करूँ?"
   - "27B model को कितनी GPU memory चाहिए?"
 explain_in_interview:
   answer: "vLLM एक open-source engine है जो Qwen, Gemma या Sarvam जैसे open-weight models को आपके अपने GPUs पर OpenAI-compatible API के पीछे serve करता है। इसके दो मुख्य ideas हैं: PagedAttention, जो हर request का KV cache छोटे pages में रखता है ताकि एक GPU पर कहीं ज़्यादा requests फिट हों, और continuous batching, जो दूसरी requests ख़त्म होते ही नई requests जोड़ देता है। मिसाल के तौर पर, एक insurer जिसे claim documents अपने ही servers पर रखने हैं, एक quantized 27B model को एक 48 GB GPU पर serve कर सकती है। Trade-off है कम use पर cost: GPUs busy हों या idle, आप पूरे महीने उनका पैसा देते हो।"
@@ -87,7 +87,7 @@ November 2026 तक, आम starting points में ये शामिल �
 
 तीन checks किसी भी benchmark से ज़्यादा बताते हैं।
 
-1. **हर word पर tokens (fertility).** ज़्यादातर English text पर बना tokenizer, Malayalam या Odia के words को कई छोटे टुकड़ों में तोड़ देता है। अगर किसी model को हर word पर तीन गुना tokens चाहिए, तो हर request पर तीन गुना compute लगता है, ज़्यादा समय लगता है, और उसी context में कम text फिट होता है। इसे अपने users के 200 असली sentences पर नापो:
+1. **हर word पर tokens (fertility).** ज़्यादातर English text पर बना tokenizer, Amharic या Odia के words को कई छोटे टुकड़ों में तोड़ देता है। अगर किसी model को हर word पर तीन गुना tokens चाहिए, तो हर request पर तीन गुना compute लगता है, ज़्यादा समय लगता है, और उसी context में कम text फिट होता है। इसे अपने users के 200 असली sentences पर नापो:
 
 ```python
 from transformers import AutoTokenizer
@@ -100,7 +100,7 @@ for name in ["Qwen/Qwen3.5-9B", "google/gemma-4-E4B-it"]:   # add every candidat
     print(f"{name}: {tokens / words:.2f} tokens per word")
 ```
 
-2. **Native speakers का review किया हुआ golden set.** Native script, romanised text (Manglish, Hinglish) और code-mixed messages शामिल करो, क्योंकि असली users इन्हें मिलाकर लिखते हैं। Machine-translated test sets कमज़ोर models को असल से बेहतर दिखाते हैं।
+2. **Native speakers का review किया हुआ golden set.** Native script, romanised text (romanised Amharic, Hinglish) और code-mixed messages शामिल करो, क्योंकि असली users इन्हें मिलाकर लिखते हैं। Machine-translated test sets कमज़ोर models को असल से बेहतर दिखाते हैं।
 3. **हर भाषा के लिए quantized quality.** Quantization अक्सर English की तुलना में lower-resource भाषाओं में ज़्यादा quality गिराता है। हर भाषा के evals उसी quantized checkpoint पर चलाओ जिसे आप असल में serve करोगे।
 
 Test में शामिल करने लायक candidates:
@@ -252,7 +252,7 @@ vLLM `/metrics` पर Prometheus metrics expose करता है। Alert �
 
 एक insurance company को claim documents अपने ही servers पर रखने हैं। उसे claim forms से 20 fields extract करने हैं और अपने claims staff के लिए छोटे grounded answers चाहिए, दिन में लगभग 30,000 requests। नीचे के सारे numbers method दिखाने के लिए सिर्फ़ उदाहरण हैं।
 
-**Model.** 300 असली forms पर evals, जिनमें Tamil forms भी हैं, तीन open-weight models की तुलना एक frontier API से करते हैं। सबसे अच्छा एक 27B dense model है: API के 97% के मुक़ाबले 95% field accuracy। Data अपने premises पर रखने के लिए company ये gap मान लेती है।
+**Model.** 300 असली forms पर evals, जिनमें Amharic forms भी हैं, तीन open-weight models की तुलना एक frontier API से करते हैं। सबसे अच्छा एक 27B dense model है: API के 97% के मुक़ाबले 95% field accuracy। Data अपने premises पर रखने के लिए company ये gap मान लेती है।
 
 **Memory.** 16-bit पर weights को 54 GB चाहिए, जो 48 GB वाले L40S के लिए ज़्यादा है। Maker का 4-bit AWQ checkpoint लगभग 15 GB लेता है, और evals सिर्फ़ 94.5% तक गिरते हैं। मान लो runtime overhead लगभग 7 GB लेता है, तो cache के लिए लगभग 26 GB बचता है। Model की config 64 layers, 8 KV heads और head size 128 बताती है, तो हर token को 2 × 64 × 8 × 128 × 2 bytes, लगभग 0.26 MB चाहिए। यानी लगभग 99,000 tokens की जगह, या average 3,000 tokens वाली लगभग 33 requests।
 

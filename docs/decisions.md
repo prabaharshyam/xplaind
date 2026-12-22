@@ -1464,3 +1464,12 @@ The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson a
 - **Legacy fonts.** Kruti Dev and Hindi gave way to pre-Unicode fonts in general, with Arabic, Greek and Cyrillic block ranges. The worked example's second language is Arabic (U+0600 to U+06FF), so the code, figure and table now use `ARABIC` and `arabic_files`.
 - **Smaller swaps.** Cooperative bank → credit union, "1,25,000" → "125,000", PIN codes → postcodes, "Malayalam pack" → "the right language pack".
 - **Translations follow.** The Hindi, Tamil, Hinglish and Tanglish copies got the same changes (GL-1 sync rule) and pass `translations:status --check`. The check questions and the encoding glossary entry changed too. The explainer video never mentioned these scripts, so it stays.
+
+## 2026-12-22: India-only examples, the worst 20 lessons (GL-1, batch 2)
+
+After the files lesson, the owner asked to check the other lessons. A search found about 620 India-only lines in 120 English lessons (Indian languages as the only non-English example, Indian settings, rupees, Aadhaar and GST, Indian cities, Indian law outside a mixed list). The owner chose "worst 20 first" and a "global mix" for languages: Indian languages stay as one example among several, not the only one.
+
+- **Swapped where the example is made up.** Scenario languages moved around the world, a different one per lesson, chosen so the lesson's claim stays true: Thai (more tokens), Arabic (harder OCR, mixed script), Spanish, Korean, Portuguese, Amharic (low-resource) and Greek. Tesseract codes changed with them (`ara`, `ell`, `tha`). Lines stating real facts (Tesseract's language list, Sarvam, IndicTrans2, Indian GPU clouds) were skipped.
+- **ai-for-research rewritten.** The Tamil Nadu shop and India's GST composition limit became a UK shop and the VAT registration threshold: £90,000 since 1 April 2024 (old figure £85,000, from the 2018 blog), checked on GOV.UK on 22 Dec 2026. All amounts recomputed (net sales £87,200, the assistant's £90,800 double-counted returns, £2,800 headroom). The case against uses two real rules: turnover over any rolling 12 months, and register within 30 days of going over, then charge VAT, usually 20%.
+- **Left on purpose (9).** Lessons that teach regulation (GL-1 rule 4) or rest on real Indian measurements, laws or data: rewriting them means new facts for another country, which needs research and the owner's yes. Listed in HANDOVER section 12.
+- **"Doubt" became "question"** in a quiz stem (Indian English).
