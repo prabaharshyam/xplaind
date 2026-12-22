@@ -1,10 +1,14 @@
 // RD-1: a roadmap as a printable checklist, made in the browser. jsPDF loads only
-// when the learner asks for the file.
+// when the learner asks for the file. RD-3: the expert track follows the stages.
 import { pdfSafe } from "@/lib/book/pdf-report";
 import type { TopicState } from "@/lib/roadmap/progress";
-import type { RoadmapModel } from "@/lib/roadmap/view";
+import type { ExpertChecklistModule, RoadmapModel } from "@/lib/roadmap/view";
 
-export async function downloadChecklistPdf(model: RoadmapModel, opts: { name: string | null; today: string; siteUrl: string; stateOf: (stopId: string) => TopicState }): Promise<void> {
+export async function downloadChecklistPdf(
+  model: RoadmapModel,
+  expert: ExpertChecklistModule[],
+  opts: { name: string | null; today: string; siteUrl: string; stateOf: (stopId: string) => TopicState; drillDone: (drillId: string) => boolean },
+): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -49,7 +53,19 @@ export async function downloadChecklistPdf(model: RoadmapModel, opts: { name: st
   text("Started on: ____________    Target finish: ____________    Hours a week: ______", M, 10, false, [82, 82, 91]);
   y += 10;
 
-  let total = 0;
+  const finished = (stopId: string) => ["done", "skipped"].includes(opts.stateOf(stopId));
+  /** One line to tick: a box, a title and its facts in brackets. */
+  const item = (title: string, facts: (string | null)[], done: boolean) => {
+    const meta = facts.filter(Boolean).join(", ");
+    ensure(16);
+    box(M + 4, done);
+    const start = y;
+    text(`${title}${meta ? `  (${meta})` : ""}`, M + 22, 10.5, false, [24, 24, 27], W - 2 * M - 22);
+    if (y - start < 15) y = start + 15;
+  };
+
+  // The footer's count is the one the roadmap page shows (CQ-10): every lesson once, drills and projects left out.
+  const lessonIds = new Set<string>();
   for (const s of model.sections) {
     ensure(48);
     y += 8;
@@ -57,14 +73,8 @@ export async function downloadChecklistPdf(model: RoadmapModel, opts: { name: st
     if (s.summary) text(s.summary, M, 9.5, false, [82, 82, 91]);
     y += 4;
     for (const t of s.topics) {
-      const done = t.stopId ? ["done", "skipped"].includes(opts.stateOf(t.stopId)) : false;
-      const meta = [t.hours ? `${t.hours} h` : null, t.optional ? "optional" : null].filter(Boolean).join(", ");
-      ensure(16);
-      box(M + 4, done);
-      const start = y;
-      text(`${t.title}${meta ? `  (${meta})` : ""}`, M + 22, 10.5, false, [24, 24, 27], W - 2 * M - 22);
-      if (y - start < 15) y = start + 15;
-      total++;
+      item(t.title, [t.hours ? `${t.hours} h` : null, t.optional ? "optional" : null], t.stopId ? finished(t.stopId) : false);
+      if (t.stopId) lessonIds.add(t.stopId);
     }
     if (s.project) {
       ensure(30);
@@ -72,6 +82,24 @@ export async function downloadChecklistPdf(model: RoadmapModel, opts: { name: st
       box(M + 4, false);
       text(`Project: ${s.project.title}`, M + 22, 10.5, true, [24, 24, 27], W - 2 * M - 22);
       for (const d of s.project.deliverables.slice(0, 4)) text(`- ${d}`, M + 34, 9.5, false, [63, 63, 70], W - 2 * M - 34);
+    }
+  }
+
+  if (expert.length > 0) {
+    ensure(80);
+    y += 8;
+    text("Expert track", M, 13, true);
+    text("Past job-ready: how the parts work inside and how they fail in production. Each module ends with a debugging drill.", M, 9.5, false, [82, 82, 91]);
+    for (const m of expert) {
+      ensure(40);
+      y += 6;
+      text(m.title, M, 11, true);
+      y += 2;
+      for (const l of m.lessons) {
+        item(l.title, [`${l.hours} h`], finished(l.id));
+        lessonIds.add(l.id);
+      }
+      for (const d of m.drills) item(`Drill: ${d.title}`, [`${d.minutes} min`], opts.drillDone(d.id));
     }
   }
 
@@ -92,7 +120,7 @@ export async function downloadChecklistPdf(model: RoadmapModel, opts: { name: st
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(113, 113, 122);
-    doc.text(pdfSafe(`${total} topics - lessons, free courses and checks for each at ${opts.siteUrl}/roadmap/${model.pathId} - page ${p} of ${pages}`), M, H - 22);
+    doc.text(pdfSafe(`${lessonIds.size} lessons - free courses and a check for each at ${opts.siteUrl}/roadmap/${model.pathId} - page ${p} of ${pages}`), M, H - 22);
   }
   doc.save(`xplaind-${model.pathId}-checklist.pdf`);
 }

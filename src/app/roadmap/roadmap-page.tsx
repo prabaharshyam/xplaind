@@ -12,7 +12,7 @@ import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
-import { roadmapModel } from "@/lib/content/roadmap";
+import { expertChecklist, roadmapModel } from "@/lib/content/roadmap";
 import type { Goal } from "@/lib/content/schema";
 import { CODING_LABEL, ROLES_YEAR, lessonCountLabel } from "@/lib/paths";
 
@@ -39,6 +39,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
       <RememberRoadmap pathId={path.id} />
       <RoadmapView
         model={model}
+        expert={expertChecklist(path)}
         lessons={lessons}
         stageQuestions={stageQuestions}
         head={

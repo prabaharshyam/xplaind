@@ -2,8 +2,8 @@
 import { type LevelId, isLevelId } from "@/lib/levels";
 import { roadmapHref } from "@/lib/paths";
 import { topicsWithStops } from "@/lib/roadmap/map";
-import { type RoadmapModel, type RoadmapSection, type RoadmapTopic, liveSections } from "@/lib/roadmap/view";
-import { getLevel, getProject, getStopsInOrder, pathStages } from "./index";
+import { type ExpertChecklistModule, type RoadmapModel, type RoadmapSection, type RoadmapTopic, liveSections } from "@/lib/roadmap/view";
+import { getDrill, getLevel, getProject, getStop, getStopsInOrder, pathStages } from "./index";
 import { pathView } from "./paths";
 import type { Goal } from "./schema";
 
@@ -56,3 +56,19 @@ export function roadmapModel(path: Goal): RoadmapModel {
   });
   return { pathId: path.id, name: view.name, placement: view.placement, sections: liveSections(sections) };
 }
+
+/** RD-3: the expert track for the PDF checklist: each module's written lessons and its drills. */
+export const expertChecklist = (path: Goal): ExpertChecklistModule[] =>
+  path.expert
+    .map((m) => ({
+      title: m.title,
+      lessons: m.lessons.flatMap((id) => {
+        const s = getStop(id);
+        return s ? [{ id, title: s.title, hours: s.hours }] : [];
+      }),
+      drills: m.drills.flatMap((id) => {
+        const d = getDrill(id);
+        return d ? [{ id, title: d.title, minutes: d.minutes }] : [];
+      }),
+    }))
+    .filter((m) => m.lessons.length + m.drills.length > 0);

@@ -38,6 +38,9 @@ export type RoadmapModel = {
   sections: RoadmapSection[];
 };
 
+/** RD-3: an expert module as the PDF checklist prints it. Kept out of RoadmapModel, which progress and certificates read. */
+export type ExpertChecklistModule = { title: string; lessons: { id: string; title: string; hours: number }[]; drills: { id: string; title: string; minutes: number }[] };
+
 /**
  * AQ-7: what the roadmap shows. Topics with no lesson yet are left out, a section left with no topics is
  * hidden, and numbered stages are renumbered so the visible ones run 1, 2, 3. Level codes (B1, B2) stay.

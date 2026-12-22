@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getBlogPost, getPaths, getStop } from "./index";
 import { pathView } from "./paths";
-import { roadmapModel } from "./roadmap";
+import { expertChecklist, roadmapModel } from "./roadmap";
 import { roadmapStopIds } from "@/lib/roadmap/view";
 
 describe("roadmapModel (RM-1): one shape for every path", () => {
@@ -44,6 +44,8 @@ describe("a role's lesson count (CQ-10)", () => {
       const { all, expert } = pathView(path).counts;
       expect(all, path.id).toBe(new Set([...stages, ...written]).size);
       expect(all - expert, path.id).toBe(new Set(stages).size);
+      // RD-3: the PDF checklist's stages and expert track add up to the same number.
+      expect(new Set([...roadmapStopIds(roadmapModel(path)), ...expertChecklist(path).flatMap((m) => m.lessons.map((l) => l.id))]).size, path.id).toBe(all);
     }
   });
 

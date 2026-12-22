@@ -1432,3 +1432,7 @@ The owner asked for the five general system design lessons, reached only through
 - **`/switch` says "Lessons to job-ready",** because that figure belongs to the time estimate beside it.
 - **Nothing is typed by hand any more** except the blog post, and a unit test fails when its numbers no longer match.
 - **Rendered videos** say "200+ short lessons", which is still true, so they were left alone.
+
+## 2026-12-22: The expert track in the PDF checklist (RD-3)
+
+The expert modules reach the PDF as a list of their own (`expertChecklist`), not as sections of `RoadmapModel`: that model also drives progress, the stage list and the "finished" count, which stay on the stages. Labs, guided papers and builder missions are left off; the owner asked for lessons and drills.

@@ -502,6 +502,7 @@ Added at the owner's request (2026-10-26).
 | --- | --- | --- |
 | RD-1 | Every roadmap downloads as a printable PDF checklist: each section with a box per topic (hours, optional, coming soon), the section project with its deliverables, space for start and target dates and notes, and topics already done or skipped ticked | Made in the browser; works at 360 px |
 | RD-2 | Before the first download the learner gives name, email, professional experience and, optionally, a phone number, and agrees to the stated consent text. Details go to a server-only table with row-level security, are deleted with the account and included in the data export. A learner who says they are under 18 downloads without giving details and nothing is sent (PV-2); since SU-1 this applies only while accounts are off, because the PDF needs an account and accounts are 18+. Signed in, the form is pre-filled from the account. Details are asked once per device | RLS test; the API validates every field; the under-18 path sends no request |
+| RD-3 | The PDF checklist includes the expert track (owner, 22 Dec: "Add the expert track"): after the stages, each module with a box per lesson and per drill. Finished lessons and drills with at least one star come out ticked. The footer gives the role's lesson count (CQ-10); drills are not counted as lessons. The roadmap model that progress and certificates read is unchanged | Unit test: stages plus expert track equal the role's count; e2e: the downloaded file holds the expert track. Built |
 
 ## Interview Q&A, MCQs and books
 
