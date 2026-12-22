@@ -1,0 +1,179 @@
+---
+id: changing-live-workflows
+level: P3
+tier: expert
+theme: automation
+title: "Changing live workflows without breaking them"
+outcome: "Change a workflow that others depend on: test it with recorded cases, look at every difference, move over in steps, and be able to go back within minutes."
+answer: "Never edit the workflow that is running. Copy it, replay a few hundred real cases as a dry run, explain every difference, then move over a small share first. Keep the old one ready."
+why_it_matters: "Most outages begin with a change. A small edit made in the live workflow can send hundreds of wrong messages before anyone looks, and nobody can say what it was like before."
+hours: 3
+gap_tags: []
+primary_resource: n8n-course-level-two
+alternates: [n8n-hosting, n8n-data]
+format: deep
+key_terms: [workflow, regression-test, deployment-environment, ci-cd]
+check:
+  type: mcq
+  question_ids: [changing-live-workflows-1, changing-live-workflows-2, changing-live-workflows-3]
+flashcards:
+  - q: "Why not edit the running workflow?"
+    a: "Half-finished edits work on real cases at once, there is no test, and the old version may be gone when you need it."
+  - q: "What is a replay?"
+    a: "Old and new workflow get the same recorded cases, without acting on other systems. You compare what each would have done."
+  - q: "What do you do with the differences in a replay?"
+    a: "Explain every single one. It is either wanted or a mistake. \"Probably fine\" isn't a category."
+  - q: "300 cases show no difference. What does that promise?"
+    a: "At most about 1% of cases can still differ. With 500 cases a day that may be five."
+  - q: "What happens to cases that are half done when you switch?"
+    a: "Let them finish in the old version, or check that the new one understands their state. Decide it before the switch."
+  - q: "What is a dry run?"
+    a: "The workflow does everything except the steps others would see. Instead it writes down what it would have sent."
+  - q: "What belongs into the note for a change?"
+    a: "What changes, why, how it was tested, who agreed, and how to go back."
+exercise:
+  title: "Plan a change"
+  setup: "A workflow sorts 500 support mails a day. The label \"billing\" should be split into \"invoice\" and \"refund\". Three other workflows read the label."
+  questions:
+    - q: "What could break without an error?"
+      a: "The three other workflows wait for \"billing\", which never comes again."
+    - q: "How do you find them?"
+      a: "Search all workflows for the old label, and ask who uses it in reports."
+    - q: "How do you change it without a gap?"
+      a: "For a while, send both the old and the new label. When all three read the new one, remove the old one."
+    - q: "What do you replay?"
+      a: "A few hundred mails that had the label \"billing\", and some others, to see that nothing else moved."
+ask:
+  - "How do I test a workflow without sending real emails?"
+  - "How do I change a workflow that is in use?"
+  - "What does rollback mean for an automation?"
+explain_in_interview:
+  answer: "I treat a live workflow like a product that others rely on. I work on a copy with test accounts. Then I replay about 300 recorded real cases through both versions as a dry run and compare what each would do. I want to explain every difference: the wanted ones, and the surprises. Zero surprises in 300 cases still allows about one in a hundred, so I start with a small share or the harmless cases, watch for a day or two, and then move the rest. Before that I decide what happens to cases that are half done, and which other workflows read my output. The old version stays ready, and going back takes minutes. Each change has a short note: what, why, tested how, agreed by whom."
+  follow_up: "It's urgent, and there is no time for all this. What do you leave out?"
+  follow_up_answer: "Not the way back and not the replay with a few dozen cases, that takes minutes. I would leave out the slow move and watch closely instead. And I write the note afterwards, the same day."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+In the beginning, you build a workflow and switch it on. Later, it runs every day, and people build on it. Then the real work starts: rules change, a supplier has a new format, a model is replaced.
+
+This lesson shows how to change such a workflow in five steps: **copy, replay, explain, move over, keep the way back.**
+
+The example is a tea shop. A workflow decides for each order whether it goes by express or standard delivery. From January, Austria should also get express delivery.
+
+```flow
+title: From change to live
+Copy of the workflow | test accounts -> Replay of recorded cases | dry run
+Replay of recorded cases -> Every difference explained?
+Every difference explained? -[no]-> Copy of the workflow
+Every difference explained? -[yes]-> 10% of real cases
+10% of real cases -[one or two days fine]-> All cases
+10% of real cases -[something odd]-> Back to the old version
+```
+
+## How it works
+
+### Three places
+
+| Place | Data | May act on |
+| --- | --- | --- |
+| Workshop | Invented and recorded cases | Test accounts only |
+| Rehearsal | Recorded real cases | Nothing, it only writes down |
+| Live | Real cases | Real systems |
+
+Keys and addresses must differ in each place, so that a test can't reach a customer. Many tools offer environments or projects for this. If yours doesn't, use two accounts.
+
+### Make a dry run possible
+
+Put a switch in front of every step that others can see. Dry run on: write to a table "would have sent this to ...". Build the switch on the first day, because it's hard to add later.
+
+### Record real cases
+
+Keep the input of a few hundred real cases: normal days, month-end, strange ones. Remove names and addresses where you don't need them, and delete old ones after a fixed time.
+
+## Under the hood
+
+```python
+old = lambda o: "express" if o["total"] > 100 and o["country"] == "DE" else "standard"
+new = lambda o: "express" if o["total"] >= 100 and o["country"] in ("DE", "AT") else "standard"
+import random
+random.seed(8)
+recorded = [{"id": i, "total": random.choice([20, 45, 80, 100, 100, 130, 240]),
+             "country": random.choice(["DE"]*7 + ["AT"]*2 + ["CH"])} for i in range(300)]
+diff = [o for o in recorded if old(o) != new(o)]
+wanted = [o for o in diff if o["country"] == "AT"]
+print(f"replayed {len(recorded)}, different {len(diff)}")
+print(f"  wanted (Austria is new):      {len(wanted)}")
+print(f"  a surprise (exactly 100 EUR): {len(diff) - len(wanted)}")
+print("\nno difference in n replayed cases: how common can a difference still be?")
+for n in (20, 100, 300, 1000):
+    print(f"  {n:>5} cases: up to {3/n:.1%}, on 500 cases a day up to {500*3/n:.0f}")
+```
+
+The new rule should only change orders to Austria. The replay shows 94 differences in 300 cases, and only 30 of them are about Austria. The other 64 are orders of exactly 100 euros: the new version says "from 100", the old one said "above 100". **One sign, and one in five orders would have gone by the expensive way.** Nobody would have seen an error message.
+
+The second part answers "how many cases are enough?" If you see no difference in 300 cases, up to 1% of all cases can still be different. The rule of thumb is simple: three divided by the number of cases. It only holds if the recorded cases look like the real ones.
+
+### Who depends on you?
+
+Before you change what your workflow gives out, find all who read it: other workflows, reports, people with a filter in their mail program. Then:
+
+1. **Add**, don't rename: the new field appears next to the old one.
+2. **Tell** the readers and give them a date.
+3. **Watch** whether the old field is still read.
+4. **Remove** it.
+
+### Cases on their way
+
+At the moment of the switch, 80 cases may be waiting for an approval. Either they finish in the old version, which stays on for them, or the new version knows their states. With a state for each case, as in the first lesson, you can count them and choose.
+
+### Changes that others make
+
+A provider changes its interface, a model is replaced by a newer one. You didn't change anything, and your workflow behaves differently. Run the same replay every week with 50 fixed cases. It is your alarm for changes from outside.
+
+## A worked example
+
+1. **The wish** from sales: express delivery for Austria from 4 January.
+2. **A note** with three lines: what changes, who asked, how to go back.
+3. **The copy** is changed in ten minutes.
+4. **The replay** with 300 orders from November shows 94 differences. The 64 surprises are traced to "from 100" instead of "above 100".
+5. **The question** goes to sales: which one did you mean? "Above 100, as before."
+6. **Second replay:** 30 differences, all Austrian. Two of them are orders to a parcel locker, which express delivery can't reach. A rule is added.
+7. **4 January, 10% of the orders.** One day without surprises.
+8. **5 January, all orders.** The old version stays in place, switched off, for two weeks.
+9. **In the weekly test** at the end of January, 3 of 50 fixed cases are different. The carrier has changed its price list. The team learns this before the invoice does.
+
+## How it fails in production
+
+- **"Only a small thing"**, done in the live workflow at 17:40.
+- **The test reaches customers**, because the copy still held the real mail account.
+- **The way back doesn't work**, since the new version has written data the old one can't read.
+- **Two people edit at once**, and the second one overwrites the first.
+- **Only good cases are recorded.** The replay is clean, and month-end isn't.
+
+## Common mistakes
+
+- **Testing with three invented cases.**
+- **Looking at the number of differences** instead of their reasons.
+- **Going live on a Friday** or before a holiday.
+- **Forgetting the cases that are half done.**
+- **Keeping seven versions** called "final", "final new" and "final 2". Number them, and write one line for each.
+
+## Original sources
+
+- Humble & Farley, *Continuous Delivery* (Addison-Wesley, 2010): environments, small steps and going back.
+- Forsgren, Humble & Kim, *Accelerate* (IT Revolution, 2018): small, frequent changes and stability.
+- Hanley & Lippman-Hand, "If Nothing Goes Wrong, Is Everything All Right?" (*JAMA*, 1983): the rule of three.
+- n8n documentation, *Workflow history* and *Source control and environments* (read in December 2026).
+
+## Practice
+
+1. Repair the sign in the code and run the replay again. How many differences are left?
+2. Take one of your workflows and mark every step that others can see. Where would the dry-run switch go?
+3. Record 20 real inputs of a workflow and replay them after your next change.
+4. Do this module's drill, "The invoices paid twice".
+
+**You are done when you can** change a live workflow, explain every difference before it happens, and go back within minutes if you were wrong.

@@ -1,0 +1,185 @@
+---
+id: webhooks-in-production
+level: P3
+tier: expert
+theme: automation
+title: "Webhooks in production: open to the world, and still safe"
+outcome: "Check that an event is real and fresh, answer at once and work later, and handle events that come twice, late, in the wrong order or never."
+answer: "Treat a webhook as a door to the street. Check the signature and the time, store the event, answer at once, and do the work afterwards. Ignore doubles and old news, and fetch daily what never came."
+why_it_matters: "A webhook address is reachable for everyone who knows it. If you believe every message, strangers can start your workflows. And if you answer too slowly, the sender gives up or sends again."
+hours: 3
+gap_tags: []
+primary_resource: n8n-webhook-node
+alternates: [zapier-webhooks, mdn-http-overview]
+format: deep
+key_terms: [webhook, authentication, queue, idempotency]
+check:
+  type: mcq
+  question_ids: [webhooks-in-production-1, webhooks-in-production-2, webhooks-in-production-3]
+flashcards:
+  - q: "What does a signature prove?"
+    a: "That the message comes from someone who knows the shared secret, and that nobody changed the content on the way."
+  - q: "Why does the time belong into the signature?"
+    a: "Otherwise someone could record a real message and send it again a month later. Too old means refused."
+  - q: "Why answer before the work is done?"
+    a: "Senders wait only a few seconds. If you take longer, they count it as a failure and send again."
+  - q: "How do you deal with events in the wrong order?"
+    a: "Use the version or time inside the event. If it is older than what you know, ignore it. Or fetch the current state from the source."
+  - q: "What does \"at least once\" mean?"
+    a: "The sender promises that an event comes, perhaps several times. You remove the doubles."
+  - q: "What if an event never comes?"
+    a: "Nobody tells you. Ask the source once a day for all changes and compare."
+  - q: "Is a secret address enough protection?"
+    a: "No. Addresses appear in logs, browser histories and screenshots. Check the signature."
+exercise:
+  title: "The door to the street"
+  setup: "A ticket shop sends an event \"paid\" to your workflow, which then sends out the entrance code. The address is known to two agencies. The workflow takes 12 seconds, and the shop waits 5."
+  questions:
+    - q: "What can a stranger do if you check nothing?"
+      a: "Send \"paid\" for any order and receive free entrance codes."
+    - q: "What happens because of the 12 seconds?"
+      a: "The shop thinks it failed and sends again. Customers get two or three codes."
+    - q: "How do you fix the second problem?"
+      a: "Store the event, answer in under a second, and send the code from a second workflow."
+    - q: "What else checks a payment well?"
+      a: "Asking the shop for the order before sending the code. Then even a forged event does no harm."
+ask:
+  - "How do I secure a webhook?"
+  - "Why do I get the same webhook twice?"
+  - "What happens if my server is down when a webhook arrives?"
+explain_in_interview:
+  answer: "For me a webhook is a door to the street. First I check the signature over the raw content and the time, and I refuse anything older than five minutes. Then I store the event with its number, answer at once, and let a second workflow do the work. That solves the most common trouble: the sender waits only a few seconds, and if I'm slow, it sends again. Doubles are removed by the event number. For the order of events, I compare the version in the event with what I know, or I take the event only as a hint and fetch the current state. Finally I assume that some events never arrive. So a small job asks the source once a day for all changes."
+  follow_up: "The sender offers no signature. What do you do?"
+  follow_up_answer: "I don't believe the content. I take only the number of the case from it and fetch the rest from the source with my own access. I also use a long secret in the address or header, and limit how many events I accept."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+With a webhook, another system calls you when something happens. The core lesson built one. In real life, four more questions appear: **Is it real? Is it new? Is it in order? Did they all arrive?**
+
+The example is a concert hall. Its ticket shop sends an event for each payment, and a workflow sends the entrance codes.
+
+```flow
+title: Receive fast, work later
+Event arrives -> Signature and time right?
+Signature and time right? -[no]-> Refuse and count
+Signature and time right? -[yes]-> Store with its number
+Store with its number -> Answer OK | under one second
+Store with its number -> Second workflow | does the work
+Once a day | ask the source -> Second workflow
+```
+
+## How it works
+
+### Is it real?
+
+Sender and receiver share a secret. The sender calculates a **signature** from the secret, the time and the content. You calculate the same and compare. If one letter differs, the signature is different.
+
+Two details decide. Calculate over the **raw** text as it arrived, before any tool reformats it. And compare with a function made for this, because an ordinary comparison can reveal by its speed how much was right.
+
+### Is it new?
+
+The number of the event tells you whether you had it before. The time tells you whether it is fresh.
+
+### Answer first
+
+| Order | Result |
+| --- | --- |
+| Receive, work 12 seconds, answer | The sender gives up after 5 seconds and sends again |
+| Receive, store, answer, then work | One event, one answer, work in peace |
+
+### Did they all arrive?
+
+Senders usually try again for hours or days, then they stop. Look up how long yours tries. And ask the source once a day for everything that changed.
+
+## Under the hood
+
+```python
+import hmac, hashlib
+SECRET = b"shared-with-the-shop"
+def sign(body, t): return hmac.new(SECRET, f"{t}.{body}".encode(), hashlib.sha256).hexdigest()
+seen, state = set(), {}
+def receive(event, body, t, signature, now, order=None, version=0, status=None):
+    if not hmac.compare_digest(sign(body, t), signature): return "refused: signature"
+    if now - t > 300: return "refused: too old"
+    if event in seen: return "duplicate: say OK, do nothing"
+    seen.add(event)
+    if version <= state.get(order, (0,))[0]: return "older than what we know: ignored"
+    state[order] = (version, status)
+    return f"order {order} is now {status}"
+s = sign("shipped", 1000)
+print(receive("e2", "shipped", 1000, s, 1002, "77", 2, "shipped"))
+print(receive("e2", "shipped", 1000, s, 1030, "77", 2, "shipped"))
+print(receive("e1", "paid", 990, sign("paid", 990), 1040, "77", 1, "paid"))
+print(receive("e9", "refund 900", 1050, s, 1051, "77", 3, "refunded"))
+print(receive("e2", "shipped", 1000, s, 9000, "77", 2, "shipped"))
+
+print("\n600 events in one minute, 5 at a time, 4 seconds of work each")
+rate, power = 600 / 60, 5 / 4
+queue = (rate - power) * 60
+print(f"  waiting after the minute: {queue:.0f}, last one is done after {queue / power / 60:.0f} more minutes")
+```
+
+Follow the five answers:
+
+1. The first event is accepted. Order 77 is shipped.
+2. The same one again: say "OK", do nothing. If you answered with an error here, it would come a third time.
+3. "Paid" arrives late. Its version 1 is older than 2, so it is ignored. **Without this check, the order would jump back from shipped to paid**, and perhaps another workflow would ship it again.
+4. Someone sends "refund 900" with a signature copied from another message. It doesn't fit the content.
+5. A real message, recorded and sent again two hours later. The signature is right, but the time isn't.
+
+The last part is about a rush. When ticket sales start, 600 events arrive in one minute. Five workers with 4 seconds of work each manage 75 in this time. **525 wait, and the last customer gets the code after 7 more minutes.** With storing first, that's all that happens. Without it, the sender would have given up on most of them and sent them again, on top of the queue.
+
+### The event as a hint
+
+There is an even simpler way to handle order and forgery: don't trust the content at all. Take only the order number from the event, and ask the shop with your own access: "What is the state of order 77?" You always get the newest state from the right source. It costs one more call per event, so watch the limits.
+
+### Change the secret without a break
+
+A secret must be replaced from time to time, and at once if someone leaves or it appears in a log. Accept the old **and** the new one for a day, change the sender, then remove the old one.
+
+## A worked example
+
+1. **The start:** a workflow with a webhook that checks nothing and sends codes directly.
+2. **Problem one.** 3% of the guests get two emails. The codes differ, and there are arguments at the entrance.
+3. **The cause:** creating the ticket picture takes 7 seconds, and the shop sends again after 5.
+4. **The change:** store and answer in 200 milliseconds. The picture is made in the second workflow. Double emails go to zero.
+5. **Problem two.** In a test, a student employee sends "paid" from a laptop and gets a code. The address stood in a screenshot of the handbook.
+6. **The change:** signature and time are checked. In the first week, 41 calls are refused. 38 came from an old test system, 3 from unknown.
+7. **Problem three.** During an update the server was gone for 50 minutes. The shop tries again for 3 days, so all events arrive, in a wild order. The versions sort them out.
+8. **The daily check** finds two payments per month without an event. Nobody knows why. The guests get their codes anyway.
+
+## How it fails in production
+
+- **The signature is always wrong**, because the tool has reformatted the content before the check. Many then switch the check off. Take the raw text.
+- **Clocks differ.** The server is six minutes slow, and all real events are "too old".
+- **The test address is live.** The shop sends to an address that only works while the editor is open.
+- **The queue grows unseen.** Each event was answered with OK, and nobody works on them. Watch the age of the oldest one.
+- **An event as an order to pay.** Money should never move because of an event alone.
+
+## Common mistakes
+
+- **Relying on a secret address.**
+- **Answering with an error to a double.**
+- **Setting the state from the event** without looking at its version.
+- **Believing that "sent" means "arrived".**
+- **Writing the whole event into the log**, names and addresses included.
+
+## Original sources
+
+- RFC 2104, *HMAC: Keyed-Hashing for Message Authentication* (1997).
+- *Standard Webhooks*, an open specification on signature, time and event number.
+- Stripe documentation, *Webhooks*: signatures, order, doubles and repeated delivery.
+- n8n documentation, *Webhook node* (read in December 2026).
+
+## Practice
+
+1. Change one letter in the body in the code and look at the answer.
+2. Calculate the queue for 10 workers instead of 5.
+3. Look up for one of your senders: how long does it wait, how often does it try again, and is there a signature?
+4. Send an old event to one of your own webhooks. What happens?
+
+**You are done when you can** open a door to the street that only the right messages pass, and still find out what never came through it.

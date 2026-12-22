@@ -1,0 +1,189 @@
+---
+id: recovery-and-reconciliation
+level: P3
+tier: expert
+theme: automation
+title: "Recovery and reconciliation: get everything back after a stop"
+outcome: "Bring a workflow back after hours of standstill without gaps or doubles, and compare two systems every night so that nothing stays lost."
+answer: "Plan for the gap. Remember how far you got, go back a little further, and let keys remove the doubles. Then compare both systems every night by count, sum and case."
+why_it_matters: "Every workflow will stand still one day. What matters is whether you can say afterwards that nothing is missing. Most losses are found by customers, weeks later."
+hours: 3
+gap_tags: []
+primary_resource: n8n-error-handling
+alternates: [n8n-course-level-two, n8n-data]
+format: deep
+key_terms: [idempotency, message-queue, monitoring, runbook]
+check:
+  type: mcq
+  question_ids: [recovery-and-reconciliation-1, recovery-and-reconciliation-2, recovery-and-reconciliation-3]
+flashcards:
+  - q: "What is a marker in a workflow?"
+    a: "A stored note of how far the work has come, such as the last order number or time. The next run starts there."
+  - q: "Why isn't \"everything since the last run\" enough?"
+    a: "Some records appear late. An order made at 119 and visible at 126 falls between two runs and is never seen."
+  - q: "How do you close this gap?"
+    a: "Ask for a longer time back than needed, and let keys drop what you already have."
+  - q: "What is reconciliation?"
+    a: "Comparing two systems that should agree: what is missing, what is too much, what differs. Banks have done it daily for ages."
+  - q: "Why isn't comparing sums enough?"
+    a: "Two mistakes can cancel each other out, and a sum doesn't say which case is wrong."
+  - q: "What is a dead letter list?"
+    a: "A place for items that failed several times. Each has a reason and an owner, and someone looks at it every day."
+  - q: "What comes first after a standstill?"
+    a: "Stop the damage and check what time was affected. Only then catch up, slowly and with keys."
+exercise:
+  title: "After the outage"
+  setup: "A workflow writes orders from a shop into the accounts. It stood still from 22:00 to 06:00. Normally about 40 orders arrive in an hour, at night 15."
+  questions:
+    - q: "About how many orders are missing?"
+      a: "8 hours × 15 = about 120."
+    - q: "Where do you start catching up?"
+      a: "Before 22:00, for example at 21:00, because orders shortly before the stop may be missing too. Keys drop the known ones."
+    - q: "How do you prove that nothing is missing?"
+      a: "Compare the list of order numbers in both systems for the whole day, and the sums."
+    - q: "Two orders exist only in the accounts. Is that good?"
+      a: "No. They may be doubles, tests or cancelled orders. Each needs an explanation."
+ask:
+  - "What do I do after my automation was down?"
+  - "How do I find records that were lost between two systems?"
+  - "What is a reconciliation report?"
+explain_in_interview:
+  answer: "After a stop, I first find out from when to when it lasted and what was half done. Then I catch up from a point clearly before the stop, in small portions, and rely on keys so that nothing happens twice. I never ask only for \"since the last run\", because records that become visible late fall through. And I don't trust my own workflow to tell me that it's complete. Every night a separate, simple job compares both systems: number of cases, sum, and the lists of keys. It reports three groups: missing, too many, different. A person works through them the next morning. The number should be close to zero. If it rises, something changed, and I hear about it before a customer does."
+  follow_up: "Why a separate job and not a check inside the workflow?"
+  follow_up_answer: "Because a workflow that doesn't run can't report that it doesn't run. The comparison must have its own start, its own access and preferably another person who reads it."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The first two lessons keep a single case safe. This one is about the whole amount: after a stop, a mistake or a change, **how do you know that everything arrived?**
+
+There are two tools. **Recovery** brings a workflow back to the present after a gap. **Reconciliation** compares two systems on a regular basis and lists what doesn't match. You need both, since recovery deals with stops you know about and reconciliation finds the others.
+
+The example is a bookshop that sends its orders to an accounting system.
+
+```flow
+title: Two safety nets
+Shop -> Workflow | every 20 minutes
+Workflow -> Accounts
+Workflow -[fails several times]-> List for a person
+Shop -> Nightly comparison
+Accounts -> Nightly comparison
+Nightly comparison -> Missing, too many, different
+```
+
+## How it works
+
+### Remember how far you got
+
+Store a marker after each successful portion, not at the end of the run. If the run dies after 700 of 1,000 orders, the next one begins at 700.
+
+Prefer a **rising number or a change time given by the source** to your own clock. And move the marker only when the work is really done.
+
+### Go back further than needed
+
+Ask for orders since the marker **minus a safety time**. How long? Measure how late records appear at worst, and double it. Keys remove what you already have.
+
+### Give failed items a home
+
+After several tries, an item goes to a list with four columns: which case, why, since when, who. The list is empty at the end of the day, or somebody explains why not.
+
+### Compare every night
+
+| Question | Example |
+| --- | --- |
+| How many? | 412 orders and 411 bookings |
+| How much? | $18,240 and $18,196 |
+| Which are missing? | Order 7731 |
+| Which are too many? | Booking 7699 twice |
+| Which differ? | Order 7702: $65 and $56 |
+
+## Under the hood
+
+```python
+shop = {"A1": 40, "A2": 65, "A3": 20, "A4": 90, "A5": 15, "A6": 70}
+books = {"A1": 40, "A2": 56, "A4": 90, "A5": 15, "A6": 70, "A6b": 70}
+def reconcile(source, target):
+    print(f"  count {len(source)} and {len(target)}, sum {sum(source.values())} and {sum(target.values())}")
+    print("  missing in the books:", sorted(source.keys() - target.keys()))
+    print("  only in the books:   ", sorted(target.keys() - source.keys()))
+    print("  different amount:    ", [k for k in sorted(source.keys() & target.keys()) if source[k] != target[k]])
+reconcile(shop, books)
+
+print("\norders of one night: time in the shop, time when the API shows them")
+orders = [("B1", 100, 101), ("B2", 118, 119), ("B3", 119, 126), ("B4", 130, 131), ("B5", 139, 145)]
+def collect(overlap):
+    got, last = [], 0
+    for now in (120, 140, 160):
+        for name, made, visible in orders:
+            if made >= last - overlap and visible <= now and name not in got:
+                got.append(name)
+        last = now
+    return got
+print("  ask for everything since the last run:       ", collect(0))
+print("  the same, 15 minutes further back, with keys:", collect(15))
+```
+
+Look at the first line of the output. **Both systems hold six records.** A check of the count alone would have said "all fine", with one order missing, one double and one with swapped digits. Only the lists show the three mistakes.
+
+The second part shows why orders get lost without any error. B3 was made at minute 119, but the shop's interface showed it at minute 126. The run at 120 couldn't see it. The run at 140 asked for everything since 120, and B3 is older than that. **Nobody made a mistake, nothing was logged, and the order is gone.** The same happens to B5. Going back 15 minutes brings both home.
+
+### Catch up in small steps
+
+After a long stop, thousands of cases wait. Don't open the gates at once:
+
+1. Stop automatic messages to customers first. Nobody wants last week's reminder today.
+2. Take the oldest cases first, in portions of 50 or 100.
+3. Leave room for today's work. If a service allows 100 calls, use 60 for catching up.
+4. Check the first portion by hand before you go on.
+5. Compare both systems for the whole period afterwards.
+
+### Repair by rules
+
+For each kind of difference, write down who may do what. "Missing: book again with the same key" can be automatic. "Different amount" needs a person, because one of two systems is wrong and you don't know which.
+
+## A worked example
+
+1. **Monday, 8:10.** The accounting system changed a password on Saturday. The workflow has been standing still for 41 hours, with 900 failed runs.
+2. **The window.** The last booked order is from Saturday, 15:02. The team starts at 14:00.
+3. **Half done?** For three orders the customer was created, but the booking is missing. The keys show this.
+4. **Messages off.** The workflow also sends receipts. They are held back until the bookings are done.
+5. **Catching up** 610 orders in portions of 50 takes 35 minutes.
+6. **The comparison** for Saturday to Monday: 634 orders, 633 bookings. One is missing. It holds a book that has since been deleted from the catalogue.
+7. **The receipts** go out with one sentence of explanation.
+8. **What changes:** an alarm after three failed runs in a row, and a nightly comparison.
+9. **Four weeks later** the comparison pays off. It finds seven orders with a voucher that were booked without the discount. No run had failed.
+
+## How it fails in production
+
+- **The marker runs ahead.** It is set at the start of the run. When the run fails, the portion is skipped for good.
+- **The comparison uses the same access** as the workflow. When the password runs out, both are silent.
+- **The report is always red.** 40 harmless differences every day, and nobody reads it any more. Remove known causes until zero is normal.
+- **Different closing times.** The shop's day ends at midnight in one time zone, the accounts' day in another. Compare by the time in the order.
+- **Repair creates doubles**, because it books without the key.
+
+## Common mistakes
+
+- **Restarting and hoping** without checking the gap.
+- **Comparing only counts or only sums.**
+- **Using your own clock** as the marker for another system.
+- **Sending all delayed messages at once.**
+- **A list of failures without a name** next to each line.
+
+## Original sources
+
+- Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017): "Trust, but verify" and checks from end to end.
+- Hohpe & Woolf, *Enterprise Integration Patterns* (Addison-Wesley, 2003): the dead letter channel.
+- Beyer et al. (eds.), *Site Reliability Engineering* (O'Reilly, 2016), chapter 26, "Data Integrity: What You Read Is What You Wrote".
+- n8n documentation, *Error handling* (read in December 2026).
+
+## Practice
+
+1. Let B3 appear at minute 145 instead of 126. How far must you go back now?
+2. Add an order of 0 dollars to the shop only. Which of the three checks sees it?
+3. Write the plan for one of your workflows: where is the marker, how far do you go back, what must not be sent late?
+4. Compare two systems for one single day by hand. Write down every difference and its cause.
+
+**You are done when you can** bring a workflow back after a weekend, prove that nothing is missing, and hear about a gap before your customers do.

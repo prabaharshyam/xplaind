@@ -1,0 +1,189 @@
+---
+id: matching-and-master-records
+level: P3
+tier: expert
+theme: automation
+title: "Matching records: the same customer in three systems"
+outcome: "Decide when two records are the same person or company, choose a leading system for each field, and join them in a way that can be undone."
+answer: "Compare strong features first, such as a tax number. Then clean names and measure how similar they are. Join only what is certain, let people decide the middle, and name a leading system per field."
+why_it_matters: "Every automation between systems rests on the question \"is this the same one?\" A missed match gives two invoices. A wrong one gives a customer the data of someone else."
+hours: 3
+gap_tags: []
+primary_resource: n8n-data
+alternates: [mdn-json, great-expectations]
+format: deep
+key_terms: [pii, human-in-the-loop, lexical-similarity]
+check:
+  type: mcq
+  question_ids: [matching-and-master-records-1, matching-and-master-records-2, matching-and-master-records-3]
+flashcards:
+  - q: "What are the two mistakes in matching?"
+    a: "Joining two different ones, and not joining two that are the same. The first is usually much worse."
+  - q: "What is a strong feature?"
+    a: "One that belongs to exactly one, such as a tax number or a confirmed email address. Names aren't strong."
+  - q: "What does cleaning do before comparing?"
+    a: "It removes differences without meaning: capital letters, dots, \"GmbH\" or \"Ltd\", other spellings of the same letter."
+  - q: "Why isn't a similarity of 0.93 proof?"
+    a: "\"Hotel Seeblick\" and \"Hotel Seeblick 2\" are 0.93 similar and are two hotels. Similar text doesn't mean the same company."
+  - q: "What is a leading system?"
+    a: "The one that is right if two systems disagree. It is chosen per field: address from the shop, bank details from the accounts."
+  - q: "What is a cross reference table?"
+    a: "A list saying \"customer 118 in the shop is 40277 in the accounts\". Once decided, nobody has to compare names again."
+  - q: "How do you join records so that it can be undone?"
+    a: "Keep both originals and store only the link. Delete nothing until a time limit has passed."
+exercise:
+  title: "Same or not?"
+  setup: "A dental laboratory joins its customers from two systems. \"Praxis Dr. Klein, Bremen\" and \"Praxis Dr. Kleinert, Bremen\" have the same street but different phone numbers."
+  questions:
+    - q: "Would you join them automatically?"
+      a: "No. Two practices can share a building, and names this similar are common."
+    - q: "Which feature could decide?"
+      a: "A practice number, tax number or the email address of the invoices."
+    - q: "What does a wrong join do here?"
+      a: "One practice gets the invoices, and perhaps the patient data, of the other. That is a data breach."
+    - q: "What do you store after a person has decided?"
+      a: "The link, or the note \"not the same\", so that nobody asks again."
+ask:
+  - "How do I find duplicate customers?"
+  - "What is fuzzy matching?"
+  - "Which system is right when two disagree?"
+explain_in_interview:
+  answer: "I separate three questions. First, is it the same one? I start with strong features like a tax number. Only without them do I compare cleaned names, and similarity alone never joins two records, since \"Hotel Seeblick\" and \"Hotel Seeblick 2\" look almost alike and are two hotels. Certain cases are joined, clearly different ones aren't, and the middle goes to a person. Second, who is right? I decide per field: the shop leads for delivery addresses, the accounts for bank details. Third, can it be undone? I keep the originals and store only a link between their numbers. After that, workflows use the link and never compare names again. I test with 200 pairs decided by hand, and a wrong join weighs most."
+  follow_up: "How would you use a language model here?"
+  follow_up_answer: "For the middle group, to prepare the decision: it sees both records and names reasons for and against. It doesn't join anything. I first test it with pairs decided by hand, and count wrong joins separately."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+In the shop, the customer is called "Müller Bau GmbH", in the accounts "Mueller Bau", in the support tool "müller bau (new!)". For a person, that's one company. For a workflow, it's three.
+
+This lesson covers three decisions: **Is it the same one? Which record is right? How do we join them without destroying anything?**
+
+The example is a wholesaler with 8,000 customers in the shop and 6,500 in the accounts.
+
+```flow
+title: From two lists to one link
+Two records -> Strong feature on both sides?
+Strong feature on both sides? -[equal]-> Same | store the link
+Strong feature on both sides? -[different]-> Different | store that too
+Strong feature on both sides? -[missing]-> Compare cleaned names
+Compare cleaned names -[exactly equal]-> Same | store the link
+Compare cleaned names -[similar]-> A person decides
+Compare cleaned names -[not similar]-> Different | store that too
+```
+
+## How it works
+
+### Strong and weak features
+
+| Feature | Strength | Trap |
+| --- | --- | --- |
+| Tax number, register number | Strong | Typing mistakes, groups with one number |
+| Confirmed email address | Strong for people | Shared addresses such as info@ |
+| Phone number | Medium | Switchboard, families |
+| Name and postcode | Medium | Chains, father and son |
+| Name alone | Weak | Almost everything |
+
+### Clean before you compare
+
+Small letters, no dots, one spelling for "ü" and "ue", no legal forms. Keep the original next to it. Cleaning is for comparing, never for overwriting.
+
+### Three results, not two
+
+"Same", "different" and "a person decides". How wide the middle is depends on what a mistake costs. For a newsletter it can be narrow. For invoices with personal data it must be wide.
+
+## Under the hood
+
+```python
+from difflib import SequenceMatcher
+import re
+def clean(name):
+    name = re.sub(r"[^a-z0-9 ]", " ", name.lower().replace("ü", "ue").replace("ö", "oe"))
+    return " ".join(w for w in name.split() if w not in ("gmbh", "ltd", "inc", "co", "kg"))
+pairs = [  # shop, accounting, same tax number?, truth
+    ("Müller Bau GmbH", "Mueller Bau", None, True),
+    ("Nordlicht Café", "Nordlicht Cafe Ltd", None, True),
+    ("Sommer Druck GmbH", "Sommer Druckerei", True, True),
+    ("Hotel Seeblick", "Hotel Seeblick 2", False, False),
+    ("Weber Elektro", "Weber Elektronik", False, False),
+    ("Green Leaf Ltd", "Greenleaf Inc", None, True),
+    ("Praxis Dr. Klein", "Praxis Dr. Kleinert", None, False),
+]
+def decide(a, b, tax):
+    if tax is not None: return "same" if tax else "different"
+    s = SequenceMatcher(None, clean(a), clean(b)).ratio()
+    return "same" if s == 1 else "ask a person" if s >= 0.8 else "different"
+for a, b, tax, truth in pairs:
+    s = SequenceMatcher(None, clean(a), clean(b)).ratio()
+    print(f"  {a:<18} {b:<20} {s:.2f}  {decide(a, b, tax):<13} truth: {'same' if truth else 'different'}")
+```
+
+Compare the numbers with the truth. "Hotel Seeblick 2" reaches 0.93 and is another hotel. "Sommer Druckerei" reaches only 0.86 and is the same company. **No limit for similarity can separate these two correctly.** Only the tax number does.
+
+Three pairs without a tax number go to a person. Two of them are the same, one isn't. A person sees at a glance that Klein and Kleinert are different names. For the measure, they are 0.91 alike.
+
+### Don't compare everything with everything
+
+8,000 times 6,500 are 52 million pairs. Compare only within groups that share something, such as the first three digits of the postcode. This is called blocking. Check what you lose by it: a company that moved is no longer in the same group. A second pass with another feature, such as the phone number, catches many of them.
+
+### A leading system for each field
+
+| Field | Leads | Why |
+| --- | --- | --- |
+| Delivery address | Shop | The customer keeps it up to date |
+| Bank details | Accounts | Changed only after a check by phone |
+| Contact person | Sales tool | Sales talks to them |
+| Blocked for new orders | Accounts | Knows who has not paid |
+
+With this table, a workflow knows in which direction to copy. Without it, two workflows copy in a circle, and the last one wins.
+
+### The link table
+
+Store the decision: shop number, accounts number, decided by whom, when, why. All later workflows use the **numbers**. The names may then change as often as they like.
+
+## A worked example
+
+1. **The occasion.** A payment reminder goes to a customer who paid long ago, to the other record of the same company.
+2. **A sample.** Two people decide 200 pairs by hand. They disagree on 9, mostly on branches of chains. A rule is made: every branch with its own invoices is its own customer.
+3. **Strong features** settle 4,100 customers.
+4. **Exactly equal cleaned names with the same postcode** add 1,150.
+5. **The middle:** 380 pairs. Two people need two afternoons.
+6. **The rest** exists in one system only. That's normal: some have never paid an invoice.
+7. **Checking the automatic joins** with a sample of 300: one is wrong. Two companies of one owner share a tax number. Tax number plus name is required from now on.
+8. **Links, not mergers.** Both originals stay. When a wrong link is found in March, it's removed in a minute.
+9. **New customers** are checked when they are created: "Do you mean Mueller Bau in Bremen?" This prevents most new doubles.
+
+## How it fails in production
+
+- **The big cleaning day.** 900 records are merged and the originals deleted. 14 were wrong and can't be separated any more.
+- **Empty fields match.** Two customers without a phone number have "the same" one. Treat empty as unknown.
+- **Placeholders.** "000000" as a tax number joins 60 companies.
+- **Chains of joins.** A is like B, B is like C, and suddenly A and C are one, though nobody compared them.
+- **The order "newest wins"** lets a typing mistake travel through all systems in a minute.
+
+## Common mistakes
+
+- **Trusting one similarity number.**
+- **Comparing names again in every workflow** instead of storing the link.
+- **Measuring only how many doubles were found**, not how many joins were wrong.
+- **Forgetting the decision "not the same"**, so that the pair comes back each week.
+- **Sending personal data to a new service** just to compare names.
+
+## Original sources
+
+- Fellegi & Sunter, "A Theory for Record Linkage" (*Journal of the American Statistical Association*, 1969): same, different and the middle.
+- Christen, *Data Matching* (Springer, 2012): cleaning, blocking and measuring.
+- Winkler, "String Comparator Metrics and Enhanced Decision Rules in the Fellegi-Sunter Model" (1990).
+- Python documentation, *difflib*: the similarity measure used here.
+
+## Practice
+
+1. Add "Weber Elektro" and "Weber-Elektro GmbH" without a tax number to the code. What comes out?
+2. Try to find a limit for similarity that decides all seven pairs correctly without tax numbers. Why does it fail?
+3. Make the table of leading systems for five fields in your company.
+4. Take 30 pairs from your own data and decide them by hand with a colleague. Where do you disagree?
+
+**You are done when you can** say for each pair why it is the same one or not, name the leading system for each field, and undo a wrong join within a minute.

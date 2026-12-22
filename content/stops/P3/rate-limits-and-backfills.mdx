@@ -1,0 +1,190 @@
+---
+id: rate-limits-and-backfills
+level: P3
+tier: expert
+theme: automation
+title: "Rate limits and backfills: move 180,000 records without a blockage"
+outcome: "Calculate how long a large transfer takes under the limits of a service, leave room for daily business, and page through lists that change while you read them."
+answer: "Do the sum first: records, records per call, calls allowed. Use the call that takes many at once, keep part of the limit free for daily work, and page by \"after number x\", not by page 1, 2, 3."
+why_it_matters: "The first big transfer is where young automations fail. It blocks the limit for everybody else, takes six days instead of an hour, or loses half of the records without a message."
+hours: 3
+gap_tags: []
+primary_resource: n8n-course-level-two
+alternates: [n8n-data, mdn-http-overview]
+format: deep
+key_terms: [rate-limit, back-pressure, batch-api, queue]
+check:
+  type: mcq
+  question_ids: [rate-limits-and-backfills-1, rate-limits-and-backfills-2, rate-limits-and-backfills-3]
+flashcards:
+  - q: "What is a backfill?"
+    a: "Moving old data once, for example all customers of the past, while daily work continues."
+  - q: "Which two limits do services often have?"
+    a: "One for a short time, such as 100 calls in 10 seconds, and one for a day, such as 50,000. The day limit is easily overlooked."
+  - q: "What saves most time in a big transfer?"
+    a: "Calls that take many records at once. 100 per call turn 180,000 calls into 1,800."
+  - q: "Why keep part of the limit free?"
+    a: "Other workflows use the same account. If the backfill eats everything, today's orders wait."
+  - q: "Why do pages 1, 2, 3 lose records?"
+    a: "If records leave the list while you read, the others move up. What was on page 2 is now on page 1, and you skip it."
+  - q: "What is safer than page numbers?"
+    a: "\"The next 100 after number x\", in a fixed order. Nothing moves, whatever happens in between."
+  - q: "What should a backfill remember?"
+    a: "The last number that was finished, after every portion. So it can stop and go on at any time."
+exercise:
+  title: "Plan the transfer"
+  setup: "60,000 contacts must go from an old system into a new one. The new one allows 10 calls a second and 20,000 calls a day. One call takes one contact, or 50 with a special function. Daily work needs a quarter of the limit."
+  questions:
+    - q: "How long does it take with single calls?"
+      a: "60,000 calls at 15,000 a day take 4 days. The day limit decides."
+    - q: "And with 50 per call?"
+      a: "1,200 calls. At 7.5 a second that is under 3 minutes."
+    - q: "What do you test before starting?"
+      a: "50 contacts, checked by hand in the new system, then 1,000, with a comparison."
+    - q: "In a group of 50, one contact is invalid. What do you need to know?"
+      a: "Whether the service refuses all 50 or only the one, and how it tells you."
+ask:
+  - "How do I import thousands of records without hitting the limit?"
+  - "What is pagination and why does it lose records?"
+  - "How long will my data migration take?"
+explain_in_interview:
+  answer: "I start with arithmetic and not with the workflow. How many records, how many fit into one call, how many calls are allowed per second and per day? For 180,000 customers with single calls, the speed limit says eight hours, but the day limit says six days. With 100 per call it's a matter of minutes. I keep about 40% of the limit free, so that daily work goes on. Then I page by a fixed order, \"the next 100 after number x\", because page numbers lose records when the list changes. After each portion I store how far I am. I try 100 records and check them by hand, then 1,000, then all. At the end I compare both systems by number and content."
+  follow_up: "The service offers page numbers only. What do you do?"
+  follow_up_answer: "I first collect all numbers of the records without changing anything, store that list, and then work through it. Or I always read page 1 again until it's empty. And I compare the count at the end."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A workflow that handles 30 orders an hour never meets a limit. Then someone says: "Let's move all old customers over as well." Now it's 180,000 records, and three things that never mattered decide everything: **limits, portions and order.**
+
+This lesson is about large amounts. The core lesson on error handling told you to stay below the limit. Here you calculate it, share it and read long lists safely.
+
+The example is a gym chain that moves its members into a new customer system.
+
+```flow
+title: A backfill that can stop at any time
+Read the marker | last finished number -> Get the next 100 after it
+Get the next 100 after it -> Send them in one call
+Send them in one call -> Store the new marker
+Store the new marker -[more left, room in the limit]-> Get the next 100 after it
+Store the new marker -[nothing left]-> Compare both systems
+```
+
+## How it works
+
+### Do the sum
+
+Four numbers from the documentation of the service:
+
+| Question | Example |
+| --- | --- |
+| Calls in a short time | 100 in 10 seconds |
+| Calls a day | 50,000 |
+| Records per call | 1, or up to 100 with the batch function |
+| Who shares the limit? | All workflows of this account |
+
+### Share the limit
+
+Give the backfill a fixed part, for example 60%, and daily work the rest. Better still, run the backfill at night and stop it at 6:00. Since it has a marker, it can stop at any time.
+
+### Read lists safely
+
+- **By page number:** "page 3 with 100 each". Simple, and only safe if nothing changes while you read.
+- **By marker:** "the next 100 after number 48,211", sorted by number. Safe while the list changes.
+- **By a pointer of the service:** it gives you a text that stands for the next part. Use it as it is, and check how long it stays valid.
+
+## Under the hood
+
+```python
+def plan(records, per_call, calls_10s, daily_calls, live_share):
+    per_s = calls_10s / 10 * (1 - live_share)
+    calls = records / per_call
+    days_speed = calls / per_s / 86400
+    days_daily = calls / (daily_calls * (1 - live_share))
+    return calls, days_speed, days_daily
+print("180,000 customers, 100 calls in 10 seconds, 50,000 calls a day, 40% kept free for daily business")
+for size in (1, 100):
+    c, s, d = plan(180_000, size, 100, 50_000, 0.4)
+    print(f"  {size:>3} per call: {c:>8,.0f} calls, by speed {s*24:5.1f} h, by daily limit {d:4.1f} days")
+
+print("\npages by number, while the workflow marks each order as done")
+def by_page(n=1000, size=100):
+    open_, got, page = list(range(n)), 0, 0
+    while chunk := open_[page * size:(page + 1) * size]:
+        got += len(chunk)
+        open_ = [o for o in open_ if o not in chunk]
+        page += 1
+    return got
+def by_marker(n=1000, size=100):
+    open_, got, last = list(range(n)), 0, -1
+    while chunk := [o for o in open_ if o > last][:size]:
+        got += len(chunk); last = chunk[-1]
+        open_ = [o for o in open_ if o not in chunk]
+    return got
+print(f"  page 1, 2, 3 ...:            {by_page()} of 1,000")
+print(f"  'the next 100 after no. x':  {by_marker()} of 1,000")
+```
+
+With one record per call, two answers come out: 8.3 hours by speed, **6 days by the daily limit**. The larger one counts. With 100 per call, the whole thing takes a few minutes. No other change comes close to this one, so look for a batch function before you build anything.
+
+The second part deserves a careful look. 1,000 open orders are read in pages of 100, and each one is marked as done. That removes it from the list of open orders. After the first page, the remaining 900 move up. Page 2 is now what used to be page 3. **Every second page is skipped, and exactly half of the orders are never seen.** There is no error, since each call worked.
+
+"The next 100 after number x" finds all of them.
+
+### When the service says "slow down"
+
+Even with a good plan, you will meet the answer 429, "too many calls". Then wait as long as the service says. If several workflows run side by side, let them share one queue that hands out the calls. Otherwise each of them stays below the limit alone, and together they break it.
+
+### Portions and partial failure
+
+A call with 100 records can fail in three ways: all are refused, some are refused, or the answer is lost. Find out with a test portion that contains one wrong record. Store the result per record, not per portion.
+
+### Keep side effects asleep
+
+New records often start other automations: a welcome mail, a task for sales, an invoice. Before a backfill, list what a new record sets off in the target system, and switch it off or mark the records as "imported".
+
+## A worked example
+
+1. **The first idea:** a loop over all members, one call each. The sum says 6 days, and the reception's daily workflows would wait.
+2. **The documentation** shows a function for 100 records per call.
+3. **A test with 100 members.** Two have no email address, and the service refuses only these two, with a reason. Good to know.
+4. **Side effects.** New members get "Welcome to our gym!". 180,000 people would have received it. The mail is switched off for records with the source "import".
+5. **1,000 members** on Tuesday evening. A comparison shows 14 with a wrong date of birth: day and month are swapped if both are below 13.
+6. **All members** on Wednesday night, with 60% of the limit. It takes 9 minutes.
+7. **Changes in the meantime.** 212 members changed their data between Tuesday and the switch. They are transferred again by their change time.
+8. **The comparison:** 180,000 in the old, 179,318 in the new system. The difference is a list with 682 names and a reason for each: no address, double, blocked.
+
+## How it fails in production
+
+- **The backfill at 11 a.m.** takes the whole limit, and the check-in at the reception stops.
+- **It starts again at zero** after each failure, because nothing was stored.
+- **The limit of the source.** Everyone looks at the target, and the old system collapses under the reading.
+- **Invalid pointer.** The run paused overnight, and the service's pointer was only valid for an hour.
+- **Old data, new rules.** Records from 2014 break rules that were introduced in 2020.
+
+## Common mistakes
+
+- **Building first and calculating later.**
+- **Paging by number over a list that your own work changes.**
+- **Testing with the first 100 records.** They are the oldest and the most similar. Take some from everywhere.
+- **Watching only the number of calls**, not the number of records.
+- **Declaring victory** without a comparison.
+
+## Original sources
+
+- RFC 6585, *Additional HTTP Status Codes* (2012): the status 429, "Too Many Requests".
+- RFC 9110, *HTTP Semantics* (2022): the field Retry-After.
+- Beyer et al. (eds.), *Site Reliability Engineering* (O'Reilly, 2016), chapter 21, "Handling Overload".
+- Winand, *SQL Performance Explained* (2012): paging by marker instead of by page number.
+
+## Practice
+
+1. Change the service's day limit to 5,000 calls. How long does the transfer take with 100 per call?
+2. In the code, page through a list that nobody changes. Do page numbers work now?
+3. Look up the four numbers for a service you use. Which of them was hardest to find?
+4. List what a new record sets off in one of your systems.
+
+**You are done when you can** say how long a transfer will take before you build it, run it without disturbing anyone, and prove that every record arrived.
