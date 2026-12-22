@@ -7,7 +7,7 @@ export default function Loading() {
       <Bar className="h-9 w-2/3 md:w-1/2" />
       <div className="mt-10 grid gap-4 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <Block key={i} className="h-[44rem] rounded-3xl" />
+          <Block key={i} className="h-[26rem] rounded-3xl" />
         ))}
       </div>
     </PagePlaceholder>

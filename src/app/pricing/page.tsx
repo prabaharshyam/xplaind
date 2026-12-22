@@ -47,7 +47,7 @@ const ORDER: AiKind[] = [
   "scan",
 ];
 
-/** PAY-21: what Pro adds, listed inside every pass. The same list for each pass, because a pass only changes how long Pro lasts. */
+/** PAY-21: what Pro adds, listed once under the three passes, because a pass only changes how long Pro lasts. */
 const PRO_FEATURES: { title: string; detail: string }[] = [
   { title: "Mock interviews with Zarina", detail: "With a scored report. Up to 4 a day" },
   { title: "Resume matched to the job", detail: `Line-by-line fixes. Up to ${TIER_LIMITS.pro.resume} a day` },
@@ -153,16 +153,16 @@ export default function PricingPage() {
         </h2>
         <CurrentPlanBanner />
         <OfferStrip />
-        {/* PAY-21: each card reads top to bottom as mark, name, price, button, then everything Pro includes. On a wide
-            screen the cards share their rows (subgrid), so prices, buttons and lists line up across the three. */}
-        <ul className="grid gap-5 lg:grid-cols-3 lg:grid-rows-[repeat(4,auto)]">
+        {/* PAY-21: each card reads top to bottom as mark, name, price, button. On a wide screen the cards share their rows
+            (subgrid), so prices and buttons line up. What Pro includes is the same for all three, so it sits once below. */}
+        <ul className="grid gap-5 lg:grid-cols-3 lg:grid-rows-[repeat(3,auto)]">
           {ON_SALE_PLAN_IDS.map((id) => {
             const p = PLANS[id];
             const best = p.popular;
             return (
               <li
                 key={id}
-                className={`flex flex-col rounded-3xl p-6 md:p-7 lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:gap-y-0 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 lg:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-white dark:bg-zinc-900"}`}
+                className={`flex flex-col rounded-3xl p-6 md:p-7 lg:row-span-3 lg:grid lg:grid-rows-subgrid lg:gap-y-0 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 lg:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-white dark:bg-zinc-900"}`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -190,32 +190,32 @@ export default function PricingPage() {
                     <p className="text-sm text-zinc-700 dark:text-zinc-300">Online payment opens shortly</p>
                   )}
                 </div>
-                <div className={`mt-6 border-t pt-6 ${best ? "border-brand-700/25 dark:border-brand-400/30" : "border-zinc-200 dark:border-zinc-800"}`}>
-                  <p className="font-semibold">Everything in Free, plus:</p>
-                  <ul className="mt-4 flex flex-col gap-3">
-                    {PRO_FEATURES.map((f) => (
-                      <li key={f.title} className="flex items-start gap-3 leading-6">
-                        <Icon name="tick" size={18} className="mt-[3px] shrink-0 text-brand-700 dark:text-brand-300" />
-                        <span>
-                          <span className="font-medium">{f.title}</span>
-                          <span className="block text-sm text-zinc-700 dark:text-zinc-300">{f.detail}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               </li>
             );
           })}
         </ul>
-        <div className="mt-5 flex flex-col gap-x-8 gap-y-1 text-sm leading-6 text-zinc-700 md:flex-row md:items-center md:justify-between dark:text-zinc-300">
+        <div className="mt-5 rounded-3xl bg-white p-6 md:p-7 dark:bg-zinc-900">
+          <h3 className="text-xl font-semibold tracking-tight">Every pass includes everything in Free, plus:</h3>
+          <ul className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PRO_FEATURES.map((f) => (
+              <li key={f.title} className="flex items-start gap-3 leading-6">
+                <Icon name="tick" size={18} className="mt-[3px] shrink-0 text-brand-700 dark:text-brand-300" />
+                <span>
+                  <span className="font-medium">{f.title}</span>
+                  <span className="block text-sm text-zinc-700 dark:text-zinc-300">{f.detail}</span>
+                </span>
+              </li>
+            ))}
+            <li className="flex items-center pl-[30px]">
+              <a href="#compare-h" className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                Compare Free and Pro
+              </a>
+            </li>
+          </ul>
           {/* PAY-13: the daily numbers never appear without the fair-use line. */}
-          <p>Every pass has the same Pro tools; a longer pass gives you more time. Daily numbers are maximums within a fair-use allowance.</p>
-          <a href="#compare-h" className="inline-flex min-h-11 shrink-0 items-center font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
-            Compare Free and Pro
-          </a>
+          <p className="mt-5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A longer pass gives you more time with the same tools. Daily numbers are maximums within a fair-use allowance.</p>
         </div>
-        <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">
+        <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
           Pay by <DualPrice inr="UPI, card or net banking" usd="card from any country, in US dollars" />, secured by {providerName()}.
         </p>
       </section>

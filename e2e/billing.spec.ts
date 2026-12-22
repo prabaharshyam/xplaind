@@ -23,11 +23,11 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   // only where the host can sign the visitor's offer start time, so this checks what every build shows.)
   await expect(page.getByText("₹13 a day").first()).toBeVisible();
   await expect(page.getByText("Recommended")).toBeVisible();
-  // PAY-21: every pass lists what Pro includes right under its price, and no card says "one payment".
+  // PAY-21: one box under the passes lists what Pro includes, once, and no card says "one payment".
   const passes = page.getByRole("region", { name: "Choose your Pro pass" });
-  await expect(passes.getByText("Everything in Free, plus:")).toHaveCount(3);
-  await expect(passes.getByText("Mock interviews with Zarina")).toHaveCount(3);
-  await expect(passes.getByText("A verified certificate")).toHaveCount(3);
+  await expect(passes.getByRole("heading", { name: "Every pass includes everything in Free, plus:" })).toBeVisible();
+  await expect(passes.getByText("Mock interviews with Zarina")).toHaveCount(1);
+  await expect(passes.getByText("A verified certificate")).toHaveCount(1);
   await expect(passes.getByText(/one payment/i)).toHaveCount(0);
   // PAY-7: a free account gets a one-time trial of each AI helper; Pro is per day.
   const table = page.getByRole("table", { name: "AI helper uses: free trial in total, and Pro's most per day within its fair-use allowance" });

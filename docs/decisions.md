@@ -1381,6 +1381,6 @@ The owner said "go ahead with the ML engineer lessons". The plan's six modules w
 
 The owner asked for the Pro features inside each pass box, laid out like Claude's pricing page, and for "one payment" to go.
 
-- **The same list in all three cards.** The passes unlock the same tools and differ only in length. Inventing extras for the longer ones would mislead, so a line under the cards says a longer pass gives more time.
+- **One list, not three.** The passes unlock the same tools and differ only in length. The first version repeated the list in each card; the owner asked for one box instead, which also makes the phone page much shorter.
 - **The whole price stays the big number.** Claude's page leads with a price per month. With "one payment" gone, a monthly figure on a pass paid in full could read as a monthly charge, so the total leads, followed by "for 6 months" and the price per day.
 - **"No auto-renewal" stays,** under each button: it is the reassurance the removed words carried. The terms, the refund policy and the renewal question still say a pass is one payment, because there it is the exact fact.
