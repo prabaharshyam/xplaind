@@ -1407,3 +1407,14 @@ The owner asked for the Pro features inside each pass box, laid out like Claude'
 ## 2026-12-22: The phone tab bar stays inside the app (NV-18)
 
 The bar showed on every page to a signed-in learner, so the home page looked like the app. It now follows `frameFor`, the one rule that already decides which pages are the app, rather than a second list of pages.
+
+## 2026-12-22: System design lessons on the AI Engineer roadmap (CQ-9)
+
+The owner asked for the five general system design lessons, reached only through the topic track until now, to be on the AI Engineer roadmap.
+
+- **Order:** choose the approach (`prompt-rag-or-finetune`), then the general lessons in the topic page's own order (basics, scaling, caching, databases, URL shortener), then `ai-system-design`, which puts a model into that picture, and the interview lessons.
+- **FOCUS-1 holds:** existing lessons were placed; nothing was written.
+- **`queues-async-work` stays off:** it was not in the request. The URL shortener lesson uses a queue and explains it in place.
+- **Months stay at 10:** 254 hours is about 25 a month, the top of the range the roadmaps keep to (CQ-6).
+- **Certificates (CT-1) count the live roadmap,** so an unclaimed AI Engineer certificate now needs these five as well. Issued certificates never change. On 22 Dec no certificate had been issued and no account had AI Engineer as its saved goal.
+- **The level test:** four of the five are below Pro 1, so a learner who tests at Pro 1 or higher is not offered those four as next steps, as with Docker and FastAPI in the Production stage. They stay open on the roadmap.

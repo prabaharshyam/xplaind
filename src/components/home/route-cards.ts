@@ -70,7 +70,7 @@ function line(g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y
 
 function role(g: CanvasRenderingContext2D, c: CardPalette, f: CardFonts) {
   const rows = [
-    { name: "AI Engineer", meta: "Python · 75 lessons", on: true },
+    { name: "AI Engineer", meta: "Python · 80 lessons", on: true },
     { name: "Generative AI & LLM Engineer", meta: "Python · 65 lessons", on: false },
     { name: "MLOps Engineer", meta: "Python · 41 lessons", on: false },
   ];
