@@ -1,0 +1,207 @@
+---
+id: air-gapped-releases
+level: P3
+tier: expert
+theme: ops
+title: "Releases without a connection: shipping AI to a closed network"
+outcome: "Pack a complete release for a network with no internet, let the receiver prove that nothing is missing or changed, and plan updates and ways back that work without you."
+answer: "Put everything into one package: program, model, tests, database changes and a signed list of contents. The site checks the list, runs the tests itself, and keeps the old version ready."
+why_it_matters: "Ships, power stations, hospitals and defence sites cannot call an API. You can't log in and fix things either. Whatever you forget to pack is missing for weeks."
+hours: 2
+gap_tags: []
+primary_resource: vllm-quickstart
+alternates: [sigstore-model-signing]
+format: deep
+key_terms: [air-gapped, open-weight-model, self-hosting]
+check:
+  type: mcq
+  question_ids: [air-gapped-releases-1, air-gapped-releases-2, air-gapped-releases-3]
+flashcards:
+  - q: "What does air-gapped mean?"
+    a: "The network has no connection to other networks. Data comes in and goes out only on a controlled path, such as a checked disk."
+  - q: "What belongs in the manifest of a release?"
+    a: "The version, the versions it can follow, and every file with its checksum. The manifest itself is signed."
+  - q: "Why must the seal travel on another way than the files?"
+    a: "Whoever can change the files on the disk could also change the seal. A second path, or a signature with a key the site already holds, prevents this."
+  - q: "Why ship the test questions too?"
+    a: "The site has to see that the system works there. You can't look, so the tests are your eyes."
+  - q: "Which hidden downloads break a closed installation?"
+    a: "Language packages, tokenizer files, model files, fonts and licence checks that a program fetches at its first start."
+  - q: "Why must a release name the versions it can follow?"
+    a: "Sites skip updates. A database change that expects version 2.3 can ruin a site that still runs 2.1."
+  - q: "Why plan releases rarely?"
+    a: "Each one needs approval, transport, a scan and people on site. Four good ones a year are better than one a week that nobody installs."
+exercise:
+  title: "Plan a delivery"
+  setup: "A release has 140 GB, mostly the model. The site's scanning station copies at 200 Mbit/s, and each file is copied twice: onto the station and into the network. Only the program (2 GB) changes in most releases."
+  questions:
+    - q: "How long does one copy of the full release take?"
+      a: "140 × 8,000 ÷ 200 = 5,600 seconds, about 1.6 hours. Both copies take over three hours."
+    - q: "How long does a release without the model take?"
+      a: "2 GB need 80 seconds per copy."
+    - q: "What do you change in the package?"
+      a: "Ship the model as a separate part with its own version, and send it only when it changes."
+    - q: "The site runs 2.1 and gets 2.4, which follows 2.3. What should happen?"
+      a: "The installer refuses before it touches anything and names the versions that are needed."
+ask:
+  - "How do I deploy an AI system without internet access?"
+  - "What has to be inside an offline release?"
+  - "How does a closed site check that my package is genuine?"
+explain_in_interview:
+  answer: "For a closed network I ship one complete package: containers, model weights, tokenizer, test questions, database changes and a manifest with a checksum for every file. The manifest is signed, and the site has our public key from before. Their installer checks the signature, then each file, then whether the running version is one that this release can follow. Only then does it change anything, and the old version stays ready. After installing, the site runs 40 test questions and compares the result with ours. I try every package first in a network where all outgoing connections are blocked, because programs like to download small files at the first start. We agree on about four releases a year."
+  follow_up: "A security hole is found, and the next release is in ten weeks. What do you do?"
+  follow_up_answer: "I tell the site at once what is affected and how to reduce the risk, for example by switching off one function. Then we send a small package with only this fix, through the emergency path agreed at the start. If no such path was agreed, agreeing on one is the first call."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Some networks have **no connection** to the outside: a warship, a power station, a hospital's operating area, a ministry. AI is wanted there too. But no request can go to a model provider, and you can't log in.
+
+So the whole system has to travel as a package. The model must be one whose weights you may ship. And everything you normally fix "quickly" has to be right before it leaves.
+
+The lesson on running open models shows how to serve one. This lesson is about **delivery** into a closed network. The example is a maker of ship engines whose repair assistant runs on 30 vessels.
+
+```flow
+title: A release that travels by disk
+Build the package -> Test in a blocked network
+Test in a blocked network -> Sign the list of contents
+Sign the list of contents -> Disk to the scanning station
+Disk to the scanning station -> Installer checks list, files, version
+Installer checks list, files, version -> Install beside the old version
+Install beside the old version -> 40 test questions on site
+40 test questions on site -> Switch, or stay
+```
+
+## How it works
+
+### Pack everything
+
+| Part | Why it is forgotten |
+| --- | --- |
+| Program and libraries | Rarely |
+| Model weights | Rarely |
+| Tokenizer and settings of the model | Fetched automatically at the first start |
+| Language and font packages | Only needed for some documents |
+| Drivers that fit the graphics card | "It's already there" |
+| Database changes, with a way back | Written later |
+| Test questions with expected results | Seen as internal |
+| Instructions with pictures | Nobody has time |
+
+### A list with a seal
+
+The package contains a **manifest**: the version, the versions it can follow, and a checksum for each file. A checksum is a short fingerprint: change one letter, and it is different.
+
+The manifest is signed with your private key. The site has your public key since the first visit. So it can check without calling you that the package comes from you and that nothing was changed.
+
+### Check, install beside, switch
+
+Never replace the running version. Install the new one beside it, test it, and then switch. If something is wrong, switch back. This must work without help, at sea.
+
+## Under the hood
+
+The sketch uses a plain checksum as the seal, passed on another way, for example by phone. A real release uses a signature.
+
+```python
+import hashlib, json
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def pack(version, needs, files):
+    manifest = {"version": version, "needs": needs, "files": {n: digest(d) for n, d in files.items()}}
+    return {"manifest": manifest, "seal": digest(json.dumps(manifest, sort_keys=True).encode()), "files": files}
+
+def install(site, bundle, seal_by_phone):
+    m = bundle["manifest"]
+    if digest(json.dumps(m, sort_keys=True).encode()) != seal_by_phone:
+        return "refused: the list of files is not the one we released"
+    for name, wanted in m["files"].items():
+        if name not in bundle["files"]:
+            return f"refused: {name} is missing"
+        if digest(bundle["files"][name]) != wanted:
+            return f"refused: {name} was changed or damaged"
+    if site["version"] not in m["needs"]:
+        return f"refused: {m['version']} can follow {' or '.join(m['needs'])}, not {site['version']}"
+    site["previous"], site["version"] = site["version"], m["version"]
+    return f"installed {m['version']}, {site['previous']} kept as the way back"
+
+files = {"app.tar": b"program 2.4", "model.bin": b"weights 7", "tests.json": b"40 questions", "db-change.sql": b"alter ..."}
+good = pack("2.4", ["2.3"], files)
+seal = good["seal"]
+site = {"version": "2.3"}
+
+broken = {**good, "files": {**files, "model.bin": b"weights 7 but cut of"}}
+missing = {**good, "files": {k: v for k, v in files.items() if k != "tests.json"}}
+print(install(site, broken, seal))
+print(install(site, missing, seal))
+print(install({"version": "2.1"}, good, seal))
+print(install(site, good, seal))
+
+size_gb, mbit = 140, 200
+print(f"\ncopying {size_gb} GB at {mbit} Mbit/s takes {size_gb * 8_000 / mbit / 3600:.1f} h, and the checksum has to be run on both sides")
+```
+
+Three packages are refused, for three reasons: a damaged file, a missing file, and a version that is too old. Each time **nothing has changed** on the site. Only the last one is installed, and version 2.3 stays as the way back.
+
+### Separate what changes rarely
+
+The model has 138 GB and changes twice a year. The program has 2 GB and changes in each release. Pack them as separate parts with their own versions. Then most deliveries fit on a small stick and are copied in minutes.
+
+### Hidden downloads
+
+Many programs fetch something at the first start. In your office nobody notices. So test every package in a network that **blocks all outgoing connections**, on a freshly installed machine. The first such test nearly always finds two or three downloads.
+
+### The same model, other results
+
+Another graphics card or driver can change the last digits of a calculation, and now and then a word. So don't compare answers letter by letter. Run the test questions and compare the **score** with yours. Agree on a limit: with 38 of 40 in your office, 36 or more on site is fine.
+
+### What comes back
+
+You also need information from the site. Agree on what may leave: version, results of the test questions, number of errors by code, free disk space. A short text that an officer can read and approve is better than a log with a thousand lines.
+
+## A worked example
+
+1. **The first delivery** to a vessel in port takes three days instead of one. The program wants to load a language package, and the ship has no connection.
+2. **The new rule.** Every package is installed in a blocked test network first. This finds two more downloads: a tokenizer file and a licence check.
+3. **The split.** Model part 138 GB, program part 2 GB. Most ports now need 15 minutes.
+4. **The version check.** Vessel 9 skipped two releases. The installer says "2.4 can follow 2.3, not 2.1". The crew installs 2.3 first, which is on the same disk.
+5. **On-site test.** 40 questions about engine faults. In the office 38 are right, on most vessels 37 or 38. Vessel 17 has 31.
+6. **The reason.** An older graphics card with less memory. The program had silently chosen a shorter context, and long manuals were cut off. The installer now checks the memory first.
+7. **Way back.** Vessel 17 switches to the old version in two minutes and keeps working until the next port.
+8. **The emergency path.** A security hole is found in a library. A package of 40 MB goes to all agents in the ports within six days.
+9. **Reports.** Each vessel sends six lines a month. That is enough to see that three of them never use the assistant, which becomes a talk with the crews.
+
+## How it fails in production
+
+- **The key was never handed over.** Without your public key, the site can check only that the disk agrees with itself. Hand it over in person.
+- **The disk is refused.** The scanning station blocks file types or sizes. Ask for its rules before you build the package.
+- **Half an update.** The power fails during installation. Installing beside the old version makes this harmless.
+- **Knowledge that ages.** The manuals inside are from March. Show the date in each answer.
+- **One person who knows how.** They are on holiday. Let a second person do the next update, using only the instructions.
+
+## Common mistakes
+
+- **Testing on a machine that has been online.** The files are already there.
+- **Sending the checksum on the same disk** without a signature.
+- **Shipping weights without checking the licence.**
+- **Fixing it on site by hand** and forgetting the change in the next release.
+- **Promising updates every week.**
+
+## Original sources
+
+- Uptane and *The Update Framework* (TUF) specifications: safe updates when parts of the path can't be trusted.
+- NIST FIPS 180-4, *Secure Hash Standard* (2015): the checksums used here.
+- OpenSSF, *Model Signing* specification (2025): signing model files.
+- NIST SP 800-82 Rev. 3, *Guide to Operational Technology Security* (2023): closed networks in industry.
+
+## Practice
+
+1. Change one letter in a file inside `good` and install it. Then change the manifest as well. Which check stops each case?
+2. Install a program you use on a fresh machine with the network blocked. What does it try to fetch?
+3. Write the six lines that a closed site may send back each month.
+4. Plan an emergency path: who calls whom, how large may the package be, and how many days does it take?
+
+**You are done when you can** build a package that needs nothing from outside, let a site check it without you, and go back to the old version in minutes.

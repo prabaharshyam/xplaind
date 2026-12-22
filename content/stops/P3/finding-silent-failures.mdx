@@ -1,0 +1,184 @@
+---
+id: finding-silent-failures
+level: P3
+tier: expert
+theme: automation
+title: "Finding silent failures: all green, and still wrong"
+outcome: "Notice workflows that run without an error and do too little, nothing or the wrong thing, with expected ranges, signs of life and test cases that you send yourself."
+answer: "Watch the result and not the run. Compare the number of cases with the same weekday, raise an alarm when nothing comes, look at how answers are distributed, and send a test case through every day."
+why_it_matters: "A loud failure is repaired within the hour. A silent one runs for weeks. The most expensive automation accidents have no red entry in any log."
+hours: 3
+gap_tags: []
+primary_resource: n8n-error-handling
+alternates: [n8n-data, n8n-course-level-two]
+format: deep
+key_terms: [monitoring, anomaly-detection, drift, alert-fatigue]
+check:
+  type: mcq
+  question_ids: [finding-silent-failures-1, finding-silent-failures-2, finding-silent-failures-3]
+flashcards:
+  - q: "What is a silent failure?"
+    a: "The workflow runs to the end without an error, and the result is missing, too small or wrong."
+  - q: "Why doesn't the error alarm help?"
+    a: "It reacts to errors in a run. If no run starts, or an empty list is processed correctly, there is no error."
+  - q: "What is a sign of life?"
+    a: "A message \"I'm alive, 212 cases today\" to an outside watchman. If it doesn't come, the watchman calls."
+  - q: "Why compare with the same weekday?"
+    a: "30 orders are normal on Sunday and alarming on Monday. One fixed limit is wrong for both."
+  - q: "What is a test case that you send yourself?"
+    a: "A known, marked case that goes through the whole workflow every day. Its result is checked at the end."
+  - q: "How do you notice that a model works differently after an update?"
+    a: "By the distribution of answers, such as the share of \"other\", and with fixed cases that have known answers."
+  - q: "What makes alarms useless?"
+    a: "Too many of them. Each alarm needs a person, a reason and a first step. If nobody ever acts, remove it."
+exercise:
+  title: "Where is the hole?"
+  setup: "A workflow fetches new applications each morning and passes them on. For nine days, zero have arrived. All runs are green. The reason: the job portal has renamed a field, and the filter finds nothing any more."
+  questions:
+    - q: "Why was there no error?"
+      a: "An empty list isn't an error. The workflow correctly processed zero applications."
+    - q: "Which simple alarm would have helped?"
+      a: "\"Zero applications on two workdays in a row\", compared with the usual 8 to 15 a day."
+    - q: "Which second test would have found it on the first day?"
+      a: "A test application, sent every morning, that must arrive at the end."
+    - q: "What do you do besides the repair?"
+      a: "Fetch the nine days again, answer the applicants, and look for other workflows with the same portal."
+ask:
+  - "How do I notice when my automation silently stops working?"
+  - "What should I monitor in a workflow?"
+  - "Why did my workflow run but do nothing?"
+explain_in_interview:
+  answer: "I don't only watch whether runs fail, because the expensive problems are green. For each important workflow I ask: what would the business notice, and how do I notice it earlier? First, amount. I compare today's number with the same weekday in the past weeks, with a range and not a fixed limit. Second, a sign of life to an outside service, which calls me if nothing comes, since a dead system can't report. Third, content: with an AI step I watch the distribution, for example the share of \"other\", and let 50 fixed cases run every week. Fourth, a known test case each morning, from the first to the last step. And I keep the alarms few, each with a name and a first step."
+  follow_up: "You have 60 workflows. Do all of them get this?"
+  follow_up_answer: "No. The sign of life and the amount are easy to do for all with one template. The daily test case and content checks go to the ten where a wrong day would really hurt."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+All lights are green. Every run has ended well. And for nine days, no application has reached the HR department.
+
+**A silent failure is a run without an error and with a wrong result.** This lesson brings together four ways to notice it: by amount, by a sign of life, by content and with your own test case. They need little work and find the accidents that otherwise customers find.
+
+The example is an online pharmacy with 60 workflows.
+
+```flow
+title: Four watchmen for one workflow
+Workflow -> Amount | compared with the same weekday
+Workflow -> Sign of life | to an outside service
+Workflow -> Content | how are the answers distributed?
+Test case every morning -> Workflow
+Workflow -> Test case arrived?
+Amount -> Alarm | person, reason, first step
+Sign of life -> Alarm
+Content -> Alarm
+Test case arrived? -> Alarm
+```
+
+## How it works
+
+### Four ways to be green and wrong
+
+| What happens | Example | Who notices it |
+| --- | --- | --- |
+| It doesn't start | The timer was switched off after a test | Sign of life |
+| It starts and finds nothing | A field was renamed | Amount |
+| It finds only a part | The second page is missing | Amount, comparison of both systems |
+| It does the wrong thing | The model answers differently after an update | Content, test case |
+
+### Ask from the end
+
+Don't ask "did the run work?" Ask: **"What should be there now?"** 200 entries in the accounts, a file in the folder, a mail in the test mailbox. Look there, with another access than the workflow uses.
+
+### An alarm is a message to a person
+
+It holds four things: what is wrong, since when, how bad it is, and what to do first. "Orders: 104 instead of 169 to 251, since 8:00. First look at the shop's interface." Whoever gets this at 9 p.m. can act.
+
+## Under the hood
+
+```python
+import statistics as st
+history = {"Mon": [212, 198, 224, 205, 219, 208], "Sun": [31, 38, 27, 35, 30, 33]}
+def check(day, count, k=4):
+    m = st.median(history[day])
+    spread = st.median(abs(x - m) for x in history[day]) * 1.48
+    low, high = m - k * spread, m + k * spread
+    return f"{day} {count:>4}   expected {low:>4.0f} to {high:>4.0f}   " + ("ok" if low <= count <= high else "ALARM")
+for day, count in [("Mon", 201), ("Mon", 104), ("Sun", 29), ("Sun", 0), ("Mon", 0)]:
+    print(" ", check(day, count))
+print("\none fixed limit 'alarm below 50 items':")
+print("  Monday 104: no alarm     Sunday 29: false alarm")
+
+print("\na model update: share of tickets with the label 'other'")
+import math
+p0, n = 0.06, 400
+limit = p0 + 3 * math.sqrt(p0 * (1 - p0) / n)
+for week, k in (("week 48", 25), ("week 49", 22), ("week 50", 61)):
+    print(f"  {week}: {k / n:.1%}   limit {limit:.1%}   {'ALARM' if k / n > limit else 'ok'}")
+```
+
+The range is calculated from the last six weeks: the middle value, and how far the values usually lie from it. The middle value (the median) is better than the average here, because a single strange day doesn't shift it.
+
+**104 cases on a Monday are an alarm, 29 on a Sunday aren't.** A fixed limit of 50 gets both wrong. And zero on a Sunday is also an alarm, though it's close to 29. With the simple question "is it zero?" alone, you would find many silent failures. Start with it.
+
+The second part watches an AI step. In week 50, 15% of the tickets get the label "other", instead of 6%. Nothing has failed. The cause may be an updated model, a new product, or a flood of advertising. The alarm doesn't say which. It says: read 20 of them today.
+
+### The sign of life
+
+At the end of each successful run, the workflow calls an address of an outside service: "done, 212 cases". The service knows that this must come every day by 7:15. If it doesn't, it sends a message. This is known as a heartbeat or a dead man's switch.
+
+Two details: send the sign **at the end**, not at the beginning, and only if the result was checked. Otherwise you report that something started.
+
+### The test case
+
+Every morning at 6:30, an order comes from "Test Customer 0000". At 6:45, a second small workflow looks whether it has arrived everywhere, and removes it. It finds broken access, renamed fields and wrong mappings before the first real customer does. Mark it clearly, so that it doesn't end up in the statistics or in a parcel.
+
+### Few alarms
+
+If ten alarms come every day, nobody reads the eleventh. Once a month, go through all of them: which led to an action? Remove the others, or turn them into one line in the morning's summary.
+
+## A worked example
+
+1. **The accident.** A pharmacist's question reveals it: since 24 November, no reminders for repeat orders have been sent. That's 16 days and about 2,300 customers.
+2. **The logs:** 16 green runs, each with zero cases.
+3. **The cause.** A field changed from "next_date" to "nextDate". The filter "is due today" was never true.
+4. **The repair** takes ten minutes, catching up takes a day. Nobody gets 16 reminders at once: only those still due get one.
+5. **The question afterwards** isn't "who renamed it?" but "why did we need 16 days?"
+6. **Amounts** for all 60 workflows, with one template. In the first week it finds two more: a report without its second page, and an export that nobody has fetched since May.
+7. **Signs of life** for 22 workflows with a fixed time.
+8. **Test cases** for the eight most important ones.
+9. **After three months:** eleven alarms, nine of them real. The longest silent failure lasted five hours.
+
+## How it fails in production
+
+- **The range learns the mistake.** After six bad weeks, too few cases are "normal". Keep out days with known faults, and compare with last year now and then.
+- **Holidays.** 25 December isn't a normal Friday. Keep a calendar, or the first alarm of the year is false.
+- **The watchman is watched by nobody.** Once a quarter, switch a workflow off on purpose and see whether someone calls.
+- **Slow decline.** Two per cent fewer every week never leaves the range. A monthly look at the curve shows it.
+- **The alarm goes to a mailbox** of someone who left.
+
+## Common mistakes
+
+- **Trusting the green tick.**
+- **Watching only the technology:** running time, memory, failed runs.
+- **One limit for all days.**
+- **Making "zero found" a normal end** without a note.
+- **Repairing without asking** where else the same thing could happen.
+
+## Original sources
+
+- Beyer et al. (eds.), *Site Reliability Engineering* (O'Reilly, 2016), chapter 6, "Monitoring Distributed Systems": alarms that a person can act on.
+- Hampel, "The Influence Curve and Its Role in Robust Estimation" (*Journal of the American Statistical Association*, 1974): why the median and its spread withstand strange days.
+- Breck et al., "The ML Test Score" (IEEE Big Data 2017): watching inputs and results.
+- Shewhart, *Economic Control of Quality of Manufactured Product* (1931): ranges instead of single limits.
+
+## Practice
+
+1. Add a Monday with 10 to the history in the code. How much does the range change? Try the same with an average.
+2. Write down for three workflows what should be there at the end, and where you can look.
+3. Set up a sign of life for one workflow, switch the workflow off, and wait for the message.
+4. Do this module's drill, "The automation whose owner left".
+
+**You are done when you can** name for each important workflow what it should have delivered today, and learn within hours if it didn't.

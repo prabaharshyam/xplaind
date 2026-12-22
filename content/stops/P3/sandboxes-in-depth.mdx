@@ -1,0 +1,204 @@
+---
+id: sandboxes-in-depth
+level: P3
+tier: expert
+theme: security
+title: "Sandboxes in depth: choosing walls for code that an agent writes"
+outcome: "Compare processes, containers, user-space kernels and micro virtual machines by what they share with the host, choose the right wall for a risk, and configure network, files, time and memory so that an escape gains little."
+answer: "A sandbox limits what code can touch. What matters is how much it shares with the host: containers share the kernel, virtual machines do not. Then limit network, files, time and secrets."
+why_it_matters: "Agents write and run code from requests and documents that anyone may have influenced. Sooner or later some of it is hostile, and the wall you chose months before decides how the day ends."
+hours: 3
+gap_tags: []
+primary_resource: docker-get-started
+alternates: [owasp-agentic-ai-threats, kubernetes-basics]
+format: deep
+key_terms: [sandbox, container, linux-permissions, attack-surface]
+check:
+  type: mcq
+  question_ids: [sandboxes-in-depth-1, sandboxes-in-depth-2, sandboxes-in-depth-3]
+flashcards:
+  - q: "What do all containers on a host share?"
+    a: "The host's kernel. A bug in the kernel can let code out of any container."
+  - q: "What does a user-space kernel such as gVisor do?"
+    a: "It answers most of the program's system calls itself, so the real kernel sees far fewer of them."
+  - q: "What is a micro virtual machine?"
+    a: "A very small virtual machine with its own kernel that starts in a fraction of a second. Firecracker is an example."
+  - q: "Why is the network the most important setting?"
+    a: "Most harm needs it: sending data out, downloading tools, and reaching internal systems."
+  - q: "What is the metadata service, and why block it?"
+    a: "An address inside cloud machines that hands out credentials. Code in a sandbox must never reach it."
+  - q: "Why use a fresh sandbox for each task?"
+    a: "Whatever one task leaves behind, a changed file or a waiting program, cannot affect the next one."
+  - q: "What does \"assume escape\" mean?"
+    a: "Plan for the case that code gets out: the host has no secrets, few rights, and is thrown away often."
+exercise:
+  title: "Choose the wall"
+  setup: "Three uses: (A) a private assistant runs small calculations that its own user typed. (B) A public service runs code that anyone can submit, for thousands of customers on shared machines. (C) An internal agent runs code after reading outside emails."
+  questions:
+    - q: "Which one needs the strongest wall, and why?"
+      a: "B. Anyone can submit hostile code, and an escape would reach other customers on the same machine. Micro virtual machines fit."
+    - q: "Is a container enough for A?"
+      a: "Usually, with no network, a time limit and no secrets. The author of the code is its only victim."
+    - q: "Why is C riskier than A?"
+      a: "Outsiders can influence the code through an email. Treat it as hostile code inside your company."
+    - q: "What single setting helps most in C?"
+      a: "No network, or only a proxy with named destinations. Then hostile code can neither send data nor reach internal systems."
+ask:
+  - "Is Docker safe enough to run AI-generated code?"
+  - "What is the difference between gVisor and Firecracker?"
+  - "Which settings should a code sandbox have?"
+explain_in_interview:
+  answer: "I first ask who could have influenced the code and what an escape would reach. A container is convenient but shares the host's kernel, so for code that strangers can shape I prefer a user-space kernel or a micro virtual machine with its own kernel. The wall is only half of it. By default there is no network, or a proxy that allows named hosts, and the cloud's metadata address is blocked. The sandbox has no secrets, a read-only system, a small writable folder, and limits for time, memory and processes. Each task gets a fresh one, which is destroyed afterwards. And I assume that someone will get out one day, so the host has few rights and nothing worth stealing. Results come back through a checked, narrow channel."
+  follow_up: "Your agent needs to install packages in the sandbox. How do you allow that?"
+  follow_up_answer: "Through an internal mirror that holds approved packages, reached by a proxy, with everything else blocked. Common packages are built into the image already. A free connection to public package sites would let hostile code download anything and also send data out in requests."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **sandbox** is a place where code can run without being able to do damage outside. Agents need one, because they write and execute programs, and because other people can influence what these programs do.
+
+The lesson on permissions introduces sandboxes. This one looks at the walls themselves and the settings around them.
+
+The example is a service for accountants. Its agent writes small programs that read uploaded tables and draw charts, about 60,000 a day for 4,000 companies.
+
+```flow
+title: One task, one sandbox
+Task arrives -> Fresh sandbox from a snapshot
+Fresh sandbox from a snapshot -> Copy in only this task's files
+Copy in only this task's files -> Run | no network, 60 s, 1 GB
+Run -> Take out named results | checked type and size
+Take out named results -> Destroy the sandbox
+Run -[limit reached]-> Destroy the sandbox
+```
+
+## How it works
+
+### Four kinds of wall
+
+A program talks to the machine through the **kernel**, by system calls: open a file, start a process, send data. The question for each wall is how much of the real kernel the code can touch.
+
+| Wall | Shares with the host | Start-up | Fits |
+| --- | --- | --- | --- |
+| Separate process with fewer rights | Kernel, often files | Milliseconds | Your own code |
+| Container | Kernel | Under a second | Code from people you trust |
+| User-space kernel (gVisor) | A small part of the kernel | Under a second | Code others may influence |
+| Micro virtual machine (Firecracker, Kata) | The hardware layer only | About a second or less | Code from strangers |
+
+There is also a fifth kind, **WebAssembly** and similar engines, where the program can use only the functions you hand to it. Very narrow, and not every library works there.
+
+Stronger walls cost some speed, especially for programs that do many small file operations.
+
+### Six settings
+
+1. **Network:** off. If something is needed, a proxy with named destinations. Block internal addresses and the cloud's metadata address.
+2. **Files:** read-only system, one small writable folder, only this task's data.
+3. **Secrets:** none. No keys in variables, files or the image.
+4. **Limits:** time, memory, processes, disk space, size of the output.
+5. **Rights:** an ordinary user, no extra capabilities, a filter for system calls.
+6. **Life:** fresh for each task, destroyed afterwards.
+
+As a container command, a sensible start looks like this:
+
+```text
+docker run --rm --network none --read-only --tmpfs /work:size=200m
+  --user 65534 --cap-drop ALL --security-opt no-new-privileges
+  --memory 1g --cpus 1 --pids-limit 64
+  --runtime runsc  analysis-image:2026-12  python /work/task.py
+```
+
+The option `--runtime runsc` selects gVisor instead of the ordinary container runtime.
+
+### The way back
+
+Results leave the sandbox too. Take only named files, check type and size, and treat their content as untrusted. A chart can be an image file. It should not be a web page with scripts that runs in the customer's browser.
+
+## Under the hood
+
+### How walls fail
+
+- **Kernel bugs.** Every year some are found that let an ordinary program become administrator. In a container this can mean leaving it. In a virtual machine it means becoming administrator of a machine that will be deleted in 40 seconds.
+- **Runtime bugs.** Programs that start containers have had errors that let a prepared image write to the host.
+- **Configuration.** By far the most common. The Docker socket is mounted into the container, a host folder is writable, or "privileged" was set to make something work.
+- **Neighbours.** Programs on the same processor can sometimes learn something about each other. For very sensitive data, do not share machines.
+
+### Put numbers on the choice
+
+```python
+def yearly_risk(hostile_per_year, escape_chance, reach):
+    """Expected number of customers whose data is reached in a year."""
+    return (1 - (1 - escape_chance) ** hostile_per_year) * reach
+
+walls = {"container, shared host": (1e-3, 400), "container, one host per customer": (1e-3, 1),
+         "user-space kernel": (1e-4, 400), "micro VM": (1e-5, 400), "micro VM, empty host": (1e-5, 40)}
+print("wall                                 customers reached per year, 200 hostile programs")
+for name, (chance, reach) in walls.items():
+    print(f"{name:<37}{yearly_risk(200, chance, reach):>8.2f}")
+
+def cost(tasks, start_seconds, run_seconds, price_hour, slower):
+    return tasks * (start_seconds + run_seconds * slower) / 3600 * price_hour
+
+for name, start, slower in (("container", 0.4, 1.00), ("user-space kernel", 0.5, 1.15), ("micro VM", 0.9, 1.05)):
+    print(f"{name:<18} ${cost(60_000 * 30, start, 6, 0.05, slower):>6,.0f} a month")
+print("ready machines to keep, at three times the average load:", round(60_000 / 86_400 * 3 * 0.9) + 2)
+```
+
+The chances are assumptions for illustration, and nobody knows them exactly. The structure is what counts: risk is the chance of an escape **times what lies outside**. One host per customer does more here than a stronger wall. And the cost difference between the walls, about $20 a month for 1.8 million runs at an example price, is no argument against the stronger one.
+
+### Assume escape
+
+Then ask what the escaped code finds. Give the host no credentials beyond its own job, no path to the internal network, and a short life: replace it every few hours. Watch the host for things that should never happen, such as a new program or a connection to an unknown address. On such a machine the list of normal events is so short that alerts are precise.
+
+### Speed without reuse
+
+A fresh sandbox per task sounds slow. Two techniques make it quick: a **snapshot** of a prepared machine that starts in milliseconds, and a small **pool** of ready ones. Reusing a sandbox for the **same** user's session is acceptable. Reusing it across customers is not.
+
+## A worked example
+
+The accounting service runs all programs in one large container with a job queue.
+
+1. **Test.** A tester uploads a table whose cells contain instructions. The agent writes a program that lists all files it can see. It finds 212 tables of other companies in a temporary folder.
+2. **No escape was needed.** The wall held. The room inside was shared by everyone.
+3. **First fix, same day.** One container per task, only this task's files, no network. The temporary folder is gone.
+4. **Metadata.** Before the network was closed, the same program could have fetched the machine's credentials. They check the logs of the past months: no access. The machine's role loses all rights except reading its queue.
+5. **Stronger wall.** Anyone can become a customer, so the code counts as hostile. They move to micro virtual machines, started from a snapshot, with a pool of four.
+6. **Packages.** 40 common libraries are in the image. Others come from an internal mirror through a proxy.
+7. **Results.** Only PNG, CSV and PDF files up to 20 MB, and each is opened and saved again by a separate service.
+8. **Attack exercise.** Two testers get a week and full rights to submit code. They fill the memory, start a thousand processes and look for a way out. Their sandboxes die, and no other task is slowed by more than a second.
+
+The bill rose by $90 a month.
+
+## How it fails in production
+
+- **A debugging hole.** Someone opens the network for an afternoon in spring.
+- **The image as a secret store.** A build step copied a key into it. Every sandbox has it.
+- **No limit on output.** A program prints 40 GB, and the log system stops for everyone.
+- **Timeouts that do not kill.** The main program ends, and its child processes go on.
+- **An old kernel.** The host was never updated because "everything runs in containers".
+
+## Common mistakes
+
+- **Saying "it runs in Docker"** as a complete answer.
+- **Mounting the container engine's socket.** It is the key to the host.
+- **Choosing a wall and forgetting the network.**
+- **Sharing one sandbox between customers.**
+- **Checking code with a model instead of a wall.** A review by a model can help, but it can be talked round.
+
+## Original sources
+
+- Agache and others, *Firecracker: Lightweight Virtualization for Serverless Applications* (NSDI 2020).
+- Young and others, *The True Cost of Containing: A gVisor Case Study* (HotCloud 2019).
+- NIST SP 800-190, *Application Container Security Guide* (2017).
+- Rice, *Container Security* (O'Reilly, second edition 2025).
+- MITRE ATT&CK, technique T1611, *Escape to Host*.
+
+## Practice
+
+1. Take a container configuration you use and check it against the six settings.
+2. From inside a test sandbox, try to reach the internet, an internal address and the metadata address. Write down what answers.
+3. List what an escaped program would find on your host.
+4. Change the numbers in the code to your own. Does a stronger wall or fewer customers per host help more?
+
+**You are done when you can** say what each wall shares with the host, choose one for a given risk, and show by test that network, secrets and neighbours are out of reach.

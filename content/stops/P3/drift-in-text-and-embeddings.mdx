@@ -1,0 +1,201 @@
+---
+id: drift-in-text-and-embeddings
+level: P3
+tier: expert
+theme: ops
+title: "Drift in text and embeddings: noticing when people ask about something new"
+outcome: "Monitor inputs that have no columns: compare embedding distributions with centroids, domain classifiers and topic shares, know how small a new topic each can see, and avoid false alarms from the embedding model itself."
+answer: "Text has no buckets, so you compare embeddings. Overall scores notice big changes, but a small new topic hides in the average. Topic shares and unmatched questions find it early."
+why_it_matters: "An assistant's quality often drops because people start to ask about something it was never prepared for. That topic can be 5% of traffic, all of it badly answered, and invisible in every average."
+hours: 3
+gap_tags: []
+primary_resource: evidently-intro
+alternates: [langfuse-observability, sklearn-clustering]
+format: deep
+key_terms: [embedding, drift, clustering, monitoring]
+check:
+  type: mcq
+  question_ids: [drift-in-text-and-embeddings-1, drift-in-text-and-embeddings-2, drift-in-text-and-embeddings-3]
+flashcards:
+  - q: "Why do column tests not work for text?"
+    a: "A text has no fixed columns to compare. You first turn it into an embedding or simple measures such as length and language."
+  - q: "What does centroid distance measure?"
+    a: "How far the average embedding moved. It is cheap, but a small topic barely moves an average."
+  - q: "How does a domain classifier detect drift?"
+    a: "It learns to tell old texts from new ones. An AUC near 0.5 means it cannot, so no visible change."
+  - q: "Which method finds a small new topic best?"
+    a: "Counting the share of each topic, plus the share of texts far from every known topic."
+  - q: "Why can an embedding upgrade look like drift?"
+    a: "Vectors from two models are not comparable. Every distance changes at once although no question did."
+  - q: "What are cheap drift signals for text?"
+    a: "Length, language, share of empty or repeated messages, refusal rate and the share of answers without a source."
+  - q: "Why read examples after an alert?"
+    a: "A score says that something changed. Twenty texts from the new group usually say what it is."
+exercise:
+  title: "A small topic in a big average"
+  setup: "An assistant gets 4,000 questions a day. A new topic grows from 0% to 5%. Its centre lies 6 units away from the centre of all other questions. Day-to-day noise in the centroid is about 0.15 units."
+  questions:
+    - q: "How far does the overall centroid move?"
+      a: "5% × 6 = 0.3 units, about twice the noise."
+    - q: "How many questions is that a day?"
+      a: "200."
+    - q: "How many days would a team need that watches only the centroid and waits for 0.6 units?"
+      a: "It would not react until the topic reaches 10% of traffic."
+    - q: "What would show it on day one?"
+      a: "The share of questions far away from every known topic. It goes from a normal 1% to about 6%."
+ask:
+  - "How do I detect drift in text data?"
+  - "What is a domain classifier and how do I read its AUC?"
+  - "How do I find new topics in user questions?"
+explain_in_interview:
+  answer: "For text I embed a sample each day and look at three levels. The first is overall: a domain classifier that tries to tell last month's texts from today's. An AUC near 0.5 means no visible change. That catches broad shifts but is weak for small ones, because a new topic with 4% of traffic barely moves an average. So the second level is topic shares: I assign texts to known clusters and compare the shares, and I count texts far from every cluster. The third is plain signals such as length, language and refusals. When something moves, I read twenty examples from that group. I also store the embedding model's version, because an upgrade changes every distance."
+  follow_up: "The domain classifier's AUC jumps from 0.51 to 0.97 overnight. What do you suspect?"
+  follow_up_answer: "Something technical, because people do not change that much in a day. I check for a new embedding model, a changed template, added signatures or a new logging format. The classifier's strongest features or a few examples usually show it within minutes."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A table has columns, and you can compare each one. A customer question is a string. To compare last month's questions with today's, you first turn each into numbers, usually an **embedding**. Then you ask whether the cloud of points has changed.
+
+The example is a help assistant for a bank's customers, with 4,000 questions a day. It knows seven topics well. In the first week of June, people start to ask about a new account for teenagers.
+
+```flow
+title: Three views of the same text
+Questions of the day -> Embeddings | one fixed model
+Embeddings -> Overall change | domain classifier
+Embeddings -> Topic shares | known clusters
+Embeddings -> Far from every topic | possibly new
+Topic shares -> Read 20 examples
+Far from every topic -> Read 20 examples
+```
+
+## How it works
+
+### Level 1: did anything change overall?
+
+**Centroid distance** is the distance between the average embedding of two periods. It costs nothing and catches large moves.
+
+A **domain classifier** goes further. Label last month's texts 0 and today's 1, train a simple classifier on half of them, and measure its AUC on the other half. At 0.5 it is guessing, so nothing visible changed. At 0.7 the periods clearly differ. It uses all directions of the embedding at once and does not need any buckets.
+
+### Level 2: which topics grew or shrank?
+
+Cluster the baseline once and name the clusters. Assign each new text to its nearest cluster and compare shares. Now "drift" becomes "questions about card limits went from 8% to 14%", and you can use the tests from the previous lesson on these shares.
+
+Also count the texts that are **far from every cluster**. Set the distance so that about 1% of baseline texts pass it. If the share grows to 4%, something new is there.
+
+### Level 3: plain signals
+
+Simple measures need no model and often explain the rest: length in tokens, language, share of repeated messages, share of answers without a source, refusals, and follow-up questions that repeat the first.
+
+### After an alert, read
+
+Pull twenty texts from the group that moved. This takes ten minutes, and no score replaces it.
+
+| Signal | Smallest change it sees well | Tells you what changed? | Cost |
+| --- | --- | --- | --- |
+| Centroid distance | A broad shift | No | Very low |
+| Domain classifier | A moderate shift | Partly | Low |
+| Topic shares | A few percent in one topic | Yes | Low |
+| Far from every topic | A new topic of 1 to 2% | After reading | Low |
+
+## Under the hood
+
+### Why averages hide small topics
+
+If a share s of texts moves to a place at distance L, the centroid moves only s × L. A topic with 4% of traffic moves the average by 4% of its own distance. The noise of an average over n texts is about σ√(D ÷ n) for D dimensions, so many dimensions add noise while the signal stays small.
+
+A classifier has the same problem in another form. The 4% are easy to recognise, but the other 96% look like last month. Its AUC can rise by only about half of the changed share.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+topics, dims = 8, 32
+centres = rng.normal(size=(topics, dims))
+usual = np.array([.20, .20, .15, .15, .10, .10, .08, .02])
+
+def questions(n, small_topic):
+    share = usual * (1 - small_topic) / (1 - usual[-1])
+    share[-1] = small_topic
+    return centres[rng.choice(topics, n, p=share)] + rng.normal(size=(n, dims))
+
+def auc(score, label):
+    rank, n1 = score.argsort().argsort() + 1, label.sum()
+    return (rank[label == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * (len(label) - n1))
+
+def domain_auc(old, new):
+    X, y = np.vstack([old, new]), np.r_[np.zeros(len(old)), np.ones(len(new))]
+    order = rng.permutation(len(X))
+    X, y, half = X[order], y[order], len(X) // 2
+    w = np.linalg.solve(X[:half].T @ X[:half] + 10 * np.eye(dims), X[:half].T @ (y[:half] - 0.5))
+    return auc(X[half:] @ w, y[half:])
+
+def last_topic(X):
+    return np.mean(((X[:, None] - centres) ** 2).sum(2).argmin(1) == topics - 1)
+
+june = questions(4_000, 0.02)
+print("small topic   centroid moved   domain AUC   share seen")
+for share in (0.02, 0.06, 0.12, 0.30):
+    july = questions(4_000, share)
+    moved = np.linalg.norm(june.mean(0) - july.mean(0))
+    print(f"{share:>8.0%}      {moved:>8.2f}        {domain_auc(june, july):>6.3f}      {last_topic(july):>6.1%}")
+```
+
+In the first row nothing changed, and the centroid still moves by 0.17 through noise. When the topic triples to 6%, the centroid moves by 0.35 and the AUC stays close to 0.5. Neither looks alarming. The topic share goes from 2% to 6%, and with 4,000 questions a day that is far beyond luck. Only at 30% does every method agree.
+
+### Same ruler on both sides
+
+A distance has a meaning only within one embedding model. Store the model name and version with every vector. After an upgrade, re-embed the baseline sample and set the limits again. The same goes for the text that is embedded: a new template with "Customer question:" in front moves every vector.
+
+### How much is normal?
+
+Set limits from history, not from theory. Compute each signal for every pair of neighbouring normal weeks and take a high value, for example the 99% point. Do it for weekdays and weekends separately if they differ.
+
+## A worked example
+
+The bank assistant is monitored with one number, the centroid distance, with a limit of 0.6. In June, complaints rise.
+
+1. **The number.** The centroid distance is 0.31, a normal value. The dashboard is green.
+2. **Topic shares.** The team clusters May's questions into seven topics. All shares are stable within a point.
+3. **Far from every topic.** In May this is 1.1% of questions. In June it is 5.8%, about 230 a day.
+4. **Reading.** Twenty examples: seventeen ask about "the account for my daughter" or "the card for under 18s". Marketing launched it on 2 June. Nobody told the assistant's team.
+5. **Damage.** In a sample of 100 of these questions, the assistant answered 71 with rules for adult accounts. That is wrong and sounds confident.
+6. **Fix.** They add four documents and ten test questions, and an eighth topic to the monitor. The share of unmatched questions falls back to 1.4%.
+7. **Prevention.** The alert now fires when unmatched questions pass 2.5% on two days. And marketing's launch calendar gets a new line: "assistant ready?"
+
+The signal was there on the first day. The average hid it for three weeks.
+
+## How it fails in production
+
+- **An upgrade that looks like an earthquake.** The provider changes the default embedding model, and every score turns red. Pin the version.
+- **One customer floods the sample.** A script sends the same question 900 times. Remove repeats before you compare.
+- **Clusters that get old.** After a year, "other" holds 20% of traffic and hides new topics again. Rebuild the clusters on a schedule, and keep names stable.
+- **Private data in examples.** Reading twenty questions means reading names and account numbers. Mask them first and limit who can see them.
+- **Languages mixed together.** A change in the language mix moves everything. Monitor each language separately.
+
+## Common mistakes
+
+- **Testing each embedding dimension like a column.** With 1,024 of them, dozens pass any limit by luck, and no single one has a meaning.
+- **Trusting one overall score.** It answers "did a lot change?", not "did something important change?"
+- **Using cosine similarity to one average text.** It is the centroid method in another form.
+- **Alerting without examples.** The person on call cannot act on 0.31.
+- **Forgetting the answers.** Inputs can be stable while refusals double after a prompt change.
+
+## Original sources
+
+- Rabanser, Günnemann and Lipton, *Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift* (NeurIPS 2019).
+- Gretton and others, *A Kernel Two-Sample Test* (JMLR 2012): maximum mean discrepancy, another overall score for embeddings.
+- Lopez-Paz and Oquab, *Revisiting Classifier Two-Sample Tests* (ICLR 2017).
+- Hendrycks and Gimpel, *A Baseline for Detecting Misclassified and Out-of-Distribution Examples in Neural Networks* (ICLR 2017).
+
+## Practice
+
+1. Change the code so that the new topic has a centre outside the known eight. Count the texts that lie far from all known centres.
+2. Take 200 real questions from two months. Cluster them by hand into topics and compare the shares.
+3. Set a limit for "far from every topic" so that 1% of normal texts pass it. Test it on another normal week.
+4. List every place where an embedding or template version could change without your team knowing.
+
+**You are done when you can** explain why a small topic hides in an average, choose signals that show it, and rule out a technical cause before blaming the users.

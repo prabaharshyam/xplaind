@@ -1,0 +1,195 @@
+---
+id: feature-platform-operations
+level: P3
+tier: expert
+theme: ops
+title: "Running a feature platform: freshness promises, backfills, reuse and cost"
+outcome: "Operate features as shared products: write freshness promises, size and price the online store, plan a backfill that does not harm live traffic, and decide which features to keep, share or delete."
+answer: "A feature platform is a set of shared data products. Each feature needs an owner, a freshness promise, a cost and an end date, and the platform must refill history without disturbing live reads."
+why_it_matters: "A feature used by nine models is a single point of failure that nobody notices until it is late. Running features as products, with owners and promises, prevents one late table from becoming nine incidents."
+hours: 3
+gap_tags: []
+primary_resource: dlai-machine-learning-in-production
+alternates: [dlai-data-engineering, google-sre-monitoring]
+format: deep
+key_terms: [feature, etl, monitoring, caching]
+check:
+  type: mcq
+  question_ids: [feature-platform-operations-1, feature-platform-operations-2, feature-platform-operations-3]
+flashcards:
+  - q: "What does a freshness promise state?"
+    a: "How old a value may be when it is read, for which share of reads, and what readers get when it is older."
+  - q: "Why measure age at read time?"
+    a: "A job can finish on time and still deliver old data. Only the reader knows how old the value was when it was used."
+  - q: "What is a backfill?"
+    a: "Computing a feature for past dates, for example when it is new or was wrong. It reads and writes far more data than a normal day."
+  - q: "Which rule must a backfill follow?"
+    a: "It must use only facts that had arrived at each past moment, and it must not overwrite values that models already used."
+  - q: "How do you size an online store?"
+    a: "Entities × features × bytes per value × copies, plus overhead. Reads per second set the other limit."
+  - q: "Why is one read for 60 features better than 60 reads?"
+    a: "Each read adds network time, and the slowest one decides. One row per entity needs a single trip."
+  - q: "When should a feature be deleted?"
+    a: "When no live model has read it for a set period, after its owner was told and a copy of the definition was kept."
+exercise:
+  title: "Size and freshness"
+  setup: "An online store holds 30 million customers with 80 features of 8 bytes each. Keys and overhead double the size. Two copies are kept. The features come from a job that starts every 4 hours and runs for 30 minutes."
+  questions:
+    - q: "How much data is one copy?"
+      a: "30 million × 80 × 8 = 19.2 GB, doubled by overhead to 38.4 GB."
+    - q: "And both copies?"
+      a: "76.8 GB."
+    - q: "How old are values when they are read?"
+      a: "Between 30 minutes and 4.5 hours, on average 2.5 hours."
+    - q: "Can you promise \"99% of reads are under 4 hours old\"?"
+      a: "No. In each cycle, reads are older than 4 hours for the last 30 of 240 minutes, which is 12.5% of the time. Promise 5 hours, or run more often."
+ask:
+  - "What is a freshness SLO for a feature?"
+  - "How do I backfill a feature safely?"
+  - "How do I decide if a feature store is worth it?"
+explain_in_interview:
+  answer: "I treat each shared feature as a product. It has an owner, a definition, a freshness promise, a cost and a list of models that read it. The promise is about age at read time, for example 99% of reads under two hours, and it says what a reader gets when the value is too old. For the online store I calculate size from entities, features and copies, and I read all features of an entity in one trip, because the slowest read decides the latency. Backfills are the risky operation. They must respect arrival times, write to a new version, and run at a limited speed so that live reads are not hurt. Every quarter I list features that no model reads and remove them."
+  follow_up: "One upstream table is six hours late. Nine models use features from it. What should have been in place?"
+  follow_up_answer: "A freshness promise with an alert on age at read time, so we know before users do. A defined fallback, for example treat the value as missing if it is older than the limit, tested for each model. And a list of readers, so that one message reaches the nine owners."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+When a second team uses a feature that you built, it becomes a product. People depend on its meaning, its freshness and its speed. A **feature platform** (or feature store) is the system that holds these definitions, computes them for training and serving, and keeps the promises.
+
+This lesson is about running it, not about choosing one. The example is a travel company with 400 features, 22 models and one platform team of four people.
+
+```flow
+title: The life of a shared feature
+Proposal | owner, meaning, need -> Backfill history
+Backfill history -> Offline store | training
+Offline store -> Models train
+Scheduled or streaming job -> Online store | one row per customer
+Online store -> Models read live
+Models read live -> Age and use are measured
+Age and use are measured -> Unused? | review each quarter
+```
+
+## How it works
+
+### Promise the age at read time
+
+"The job runs every two hours" is a statement about you. Readers care about something else: how old is the number I just used?
+
+A **freshness promise** has three parts: a limit, a share and a consequence. For example: "99% of reads are under 3 hours old. If a value is older than 6 hours, the platform returns *missing*."
+
+Measure it by storing the arrival time with each value and recording the age on a sample of reads. Then a job that finished on time with yesterday's input is visible.
+
+| Schedule | Runtime | Youngest | Oldest | Average |
+| --- | --- | --- | --- | --- |
+| Daily | 1 h | 1 h | 25 h | 13 h |
+| Every 4 hours | 0.5 h | 0.5 h | 4.5 h | 2.5 h |
+| Every 15 min | 5 min | 5 min | 20 min | 12.5 min |
+
+### Size and speed of the online store
+
+**Size** = entities × features × bytes × overhead × copies. For 30 million customers, 80 features of 8 bytes, an overhead factor of 2 and two copies, that is 77 GB.
+
+**Speed** depends on trips. Store all features of a customer in one row and read them once. If a model needs customer, hotel and city features, that is three reads in parallel, and the slowest one decides.
+
+### Backfills
+
+A new feature has no past, so nobody can train with it. A backfill computes it for the last year or two. Four rules keep it safe:
+
+1. **Point in time.** For each past date use only what had arrived by then.
+2. **New version.** Never overwrite values that a model used.
+3. **Limited speed.** Set a rate, and stop when live reads get slower.
+4. **Check before use.** Compare the last backfilled week with what the live job produced for the same week.
+
+### Reuse, and its price
+
+Sharing saves work and creates dependence. Show for each feature which models read it, and require a notice period before its meaning changes. A changed definition gets a new name.
+
+## Under the hood
+
+### The slowest read decides
+
+A model needs data from several places. Each read is slow in 1% of cases. The more reads, the more often at least one is slow.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+def read_ms(reads, trials=100_000):
+    usual = rng.gamma(4, 0.5, (trials, reads))                       # about 2 ms
+    slow = rng.random((trials, reads)) < 0.01
+    return np.where(slow, usual + 50, usual).max(axis=1)
+
+print("reads   median    p95     p99   slow")
+for reads in (1, 3, 10, 40):
+    t = read_ms(reads)
+    print(f"{reads:>5} {np.median(t):>7.1f} {np.percentile(t, 95):>7.1f} {np.percentile(t, 99):>7.1f}  {np.mean(t > 40):>5.0%}")
+
+entities, features, value_bytes, overhead, copies = 30e6, 80, 8, 2, 2
+print("online store:", round(entities * features * value_bytes * overhead * copies / 1e9, 1), "GB")
+
+days, normal_hours, share = 365, 0.5, 0.25
+print("backfill of one year at a quarter of the capacity:", round(days * normal_hours / share / 24, 1), "days")
+```
+
+With one read, 1% of requests are slow. With 10 reads it is about 10%, and with 40 it is 33%. The median hides this: it never goes far above 5 ms. The cure is fewer trips, not faster ones.
+
+### What a backfill really costs
+
+A daily job of 30 minutes looks cheap. A year of it is 183 hours of computing. If it may use only a quarter of the machines, it takes about 30 days. So plan backfills like projects. Compute whole months at once where the logic allows it, start with the period you need first, and save progress so that a failure on day 20 does not start over.
+
+### Fallbacks belong to the model
+
+What should a model do with a value that is too old? There is no general answer. For "home country", last month's value is fine. For "searches in the last hour", it is worse than nothing. Let each model state its limit per feature, train it with some values missing on purpose, and test how much quality is left when the whole platform is down.
+
+### What does a feature cost?
+
+Add the computing for the job, the storage online and offline, the reads and a share of the team. Then look at use. In most platforms a large part of the features is read by nobody, because a model was retired and its features were not. They still cost money, and worse, they still raise alerts.
+
+## A worked example
+
+The travel company's table of searches arrives six hours late on a Saturday. Nine models use it. Bookings fall for half a day before anyone connects the two.
+
+1. **What the dashboards said.** All jobs were green. The job had run on time, with old input.
+2. **Age at read time.** The team starts to log the age on 1% of reads. In a normal week, 96% of reads are under 3 hours old, and the rest are up to 9.
+3. **Promises.** For 60 important features they write a limit, a share and a consequence. For the other 340, "best effort" is written down as such.
+4. **Fallback test.** They set the search features to missing for the nine models. Seven lose under 2% of quality. Two fall apart. These two are retrained with random gaps.
+5. **Use.** 151 of 400 features had no reader in 90 days. After a notice of four weeks they delete 138. The nightly jobs become 31% cheaper.
+6. **Trips.** The hotel ranking service made 14 reads per request. With one row per customer and one per hotel, it makes 3. The 95th percentile falls from 53 to 5 ms.
+7. **Next late table.** Two months later it happens again. An alert on age names the table and nine owners after 40 minutes. Values older than the limit are returned as missing. Bookings do not move.
+
+## How it fails in production
+
+- **A new meaning under the old name.** "Active customer" changes from 30 to 60 days. Four models get worse on the same day.
+- **A backfill during the peak.** It fills the store's memory and pushes out live rows.
+- **A backfill into the online store in the wrong order.** Old values overwrite new ones. Write only if the arrival time is newer.
+- **An owner who left.** The feature runs for a year, and nobody can explain a filter in it.
+- **Training on the platform, serving around it.** One team reads from its own copy "for speed", and the two versions slowly part.
+
+## Common mistakes
+
+- **Building a platform for three models.** A shared library and one table may do until reuse really happens.
+- **Measuring jobs instead of reads.**
+- **Promising the same freshness for everything.** Most features do not need it, and it costs a lot.
+- **Counting features as success.** Count models that reuse a feature, and incidents that did not happen.
+- **Never deleting anything.**
+
+## Original sources
+
+- Orr and others, *Managing ML Pipelines: Feature Stores and the Coming Wave of Embedding Ecosystems* (VLDB 2021).
+- Hermann and Del Balso, *Meet Michelangelo: Uber's Machine Learning Platform* (Uber Engineering, 2017): an early feature store in production.
+- Dean and Barroso, *The Tail at Scale* (Communications of the ACM, 2013): why many reads make a slow request.
+- Beyer and others, *Site Reliability Engineering*, chapter 26, *Data Integrity*, and chapter 4, *Service Level Objectives* (O'Reilly, 2016).
+
+## Practice
+
+1. Write a freshness promise for one feature: limit, share, consequence. Then check it against its schedule with the formula.
+2. In the code, find the number of reads at which 5% of requests are slow.
+3. Set one feature to missing for a model you know and measure the loss.
+4. List features without a reader in the last 90 days, and their owners.
+
+**You are done when you can** write and measure a freshness promise, plan a backfill with a duration and limits, and argue for deleting a feature.

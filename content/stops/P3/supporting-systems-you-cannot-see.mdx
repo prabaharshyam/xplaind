@@ -1,0 +1,193 @@
+---
+id: supporting-systems-you-cannot-see
+level: P3
+tier: expert
+theme: ops
+title: "Supporting systems you can't see: clues that may leave the building"
+outcome: "Design health reports and error codes without client content, let the client run a self-test, and solve problems by asking for the next most useful clue."
+answer: "Plan the clues before the first problem: error codes, version and settings numbers, a self-test, and a cleaned report the client can read before sending it. Then ask one precise question at a time."
+why_it_matters: "In a client's closed account there is no dashboard for you and no log. If the only clue is \"it doesn't work\", one small fault takes two weeks of emails and costs the client's trust."
+hours: 2
+gap_tags: []
+primary_resource: owasp-logging-cheatsheet
+alternates: [otel-traces, langfuse-observability]
+format: deep
+key_terms: [observability, logging, runbook, data-masking]
+check:
+  type: mcq
+  question_ids: [supporting-systems-you-cannot-see-1, supporting-systems-you-cannot-see-2, supporting-systems-you-cannot-see-3]
+flashcards:
+  - q: "What is a support bundle?"
+    a: "One file that the client creates with a button: version, settings, error counts, timings and the self-test. It holds no content and can be read before it is sent."
+  - q: "Why error codes instead of error messages?"
+    a: "Messages may contain names or contract text. A code such as E214 can leave the building and leads you to the right page of your guide."
+  - q: "What is a self-test?"
+    a: "A fixed set of questions and checks that the client can start. It tells you whether the fault lies in the system or in one special case."
+  - q: "Why send a number for the settings?"
+    a: "A short fingerprint shows at once whether the settings are the ones you know, without showing the values."
+  - q: "What is the best next question in a remote case?"
+    a: "The one whose answers divide the possible causes most evenly, and that the client can answer in a minute."
+  - q: "Why are patterns for cleaning logs not enough?"
+    a: "Patterns find email addresses and numbers. They miss names in unusual places and secrets in plain sentences. So allow known fields, and do not only remove bad ones."
+  - q: "What does a request number do?"
+    a: "It is shown to the user and written in the client's log. Both sides can then speak about the same case without its content."
+exercise:
+  title: "Solve it from afar"
+  setup: "A client writes: \"Since yesterday the assistant is bad.\" You get the bundle: version 2.4, settings number as expected, 1,900 requests (normal), errors E214 \"timeout\" 310, up from 4, median time 2.4 s, self-test 38 of 40."
+  questions:
+    - q: "Is the model or the prompt likely to be the cause?"
+      a: "No. The self-test is as good as with you, and version and settings are unchanged."
+    - q: "What does E214 rising from 4 to 310 point to?"
+      a: "One connected system answers too slowly or not at all."
+    - q: "What is your next question?"
+      a: "\"Which tool do the E214 entries name?\" It splits the possible causes and takes a minute."
+    - q: "What do you ask for if the tool is the contract archive?"
+      a: "Whether something changed there yesterday, such as an update, a new firewall rule or a changed address."
+ask:
+  - "How do I debug a system in a client's network without access?"
+  - "What should a support bundle contain?"
+  - "How do I get useful logs without personal data?"
+explain_in_interview:
+  answer: "I design for this before the first delivery. Each error has a code and a page in our guide. The client can press a button that creates a report with version, settings number, error counts, timings and a self-test of 40 questions. It has no content, and the client can read it before sending. When a problem comes, I first ask three things: since when, for whom, and what is the request number? The self-test tells me whether the whole system is worse or only one case. Then I ask for the clue that divides the remaining causes best. In one case, timeouts had risen from 4 to 310 a day in a single tool, and the client's firewall had been changed the evening before."
+  follow_up: "The client refuses to send even the cleaned report. How do you go on?"
+  follow_up_answer: "Then we look at it together in a call: they share the screen, and I say where to look. I also ask what exactly worries them. Often one field can be removed. If nothing may leave, we agree on a short list that they read out, with codes and counts."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Your system runs in the client's account or on a ship. Something goes wrong. You can't look at the logs, can't open the dashboard, and the user says: "It doesn't work."
+
+The lessons on tracing and agent logs assume that you can see everything. This lesson is for the other case: how do you find faults with **clues that may leave the building**?
+
+Most of the work happens before the first problem. The example is a supplier whose assistant answers questions for lawyers in 14 closed client networks.
+
+```flow
+title: From "it doesn't work" to a cause
+User shows a request number -> Client presses "create report"
+Client presses "create report" -> Report without content | client reads it first
+Report without content -> Self-test normal?
+Self-test normal? -> No: version, model, settings
+Self-test normal? -> Yes: one user, tool or document
+Yes: one user, tool or document -> Ask for the next clue
+```
+
+## How it works
+
+### Clues you plan in advance
+
+| Clue | Answers the question | Contains content? |
+| --- | --- | --- |
+| Version and model number | Is it what we delivered? | No |
+| Fingerprint of the settings | Did someone change something? | No |
+| Counts per error code | Which part is ill? | No |
+| Times per step | Where does it wait? | No |
+| Self-test, 40 questions | Is the whole system worse? | No, the questions are yours |
+| Request number | Which case do we mean? | No |
+
+With these six, most faults can be narrowed to one part.
+
+### Codes, not sentences
+
+"Could not read the contract of Mira Haas" helps, but it may not leave. **E402** may. Your guide has a page for each code: what it means, usual reasons, and what the client can check alone.
+
+### The client reads it first
+
+The report is a short text file. The client's administrator opens it, sees that it holds nothing private, and sends it. This one step makes security teams friendly.
+
+## Under the hood
+
+```python
+import json, re
+from collections import Counter
+
+RULES = [(r"[\w.+-]+@[\w-]+\.[\w.]+", "<email>"), (r"\b\d{2}\.\d{2}\.\d{4}\b", "<date>"),
+         (r"\b[A-Z]{2}\d{2}(?: ?\d{4}){3,}\b", "<account>"), (r"\b\d{6,}\b", "<number>"),
+         (r"(?<=for )[A-Z][a-z]+ [A-Z][a-z]+", "<name>")]
+def clean(text):
+    for pattern, name in RULES:
+        text = re.sub(pattern, name, text)
+    return text
+
+log = ["10:01 E214 timeout after 30 s, tool=contracts, case 88120733",
+       "10:02 ok answer for Mira Haas, 3 sources, 2.1 s",
+       "10:04 E214 timeout after 30 s, tool=contracts, case 88120790",
+       "10:05 E310 no source found, question by mira@client.example",
+       "10:07 ok answer for Leo Berg, born 14.03.1981, 2 sources, 2.4 s",
+       "10:09 E214 timeout after 30 s, tool=contracts, case 88121002",
+       "10:11 E402 could not read account DE12 5001 0517 0648 4898"]
+for text in log:
+    print(clean(text))
+
+codes = Counter(m.group() for text in log if (m := re.search(r"E\d{3}", text)))
+seconds = [float(m.group(1)) for text in log if (m := re.search(r"([\d.]+) s$", text)) and " ok " in text]
+report = {"version": "2.4", "model": "weights 7", "settings": "4f1c", "requests": len(log),
+          "errors": dict(codes), "median_seconds": sorted(seconds)[len(seconds) // 2], "disk_free_gb": 41,
+          "self_test": "38 of 40"}
+print("\nthe report that may leave the building:")
+print(json.dumps(report, indent=1))
+```
+
+The first part cleans log lines. It works for these seven. Now try "the tenant in the blue house on Mill Street": no pattern matches, and a person can be found. **Cleaning by patterns is a second wall, not the first.** That is why the report is built the other way round: it holds only fields that you have chosen, and nothing else can slip in.
+
+Read the report like a doctor reads a blood test. The self-test is normal. E214 stands out, with three cases, all in the tool "contracts". Without a single name you know where to look.
+
+### Ask for the next best clue
+
+With several possible causes left, choose the question that divides them best **and** costs the client a minute. "Does it also happen with a document you uploaded today?" separates old documents from new ones. "Please send all logs" separates nothing, and it takes a week.
+
+Change one thing at a time. If the client restarts the server, updates the driver and changes the settings in one evening, the fault may be gone and nobody has learned why.
+
+### Build a copy of the client
+
+Keep a test set-up for each kind of client: same version, same settings fingerprint, same size, invented documents. If the fault shows up there, you can work with full tools. If it doesn't, the difference between the two is your list of suspects.
+
+### A guide the client can use
+
+For the ten most common codes, write what the client can do alone, in three steps. In the example 6 of 10 problems no longer reach the supplier at all. A guide also works at 3 a.m.
+
+## A worked example
+
+1. **Monday, 9:10.** A law office writes: "Since Friday the answers are worse. Please fix it urgently."
+2. **Three questions.** Since when exactly? For everyone? One request number, please.
+3. **The report** arrives at 9:40. Version and fingerprint fit. Errors are normal. Self-test 38 of 40.
+4. **First conclusion.** The system as a whole is not worse. Something is different for this office.
+5. **The request number.** The client's administrator looks it up and reads out: "sources found: 0", with the code E310.
+6. **The next clue.** "Do questions about documents from before Friday work?" They do.
+7. **Getting closer.** So new documents are missing. "What does the indexer's last line say?" "E118, disk full, Friday 18:20."
+8. **The report** had shown `disk_free_gb: 0`, but nobody had looked at this line. The supplier adds a warning below 20 GB, which the client's administrator gets.
+9. **Finished at 11:15.** No document, no question and no name ever left the office. The guide gets a page for E118.
+
+## How it fails in production
+
+- **One code for everything.** E999 "unknown error" makes up 80% of the list. Give the most frequent ones their own code in each release.
+- **The report depends on the ill part.** If the database is down, the button does nothing. Build it so that it works alone.
+- **Content by the back door.** File names, user names and search words land in "technical" fields. Let a second person check each new field.
+- **Clocks.** The client's times are two hours off, and nothing fits together. Write the time zone in the report.
+- **The case is solved, the reason is not.** After a restart it works again, for nine days.
+
+## Common mistakes
+
+- **Asking for "all logs".**
+- **Starting to think about clues after the first fault.**
+- **Trusting a log cleaner completely.**
+- **Asking five questions in one email.** Four are answered, the important one is not.
+- **Guessing in front of the client** instead of saying which clue you need next.
+
+## Original sources
+
+- OWASP, *Logging Cheat Sheet*: what must never be written to a log.
+- Agans, *Debugging: The 9 Indispensable Rules* (AMACOM, 2002): divide and conquer, change one thing at a time.
+- Beyer and others, *Site Reliability Engineering* (O'Reilly, 2016), chapter on effective troubleshooting.
+- OpenTelemetry documentation: common names for traces, metrics and logs.
+
+## Practice
+
+1. Add three log lines with private details that the patterns miss. How would you change the design?
+2. Write the page for E214 in your guide: meaning, three usual reasons, three steps for the client.
+3. Design the report for a system you know, with at most ten fields.
+4. Do this module's drill, "Works here, not there".
+
+**You are done when you can** name the clues you need before a fault happens, create a report that a client is glad to send, and find a cause with a few precise questions.

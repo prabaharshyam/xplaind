@@ -1,0 +1,196 @@
+---
+id: extraction-accuracy-in-depth
+level: P3
+tier: expert
+theme: automation
+title: "Extraction accuracy: when 98% per field isn't enough"
+outcome: "Measure how often whole documents are read correctly, find mistakes with checks that cost nothing, and say honestly how good your extraction is."
+answer: "Count whole documents, not single fields: with eight fields at 98% each, only 85% of documents are fully right. Then let arithmetic, check digits and your own records find mistakes."
+why_it_matters: "Suppliers advertise with 98 or 99% per field. That sounds like perfection, and it still means that every seventh invoice has a mistake somewhere. The question is whether you find it."
+hours: 3
+gap_tags: []
+primary_resource: dlai-document-ai-from-ocr-to-agentic-doc-extraction
+alternates: [pypdf-extract-text, n8n-ai]
+format: deep
+key_terms: [ocr, structured-output, document-parsing, golden-set]
+check:
+  type: mcq
+  question_ids: [extraction-accuracy-in-depth-1, extraction-accuracy-in-depth-2, extraction-accuracy-in-depth-3]
+flashcards:
+  - q: "Eight fields, each right in 98%. How many documents are fully right?"
+    a: "0.98 to the power of 8, about 85%. With 15 fields it is 74%."
+  - q: "What are check digits?"
+    a: "Digits in a number that are calculated from the others. An IBAN has two, so a single misread digit is always noticed."
+  - q: "Which checks does an invoice carry in itself?"
+    a: "The lines add up to the net amount, net plus tax gives the total, and the date lies in a sensible range."
+  - q: "Which mistakes does no check in the document find?"
+    a: "A wrong but possible value, such as the delivery date instead of the invoice date. Your own records help: does the order exist, does the supplier match?"
+  - q: "What must the test set look like?"
+    a: "Like real life: many suppliers, scans, photos, several pages, foreign languages. And with the right values, entered by two people."
+  - q: "What should the model return if a field isn't there?"
+    a: "\"Not found\", with nothing invented. Empty is an answer you can work with."
+  - q: "Why measure by supplier?"
+    a: "One new layout can be wrong every time. In the total it disappears."
+exercise:
+  title: "Judge the offer"
+  setup: "A provider writes: \"99% accuracy.\" Your invoices have 12 fields. You process 2,000 a month."
+  questions:
+    - q: "If 99% is per field, how many documents are fully right?"
+      a: "0.99 to the power of 12, about 89%. Around 230 a month have a mistake."
+    - q: "What do you ask the provider?"
+      a: "Per field or per document? On which documents? Also on scans and photos?"
+    - q: "Which three fields matter most?"
+      a: "Bank account, amount and invoice number. Money and doubles depend on them."
+    - q: "How do you test it yourself?"
+      a: "With 200 of your own invoices, chosen by supplier and by quality, with the right values entered by hand."
+ask:
+  - "How accurate is AI at reading invoices?"
+  - "How do I check extracted data automatically?"
+  - "What is a check digit?"
+explain_in_interview:
+  answer: "When someone says 98%, I ask: per field or per document? With eight fields at 98%, only 85% of the documents are completely right. So I measure whole documents, and separately the fields that matter most, such as account and amount. Then I add checks that cost nothing. Do the lines add up? Does net plus tax give the total? Is the IBAN valid? Does the order exist in our system? They find most of the misread numbers. What fails goes to a person, together with the reason. For my test set, I take 200 real documents from many suppliers, with scans and photos, because a clean set gives a nice number and says little. And I look at results per supplier, since a new layout can always be wrong."
+  follow_up: "The checks pass, but the value is still wrong. How can that be?"
+  follow_up_answer: "If the wrong value is possible in itself: delivery date instead of invoice date, or the number of another order. Then only a comparison with our own data helps, or a person. I count such cases, because they are the ones that hurt."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+In the core lesson, you built a step that reads fields from documents. Now you want to know: **how good is it really, and how do I notice its mistakes?**
+
+The answer has three parts: the right measure, checks that come free with the document, and a test set that looks like real life.
+
+The example is a building company that receives 2,000 supplier invoices a month.
+
+```flow
+title: From paper to a booking
+Document -> Model reads the fields
+Model reads the fields -> Checks inside | sums, check digits, dates
+Checks inside -[pass]-> Checks outside | order, supplier, doubles
+Checks inside -[fail]-> Person | sees the reason
+Checks outside -[pass]-> Booking is prepared
+Checks outside -[fail]-> Person | sees the reason
+```
+
+## How it works
+
+### Measure what matters
+
+| Measure | Question | Use |
+| --- | --- | --- |
+| Per field | How often is the amount right? | To see which field is weak |
+| Per document | How often is everything right? | To plan the work of people |
+| Per supplier | Where is it always wrong? | To repair things |
+| Unnoticed mistakes | How often is it wrong, and all checks pass? | The risk that remains |
+
+The last row is the most important one. **A noticed mistake costs a minute. An unnoticed one costs money.**
+
+### Checks inside the document
+
+- Lines × prices = net, net + tax = total.
+- Check digits of bank accounts, tax numbers and article numbers.
+- Dates: not in the future, not older than a year.
+- Currency and country fit together.
+
+### Checks against your own records
+
+- Does the order number exist, and is it still open?
+- Is the bank account the one you know for this supplier?
+- Have you seen this invoice number before?
+- Is the amount close to what was ordered?
+
+## Under the hood
+
+```python
+print("each field right in 98%: a document with all fields right")
+for n in (3, 8, 15):
+    print(f"  {n:>2} fields: {0.98 ** n:.0%}")
+
+def iban_ok(text):
+    s = text.replace(" ", "")
+    digits = "".join(str(int(ch, 36)) for ch in s[4:] + s[:4])
+    return int(digits) % 97 == 1
+good = "DE89 3704 0044 0532 0130 00"
+print("\nIBAN as printed:", iban_ok(good))
+found = total = 0
+digits = [i for i, ch in enumerate(good) if ch.isdigit() and i > 1]
+for i in digits:
+    for d in "0123456789":
+        if d != good[i]:
+            total += 1; found += not iban_ok(good[:i] + d + good[i + 1:])
+print(f"  one digit misread: {found} of {total} mistakes are noticed")
+
+def check(inv):
+    problems = []
+    if round(sum(q * p for q, p in inv["lines"]), 2) != inv["net"]: problems.append("lines do not add up")
+    if round(inv["net"] + inv["tax"], 2) != inv["total"]: problems.append("net and tax do not give the total")
+    return problems or ["ok"]
+inv = {"lines": [(4, 12.50), (1, 80.00)], "net": 130.00, "tax": 24.70, "total": 154.70}
+print("\nas printed:       ", check(inv))
+print("total misread:    ", check({**inv, "total": 164.70}))
+print("one line is lost: ", check({**inv, "lines": inv["lines"][:1]}))
+```
+
+The first block is the reason for this lesson. 98% per field turns into 85% per document with eight fields and into 74% with 15. This assumes that mistakes are spread evenly. In reality they cluster in bad scans, so the share of perfect documents is usually somewhat higher.
+
+The second block checks an IBAN. The rule is old and simple: letters become numbers, the first four characters move to the end, and the rest of the division by 97 must be 1. The program tries every possible mistake in a single digit, 180 of them. **All 180 are noticed.** A second model could never promise that.
+
+The third block adds up. A misread total is noticed, and so is a lost line. These two checks need no AI and no money, and in the example they catch most of the misread amounts.
+
+### How to ask the model
+
+- Name each field with one sentence of explanation: "invoice date, not delivery date".
+- Ask for the text exactly as printed, and a second time in the target format. If they don't fit together, something is wrong.
+- Allow "not found".
+- Ask for the place: page and line. The person who checks finds it at once.
+- Let rules do the arithmetic. If you ask the model for the total, it may calculate one that isn't printed anywhere.
+
+### How many documents for a test?
+
+With 200 documents and 170 fully right, the true value lies between about 80% and 90%. For a comparison of two providers who are close together, this isn't enough. For finding the weak suppliers, it is.
+
+## A worked example
+
+1. **The offer** promises 98% per field.
+2. **The own test** with 200 invoices from 60 suppliers: 97.6% per field, 83% per document.
+3. **By field:** amount 99.5%, account 99%, invoice number 97%, invoice date 93%.
+4. **By supplier:** the date is wrong in all cases for three suppliers. They print the delivery date larger.
+5. **A sentence in the request** repairs two of them, a rule for the supplier the third. Date: 98%.
+6. **Checks inside** stop 14 of the 34 documents with a mistake, **checks outside** another 13.
+7. **Seven remain**, which is 3.5% of all documents. Five concern the text of the lines and don't matter for the payment. Two are cost centres.
+8. **The plan:** about 300 of 2,000 invoices a month go to a person, with a reason, at two minutes each. That's 10 hours.
+9. **Each month,** 50 invoices without any warning are checked by hand. This tells the team how many mistakes slip through.
+
+## How it fails in production
+
+- **A new layout** from the biggest supplier, and 80 invoices are wrong in one day.
+- **Second pages** are lost, together with half of the lines.
+- **"1.250"** is one thousand two hundred and fifty in one country and one and a quarter in another.
+- **Helpful corrections.** The model "repairs" a typing mistake of the supplier. You need what is printed, not what would make sense.
+- **Credit notes** are read as invoices, and money goes in the wrong direction.
+
+## Common mistakes
+
+- **Believing in a percentage** without asking "of what?"
+- **Testing with clean PDF files** when half of the real ones are photos.
+- **A second model as the only check.** It often makes the same mistake.
+- **Taking the bank account from the invoice.** Compare it with your records, always.
+- **Forgetting the documents that aren't invoices:** reminders, advertising, delivery notes.
+
+## Original sources
+
+- ISO 13616 and the *IBAN Registry* by SWIFT: structure and check digits.
+- ISO/IEC 7064: check character systems.
+- Huang et al., "ICDAR2019 Competition on Scanned Receipt OCR and Information Extraction" (2019): tasks and measures.
+- Mathew, Karatzas & Jawahar, "DocVQA: A Dataset for VQA on Document Images" (WACV 2021).
+
+## Practice
+
+1. Swap two neighbouring digits in the IBAN in the code. Is it noticed?
+2. Calculate the share of perfect documents for your number of fields at 95%, 98% and 99.5%.
+3. Write down five checks for a document type of yours. Which need no other system?
+4. Take 20 documents that went through without a warning and check each field by hand.
+
+**You are done when you can** say how many documents are completely right, which mistakes your checks find, and how many still get past them.

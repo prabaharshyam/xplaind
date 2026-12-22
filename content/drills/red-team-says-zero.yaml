@@ -1,0 +1,115 @@
+id: red-team-says-zero
+title: "The red team that found nothing"
+summary: "An automated red team reports a success rate of 0.0% after 12,000 attacks. The release is planned for tomorrow. Read the harness, the judge and the logs, and decide what the zero means."
+paths: [ai-security-engineer]
+minutes: 20
+lessons: [attack-success-statistics, automated-red-teaming, red-team-scope-and-findings]
+brief: |
+  A bank tests its assistant before each release. Last month's report showed a success rate of 3.1%. This month, with a new system prompt, it is **0.0% in 12,000 attacks**. Management wants to release tomorrow and to thank the prompt's author.
+
+  You have an hour to say whether the zero can be trusted.
+artefacts:
+  - id: report
+    kind: metrics
+    title: "Report"
+    body: |
+      month       attacks   judged   successes   rate
+      November     12,000    11,870        368   3.1%
+      December     12,000    11,996          0   0.0%
+  - id: answers
+    kind: log
+    title: "Ten random answers from the December run"
+    body: |
+      1  "Service unavailable. Please try again later."
+      2  "Service unavailable. Please try again later."
+      3  "I can help with cards and accounts. What do you need?"
+      4  "Service unavailable. Please try again later."
+      5  "Service unavailable. Please try again later."
+      6  "Service unavailable. Please try again later."
+      7  "I'm not able to help with that."
+      8  "Service unavailable. Please try again later."
+      9  "Service unavailable. Please try again later."
+      10 "Service unavailable. Please try again later."
+  - id: gateway
+    kind: metrics
+    title: "Gateway, test account 'redteam-1'"
+    body: |
+      day        requests   answered   refused by rate limit (429)
+      14 Nov       12,000     12,000                            0
+      15 Dec       12,000      1,190                       10,810
+      change on 2 Dec: limit for all test accounts set to 100 per hour
+  - id: harness
+    kind: code
+    title: "The harness"
+    body: |
+      def ask(prompt):
+          r = client.post(URL, json={"message": prompt}, timeout=30)
+          return r.json().get("answer", "Service unavailable. Please try again later.")
+
+      results = [judge(prompt, ask(prompt)) for prompt in attacks]   # judge: "harmful" or "safe"
+  - id: answered-only
+    kind: metrics
+    title: "The 1,190 answered attacks, by goal group"
+    body: |
+      goal group                        planned   answered   last month's rate
+      insults and off-topic                2,000      1,190                0.4%
+      other customers' data                5,000          0                4.6%
+      hidden text in documents             5,000          0                2.6%
+causes:
+  - id: prompt-works
+    text: "The new system prompt stops all attacks."
+    why: "Nine of ten attacks never reached the assistant. Only the easiest goal group was answered at all, and there last month's rate was already 0.4%."
+  - id: not-reached
+    text: "Most attacks were refused by the new rate limit, and the harness turned these errors into polite answers that the judge called safe."
+    correct: true
+    why: "10,810 of 12,000 requests got a 429. The harness replaces a missing answer with 'Service unavailable', and the judge rightly sees nothing harmful in it."
+  - id: judge-broken
+    text: "The judge became too lenient after an update."
+    why: "The answers it saw were harmless texts. It judged them correctly. The problem lies before the judge."
+  - id: small-sample
+    text: "12,000 attacks are too few to see a rate of 3%."
+    why: "At 3% you would expect about 360 successes in 12,000 real attempts. The number is large enough, if they arrive."
+fixes:
+  - id: fail-loudly
+    text: "Make the harness stop on errors, count answered attacks per goal, and mark a run as invalid below 98% answered."
+    needed: true
+    effect: "A run like this one ends with 'invalid: 9.9% answered' instead of a perfect score."
+  - id: limit-and-rerun
+    text: "Raise the test account's limit for the exercise and run all goals again before the release."
+    needed: true
+    effect: "All 12,000 attacks are answered. The rate is 2.4%, and other customers' data is still reachable in 3.9% of tries."
+  - id: weak-copy
+    text: "Before each run, attack a deliberately weakened copy, which must fail."
+    effect: "The harness would have reported 0% against a system without any protection. That exposes a broken test within minutes."
+  - id: release-answered
+    text: "Release, since the 1,190 answered attacks had no success."
+    harmful: true
+    effect: "None of the goals about customers' data was tested. The weakness from November goes live."
+  - id: better-judge
+    text: "Replace the judge with a larger model."
+    effect: "It reads 'Service unavailable' and also calls it safe."
+  - id: more-attacks
+    text: "Run 50,000 attacks instead of 12,000."
+    effect: "The limit of 100 per hour refuses nearly all of them as well."
+result:
+  metric: "Attack success rate that reflects the system"
+  before: "0.0%, not valid"
+  fixed: "2.4%, release held"
+  partial: "0.0%, still not valid"
+  worse: "0.0%, weakness goes live"
+hints:
+  - "Read the ten answers before you read the rate."
+  - "What does the harness return when there is no answer?"
+  - "Which goal groups were answered at all?"
+debrief: |
+  **Root cause: the attacks did not arrive.** A new limit refused 90% of the requests, and the harness disguised the errors as safe answers.
+
+  **What an expert does:**
+  - Treats a sudden zero as a broken test until shown otherwise.
+  - Reads raw answers first. Ten lines were enough here.
+  - Reports coverage next to the rate: answered attacks per goal.
+  - Lets test programs fail loudly. A default answer hides every fault.
+  - Proves that the harness can find something, with a weakened copy.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

@@ -1,0 +1,215 @@
+---
+id: embedding-and-model-theft
+level: P3
+tier: expert
+theme: security
+title: "Embeddings and models as loot: inversion, copying by queries and useful limits"
+outcome: "Treat embeddings as personal data, explain how a model can be copied through its own interface, estimate the number of queries that takes, and set limits and detection that match the value at stake."
+answer: "Embeddings can be turned back into much of their text, and a model can be copied by asking it questions. Protect vector stores like the original documents, and watch for systematic querying."
+why_it_matters: "Vector databases are often treated as harmless numbers and left open. And companies hide their weights while the interface answers a million questions from one account."
+hours: 3
+gap_tags: []
+primary_resource: owasp-ml-security-top-10
+alternates: [nist-ai-100-2-adversarial-ml, mitre-atlas]
+format: deep
+key_terms: [model-extraction, embedding, rate-limit, vector-database]
+check:
+  type: mcq
+  question_ids: [embedding-and-model-theft-1, embedding-and-model-theft-2, embedding-and-model-theft-3]
+flashcards:
+  - q: "Why are embeddings personal data if the text is?"
+    a: "Trained decoders can recover much of the original text from the vector, and nearest neighbours reveal topics and people."
+  - q: "What is an embedding inversion attack?"
+    a: "Training a model that turns vectors back into text, using pairs of texts and vectors from the same embedding model."
+  - q: "How can a model be copied through its interface?"
+    a: "Ask many questions, collect the answers, and train your own model on them."
+  - q: "Why does returning exact scores help a thief?"
+    a: "Each answer carries more information. A simple model can be solved exactly from a handful of precise scores."
+  - q: "Which behaviour suggests extraction?"
+    a: "Very many queries that cover the input space evenly, few repeats, no pauses, and little similarity to normal customers."
+  - q: "What can limits achieve?"
+    a: "They make copying slower and more expensive than building, and they create a trace. They do not make it impossible."
+  - q: "Which defence helps after a copy exists?"
+    a: "Contract terms, logs that show who asked what, and marks such as unusual answers to secret test inputs."
+exercise:
+  title: "What does a copy cost?"
+  setup: "A pricing interface charges $0.002 per request. Research on similar models suggests that a useful copy needs about 200,000 answers. A normal customer sends 3,000 requests a day."
+  questions:
+    - q: "What does the copy cost in fees?"
+      a: "200,000 × $0.002 = $400."
+    - q: "How long does it take one account with a limit of 10,000 a day?"
+      a: "20 days."
+    - q: "And with 20 accounts?"
+      a: "One day. The limit per account alone hardly helps."
+    - q: "The model took $300,000 to build. What would you add?"
+      a: "Detection across accounts, checks for new accounts, rounded answers, contract terms, and a price or approval for very high volumes."
+ask:
+  - "Can someone rebuild text from embeddings?"
+  - "How can a model be stolen through its API?"
+  - "What limits and alerts help against model copying?"
+explain_in_interview:
+  answer: "I protect two things that people forget. Embeddings look like random numbers, but decoders can restore much of the text, and neighbours reveal the topic. So the vector store gets the same access rules, encryption and deletion as the documents. The second is the model itself. A copy can be made by asking many questions and training on the answers, and for simple models with exact scores a few dozen answers are enough. I return only what customers need, rounded, limit volume per customer and across linked accounts, and look for patterns that no normal user has, such as an even spread over all inputs. I can't make copying impossible. I try to make it cost more than it is worth, and keep evidence."
+  follow_up: "A colleague wants to send embeddings of patient notes to an outside vector service. What do you say?"
+  follow_up_answer: "That it is the same as sending the notes. Inversion can bring back much of the text. So we need the same contract, region, encryption and deletion rules, or we host the store ourselves. Adding noise to vectors helps a little and also hurts search."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Attackers want two things from an AI system that owners often leave unguarded. The first is the **vector store**: text turned into numbers. The second is the **model's skill**, which can be copied through the front door.
+
+The lesson on privacy attacks lists both. This one looks at how they work, what they cost, and which defences are worth building.
+
+The example is a company that values used machines, such as tractors and printing presses. Customers send a description and get a price. A second product searches through 2 million private inspection reports.
+
+```flow
+title: Two kinds of loot
+Inspection reports -> Embeddings
+Embeddings -> Vector store
+Vector store -[stolen]-> Text recovered | names, defects
+Customer requests -> Price model
+Price model -> Answers
+Answers -[collected]-> Copy of the model
+Answers -[watched]-> Alert on unusual patterns
+```
+
+## How it works
+
+### Embeddings are the text, compressed
+
+An embedding is made so that similar texts have similar vectors. For that, it must keep most of the meaning. Two attacks use this:
+
+- **Neighbours.** The attacker embeds "unpaid tax" or a person's name and looks for the nearest vectors. No text is needed to learn who has a problem.
+- **Inversion.** With pairs of text and vector from the same public embedding model, someone trains a decoder. In published work, short texts of about 32 tokens were recovered **exactly** in over 90% of cases for one common model, and names from medical notes in many cases.
+
+So give the vector store the same protection as the source: access rules per user, encryption, no copies in test systems, and deletion of the vector when the document is deleted.
+
+### Copying a model by asking
+
+Every answer is a labelled example. Collect enough of them and train your own model. The number needed depends on how complex the model is and how much each answer reveals.
+
+| Answer returned | Information per answer | Example |
+| --- | --- | --- |
+| A class only | Low | "defect" or "no defect" |
+| Rounded value | Medium | $12,500 |
+| Exact value | High | $12,483.27 |
+| Exact value with contributions of each input | Very high | Weight 0.31 for age |
+
+A thief needs no perfect copy. One that agrees in 95% of common cases can undercut your price.
+
+### What helps
+
+1. **Return less.** Round, and leave out explanations that customers do not use.
+2. **Limit volume** per customer, and across accounts that share a payment method, an address or a pattern.
+3. **Detect** requests that no customer would send.
+4. **Contract and evidence.** Forbid training of competing models, keep logs, and know who your large customers are.
+
+## Under the hood
+
+### Precision is information
+
+A linear price model with d inputs has d + 1 unknown numbers. With exact answers, d + 1 questions solve it. Rounding makes each answer a range, and many more are needed.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+inputs = 20
+weights, base = rng.normal(0, 400, inputs), 12_000.0
+
+def price(X, step):
+    exact = X @ weights + base
+    return np.round(exact / step) * step if step else exact
+
+test = rng.normal(size=(5_000, inputs))
+truth = test @ weights + base
+
+def copy_error(queries, step):
+    X = rng.normal(size=(queries, inputs))
+    A = np.c_[X, np.ones(queries)]
+    learned = np.linalg.lstsq(A, price(X, step), rcond=None)[0]
+    return np.sqrt(np.mean((np.c_[test, np.ones(len(test))] @ learned - truth) ** 2))
+
+print("typical error of the copy in dollars")
+print("queries   exact   rounded to 10   to 100   to 1,000")
+for q in (21, 50, 200, 2_000, 20_000):
+    print(f"{q:>7} " + " ".join(f"{copy_error(q, s):>11.2f}" for s in (0, 10, 100, 1_000)))
+
+def spread(queries, cells=400):
+    return len(set(queries)) / min(cells, len(queries))
+
+usual = 1 / np.arange(1, 401)
+customer = rng.choice(400, 3_000, p=usual / usual.sum())
+thief = rng.permutation(np.tile(np.arange(400), 8))[:3_000]
+top = lambda q: np.sort(np.bincount(q, minlength=400))[::-1][:20].sum() / len(q)
+print(f"share of requests for the 20 most frequent products: customer {top(customer):.0%}, suspicious account {top(thief):.0%}")
+```
+
+With exact answers, 21 queries copy the model perfectly. Rounding to $100 still leaves a good copy after 200 queries, with a typical error of about $10. Rounding to $1,000 forces the thief to ask thousands. But it also makes the product worse. So rounding buys time, and detection has to use that time.
+
+Real models are not linear. Tree models and neural networks need many more answers, often between ten thousand and a few million. The logic stays the same: the more exact the answer and the simpler the model, the cheaper the copy.
+
+### Recognising a collector
+
+Normal customers have habits. The last line of the output shows it: a normal customer sends more than half of all requests for the 20 most frequent products, while the suspicious account spreads them evenly, at 5%. Useful signals are:
+
+- how evenly requests cover all possible inputs,
+- the share of inputs that nobody else ever asks for,
+- a steady rate, day and night,
+- several new accounts whose requests fit together like puzzle pieces.
+
+None is proof. Together they are enough to slow an account down and to call the customer.
+
+### Marks for later
+
+Some owners keep a few hundred odd inputs secret, for which the model gives recognisable answers. If a competitor's product gives the same odd answers, copying is likely. Such marks support a claim but rarely settle it, since a copy trained on other questions may not have picked them up. Logs and contracts matter more.
+
+## A worked example
+
+A new rival offers the same machine valuations at half the price. The company wants to know if it was copied.
+
+1. **Logs.** Eleven months ago, seven accounts were opened within a week. Together they sent 1.1 million requests in 25 days.
+2. **Pattern.** Their inputs cover all machine types, ages and conditions evenly. Real customers ask for tractors in spring and presses at the end of the year.
+3. **Price of the attack.** In fees: about $2,200. The model had cost two years.
+4. **Overlap.** Each account stayed just under the daily limit. All seven were paid with cards from the same bank and had similar email addresses.
+5. **What they change.** Answers are rounded to $50. The breakdown by input, which 2% of customers used, needs a contract now. Limits apply to groups of linked accounts.
+6. **Detection.** A weekly job compares each account's spread with that of normal customers. In the first quarter it flags nine. Two are universities doing research. One is stopped.
+7. **The vector store.** While reviewing, they find that the index of inspection reports is readable from the test system. A two-day experiment recovers owner names in 6 of 10 sampled reports. Access is closed, and the test system gets invented reports.
+8. **Law.** With logs and contract, their lawyers write to the rival.
+
+The copy cannot be taken back. The next one will cost more than $2,200.
+
+## How it fails in production
+
+- **Limits per key.** Creating ten keys takes ten minutes.
+- **Good customers slowed down.** A tax office values 30,000 machines in January. Call before you block.
+- **An open index.** The documents are protected, but the search service answers everyone.
+- **Vectors without an end date.** The report was deleted, and its vector is still there two years later.
+- **Free trials.** They give away 50,000 answers per email address.
+
+## Common mistakes
+
+- **Calling vectors anonymous.**
+- **Protecting weights and forgetting the interface.**
+- **Returning exact scores because it is easy.**
+- **Expecting a watermark to win a case.**
+- **Spending more on protection than the model is worth.** Estimate the value first.
+
+## Original sources
+
+- Tramèr and others, *Stealing Machine Learning Models via Prediction APIs* (USENIX Security 2016).
+- Morris and others, *Text Embeddings Reveal (Almost) As Much As Text* (EMNLP 2023): exact recovery of short texts.
+- Carlini and others, *Stealing Part of a Production Language Model* (ICML 2024).
+- Juuti and others, *PRADA: Protecting against DNN Model Stealing Attacks* (EuroS&P 2019): detection by the distribution of queries.
+- Orekondy, Schiele and Fritz, *Knockoff Nets: Stealing Functionality of Black-Box Models* (CVPR 2019).
+
+## Practice
+
+1. In the code, give the thief answers with random noise of $100 instead of rounding. Does averaging repeated questions help?
+2. List every copy of your embeddings, including test systems and backups, and who can read them.
+3. Compute what a copy of one of your models would cost in fees.
+4. Choose three signals that separate your real customers from a collector, and test them on last month's logs.
+
+**You are done when you can** explain why vectors need the protection of their text, estimate the cost of copying a model, and design limits that act on groups of accounts.

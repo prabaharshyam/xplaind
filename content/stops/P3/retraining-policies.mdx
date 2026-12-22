@@ -1,0 +1,200 @@
+---
+id: retraining-policies
+level: P3
+tier: expert
+theme: ops
+title: "When to retrain: schedules, triggers and the cost of a stale model"
+outcome: "Measure how fast a model goes stale, find the retraining interval that costs least, choose the training window by backtest, and make automatic retraining safe."
+answer: "A model loses quality as the world changes, and each retrain costs money and risk. The best interval balances the two, and you find it by measuring how fast the old model decays."
+why_it_matters: "Many teams retrain nightly out of fear or yearly out of neglect. A small backtest on old data tells you the real cost of waiting, and often saves most of the training bill."
+hours: 3
+gap_tags: []
+primary_resource: dlai-machine-learning-in-production
+alternates: [made-with-ml, evidently-intro]
+format: deep
+key_terms: [concept-drift, drift, training, baseline]
+check:
+  type: mcq
+  question_ids: [retraining-policies-1, retraining-policies-2, retraining-policies-3]
+flashcards:
+  - q: "What is a staleness curve?"
+    a: "The quality of a frozen model on later and later data. It shows how fast waiting hurts."
+  - q: "What does the square-root rule say?"
+    a: "If the daily loss from staleness grows by a each day and a retrain costs C, the cheapest interval is √(2C ÷ a) days."
+  - q: "Why is retraining a little too rarely or often not a disaster?"
+    a: "The cost curve is flat near its best point. Twice the best interval costs only 25% more."
+  - q: "Scheduled or triggered retraining?"
+    a: "A schedule is simple and predictable. A trigger reacts to sudden change. Use a schedule as the base and a trigger for jumps in quality."
+  - q: "Why is drift alone a poor trigger?"
+    a: "Inputs can move without hurting the model, and a broken data feed also looks like drift. Retraining on broken data makes things worse."
+  - q: "How long should the training window be?"
+    a: "Long enough for stable estimates, short enough to forget old behaviour. Backtest several lengths instead of guessing."
+  - q: "What makes automatic retraining dangerous?"
+    a: "Nobody looks. A bad week of data becomes a bad model, unless data tests and a promotion gate can say no."
+exercise:
+  title: "Find the interval"
+  setup: "A retrain costs $400 in computing and review. A stale fraud model loses money: after t days without retraining, it costs about $5 × t extra per day."
+  questions:
+    - q: "What is the best interval?"
+      a: "√(2 × 400 ÷ 5) = √160 = 12.6 days."
+    - q: "What does that cost per day?"
+      a: "400 ÷ 12.6 + 5 × 12.6 ÷ 2 = 31.6 + 31.6 = $63.2."
+    - q: "What does retraining every 30 days cost?"
+      a: "400 ÷ 30 + 5 × 30 ÷ 2 = 13.3 + 75 = $88.3 a day."
+    - q: "And every day?"
+      a: "400 + 2.5 = $402.5 a day. The team would spend more on retraining than on fraud."
+ask:
+  - "How often should I retrain my model?"
+  - "Should drift alerts trigger retraining?"
+  - "How much history should I train on?"
+explain_in_interview:
+  answer: "I start with a backtest. I freeze a model at several past dates and score it on the following months. That gives a staleness curve: how much quality falls per week of waiting. I put a money value on the loss and compare it with the full cost of a retrain, including review. If the loss grows steadily, the best interval is the square root of two times the retrain cost over the growth rate, and the curve is flat around it, so a convenient round number is fine. I add a trigger for sudden drops, but on quality or a trusted proxy, not on input drift alone. Every retrain goes through the same data tests and promotion gate as a hand-made model."
+  follow_up: "Your drift alert fires. Do you retrain?"
+  follow_up_answer: "Not yet. I first check for a broken feed, because training on bad data locks the fault in. Then I ask if quality fell, using recent labels or an estimate. If only the inputs moved and quality held, I note it and wait for the schedule."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Models are trained on the past and used on the present. The gap grows every day. A **retraining policy** says when to train again, on which data, and who or what may refuse the result.
+
+Two costs pull in opposite directions. Waiting costs quality. Retraining costs computing, people's time and a small risk of making things worse. Neither is known until you measure it.
+
+The example is an online marketplace with a model that flags fraudulent listings. Fraudsters change their wording often.
+
+```flow
+title: A retraining policy
+Schedule is due -> Data tests pass?
+Quality drops suddenly -> Data tests pass?
+Data tests pass? -[no]-> Keep the live model | alert the data owner
+Data tests pass? -[yes]-> Train on the chosen window
+Train on the chosen window -> Promotion gate
+Promotion gate -[pass]-> Rollout
+Promotion gate -[fail]-> Keep the live model
+```
+
+## How it works
+
+### Measure how fast the model goes stale
+
+Take old data. Train on everything up to January and score February, March, April and so on **without** retraining. Repeat from several starting months and average. The result is a **staleness curve**.
+
+| Months since training | Fraud caught at the same review effort | Loss against a fresh model |
+| --- | --- | --- |
+| 0 | 81% | 0 |
+| 1 | 78% | 3 points |
+| 2 | 74% | 7 points |
+| 3 | 71% | 10 points |
+
+Compare with a **freshly trained** model on the same month, not with the old score. If March is hard for everybody, the frozen model is not to blame.
+
+Some models hardly age. A model that reads printed digits loses almost nothing in a year. A model of ad clicks can lose value in hours. You cannot tell from the outside.
+
+### Turn it into an interval
+
+Give the loss a price. Suppose each day of waiting adds about $5 to the daily fraud loss, and a retrain costs $400 with review. Over an interval of T days, the cost per day is
+
+**400 ÷ T + 5 × T ÷ 2**
+
+The first part falls with T and the second rises. The sum is smallest at **T = √(2 × 400 ÷ 5) = 12.6 days**, at $63 a day. Weekly costs $75, every two weeks $64, monthly $88 and daily $403.
+
+The curve is flat near the best point. Going from 12.6 to 14 days costs 40 cents a day. So pick a round number that fits the team, and spend your effort on the two inputs: halve the cost of a retrain and the best interval shrinks by only 30%.
+
+### Schedule or trigger
+
+A **schedule** is easy to plan, test and staff. A **trigger** reacts to sudden change, such as a new kind of scam. Use both: every two weeks, or earlier if quality on fresh labels falls by more than an agreed amount.
+
+Choose the trigger with care. Input drift alone is a weak signal. It fires when a feed breaks, when a holiday starts and when marketing opens a new country, and in many of these cases the model is still right.
+
+### Choose the window
+
+More history gives more rows and steadier estimates. Old rows also teach behaviour that no longer exists. Options are a sliding window (the last 6 months), an expanding window (everything), or everything with lower weights for old rows. Backtest them like any other setting.
+
+## Under the hood
+
+### Window length is a trade-off you can see
+
+The simulation has 20 features whose true weights wander a little each week. Each week we train on the last w weeks, then score the next week.
+
+```python
+import numpy as np
+
+def backtest(drift, windows, weeks=150, rows=40, k=20, seed=0):
+    rng = np.random.default_rng(seed)
+    w, data = rng.normal(size=k), []
+    for _ in range(weeks):
+        w = w + rng.normal(0, drift, k)
+        X = rng.normal(size=(rows, k))
+        data.append((X, X @ w + rng.normal(0, 2.0, rows)))
+    out = {}
+    for n in windows:
+        errors = []
+        for t in range(104, weeks):
+            X = np.vstack([d[0] for d in data[t - n:t]])
+            y = np.concatenate([d[1] for d in data[t - n:t]])
+            coef = np.linalg.solve(X.T @ X + np.eye(k), X.T @ y)
+            errors.append(np.mean((data[t][1] - data[t][0] @ coef) ** 2))
+        out[n] = round(float(np.mean(errors)), 2)
+    return out
+
+for name, drift in [("slow change", 0.01), ("fast change", 0.10)]:
+    print(name, backtest(drift, [2, 4, 8, 26, 104]))
+```
+
+The noise alone gives an error of 4. In the slow world, long windows win: 4.1 with two years of data against 5.2 with 2 weeks. In the fast world the best window is about 8 weeks, at 4.8, and using two years of history gives an error of 10.6. The same policy cannot be right for both, and only the backtest knows which world you are in.
+
+### Feedback changes the data you train on
+
+The marketplace blocks listings the model dislikes. Blocked listings never get complaints, so the new training data holds few confirmed frauds of the kind the model already catches. A retrained model may forget them. Two habits help: keep old confirmed cases in the training set, and let a small random sample of flagged listings go to human review, so that labels do not depend only on the model.
+
+### Retraining is a new release
+
+"Only the data changed" sounds harmless. But data is most of what a model is. A retrain can shift scores enough that a fixed cut-off flags twice as many listings. Send it through the same data tests, promotion gate and rollout as any other version.
+
+## A worked example
+
+The marketplace retrains every night. It costs $400 a run with checks, about $12,000 a month, and once a month a run goes wrong.
+
+1. **Staleness.** The backtest gives 3 points of lost fraud detection per month. The finance team values that at about $5 more per day for each day of waiting.
+2. **Interval.** The formula says 12.6 days. They choose every second Monday.
+3. **Window.** Backtests with 1, 3, 6 and 12 months show the best results at 3 months, plus all confirmed frauds from the past two years.
+4. **Trigger.** Reviewers label 300 random flagged listings a day. If the share of real fraud among them falls by 8 points over three days, a retrain starts.
+5. **Refusals.** In the first quarter two of eight runs are stopped. One had a day of missing images. The other failed the gate by a small amount, and the old model stayed.
+6. **Result.** Fraud caught is 0.8 points lower than with nightly runs. Costs fall from about $12,000 to $900 a month, and the on-call engineer sleeps on 28 more nights.
+
+The trigger fired once, for a wave of fake concert tickets. That retrain ran within a day.
+
+## How it fails in production
+
+- **Learning from a fault.** A week of broken data becomes training data. Now the model expects the fault, and it gets worse when the feed is repaired.
+- **Label delay.** The newest rows look clean because complaints have not arrived. The model learns that recent listings are safe.
+- **A trigger loop.** Quality falls, a retrain starts, the new model is no better, and the trigger fires again. Add a waiting time and a limit on runs.
+- **Silent stops.** The schedule died in August and nobody noticed until November. Alert on model age as well as on failures.
+- **Moving cut-offs.** Scores shift with each retrain, while rules downstream keep the old limit.
+
+## Common mistakes
+
+- **Retraining on every drift alert.** Find the cause first.
+- **Counting only computing costs.** Review, incidents and changed decisions usually cost more.
+- **Comparing a frozen model with its own past** instead of with a fresh model on the same data.
+- **Throwing away old rare cases** with a sliding window.
+- **Never testing "do nothing".** For a stable problem, once a quarter may be plenty.
+
+## Original sources
+
+- Gama and others, *A Survey on Concept Drift Adaptation* (ACM Computing Surveys, 2014).
+- Klinkenberg, *Learning Drifting Concepts: Example Selection vs. Example Weighting* (Intelligent Data Analysis, 2004).
+- Harris, *How Many Parts to Make at Once* (Factory, 1913): the square-root rule, written for warehouses.
+- Vela and others, *Temporal quality degradation in AI models* (Scientific Reports, 2022): staleness measured across many datasets.
+- Sculley and others, *Hidden Technical Debt in Machine Learning Systems* (NeurIPS 2015): feedback loops.
+
+## Practice
+
+1. Build a staleness curve for a dataset with dates. Use at least three starting points.
+2. Estimate C and a for a model you know, and compute the interval. Then double each and see how little changes.
+3. In the code, find the level of drift at which 26 weeks and 4 weeks are equally good.
+4. Write the three conditions under which your pipeline must refuse to replace the live model.
+
+**You are done when you can** read a staleness curve, compute a retraining interval, defend a window length with a backtest, and say why drift alone should not start a retrain.

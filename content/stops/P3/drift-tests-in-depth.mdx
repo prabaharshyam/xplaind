@@ -1,0 +1,203 @@
+---
+id: drift-tests-in-depth
+level: P3
+tier: expert
+theme: ops
+title: "Drift tests in depth: what PSI really measures and how to set its limits"
+outcome: "Derive what a drift score shows with no change at all, set limits from sample size instead of a rule of thumb, and choose between PSI, KS and Wasserstein distance for the shift you need to see."
+answer: "A drift score has a floor made of sampling noise and a signal made of real change. Compute both and you can set limits that fit your sample size instead of the usual 0.1 and 0.25."
+why_it_matters: "The famous limits of 0.1 and 0.25 are too low for small groups and too high for large ones. Teams either drown in alerts or miss real shifts, and both follow from one formula."
+hours: 3
+gap_tags: []
+primary_resource: evidently-intro
+alternates: [great-expectations, dlai-machine-learning-in-production]
+format: deep
+key_terms: [drift, concept-drift, monitoring, probability-distribution]
+check:
+  type: mcq
+  question_ids: [drift-tests-in-depth-1, drift-tests-in-depth-2, drift-tests-in-depth-3]
+flashcards:
+  - q: "What does PSI show when nothing changed?"
+    a: "About (buckets − 1) × (1 ÷ baseline rows + 1 ÷ live rows). With 10 buckets and 200 live rows that is already 0.045."
+  - q: "How does PSI grow with a shift in the mean?"
+    a: "Roughly with the square. A shift of 0.1 standard deviations gives 0.01, 0.3 gives 0.09 and 0.5 gives 0.24."
+  - q: "Why is the usual PSI limit of 0.25 often too high?"
+    a: "It corresponds to a shift of half a standard deviation. Many damaging changes are smaller than that."
+  - q: "What does the KS statistic see badly?"
+    a: "Changes in the tails. The gap between two cumulative curves is always small near the ends."
+  - q: "When is Wasserstein distance useful?"
+    a: "When the size of the move matters in real units. It says that values moved by 14 minutes on average."
+  - q: "Why do more buckets make PSI noisier?"
+    a: "Each bucket adds its own sampling noise. With 50 buckets instead of 10, the noise floor is more than five times higher."
+  - q: "What should a drift alert carry besides the score?"
+    a: "The number of rows, the noise floor for that number, the size in real units, and the feature's importance."
+exercise:
+  title: "Noise or change?"
+  setup: "You compare 500 live rows with 50,000 baseline rows in 10 buckets. The PSI is 0.03. For a feature with no change, the 95% point is about 1.9 times the average noise."
+  questions:
+    - q: "What PSI do you expect with no change?"
+      a: "9 × (1 ÷ 50,000 + 1 ÷ 500) = 9 × 0.00202 = 0.018."
+    - q: "Where does \"unusual\" begin?"
+      a: "At about 1.9 × 0.018 = 0.034."
+    - q: "Is 0.03 a signal?"
+      a: "No. It lies inside the noise for 500 rows."
+    - q: "The same 0.03 comes from 20,000 live rows. Is it a signal?"
+      a: "Yes. The floor is 9 × (1 ÷ 50,000 + 1 ÷ 20,000) = 0.0006. A value of 0.03 is about 50 times that, and matches a shift of roughly 0.17 standard deviations."
+ask:
+  - "How do I choose a PSI limit for my sample size?"
+  - "When should I use KS, PSI or Wasserstein distance?"
+  - "Why does my small segment always show drift?"
+explain_in_interview:
+  answer: "A drift score mixes two things: sampling noise and real change. For PSI, the noise part is about the number of buckets minus one, times one over each sample size. With ten buckets and 200 rows that is 0.045 with no change at all. The signal part grows with the square of the shift, so a PSI of 0.25 means about half a standard deviation. I set limits from both: above the noise for this sample size, and above the smallest shift that would change decisions. Then I report the size in real units, because \"delivery distance rose by 4 km\" can be acted on and \"PSI 0.12\" cannot. Small segments get a longer window rather than a lower standard."
+  follow_up: "A colleague wants one PSI limit for every feature and segment. What do you say?"
+  follow_up_answer: "I show the noise floor. For 200 rows it is 0.045 and for 20,000 it is below 0.001, so one limit is too strict for some and blind for others. I suggest a limit per sample size plus a minimum effect in real units, and a minimum number of rows."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **drift test** compares two samples of one feature: a baseline and recent live data. It returns a score. The hard part is reading it. Is 0.08 a lot?
+
+The monitoring lesson introduced the population stability index (PSI) and its usual limits, 0.1 and 0.25. This lesson takes the score apart, so that you can compute limits for your own sample sizes.
+
+The example is a taxi company. A model predicts trip prices from distance, hour, rain and pickup zone. Drift checks run per feature and per city, and some cities have 200 trips a day and others 20,000.
+
+```flow
+title: Reading a drift score
+Drift score for one feature -> Above the noise for this sample size?
+Above the noise for this sample size? -[no]-> No evidence | collect more rows
+Above the noise for this sample size? -[yes]-> Large enough to change decisions?
+Large enough to change decisions? -[no]-> Note it
+Large enough to change decisions? -[yes]-> Look for the cause
+```
+
+## How it works
+
+### The noise floor
+
+Take two samples from the **same** distribution. Their bucket shares differ a little by luck, and PSI adds up squared differences, so it is never zero. On average it is
+
+**(B − 1) × (1 ÷ n + 1 ÷ m)**
+
+with B buckets, n baseline rows and m live rows. With a baseline of 100,000 rows:
+
+| Live rows | Buckets | PSI with no change, average | 95% of days are below |
+| --- | --- | --- | --- |
+| 200 | 10 | 0.045 | 0.089 |
+| 1,000 | 10 | 0.009 | 0.017 |
+| 10,000 | 10 | 0.001 | 0.002 |
+| 1,000 | 50 | 0.050 | 0.069 |
+
+A small city with 200 trips is close to the famous limit of 0.1 with no change at all. A large city could move by a visible amount and stay far below it.
+
+### The signal
+
+For a bell-shaped feature whose mean moves by d standard deviations, PSI on large samples is close to **d²**. So 0.1 standard deviations gives 0.01, 0.2 gives 0.04, 0.3 gives 0.09 and 0.5 gives 0.24.
+
+Now the usual limits have a meaning. "Above 0.25" says that the feature moved by half a standard deviation. For many models that is a very large change. A price model can lose money at 0.2.
+
+### Two limits, not one
+
+Alert when a score passes both:
+
+1. **It is not noise.** Above about twice the average noise for this number of rows, or above the 99% point from a simulation.
+2. **It matters.** Above the smallest shift that would change decisions, written in real units and turned into a score.
+
+For the taxi company, a rise of 0.8 km in the average distance would move prices. The standard deviation is 4 km, so d = 0.2 and the PSI limit is 0.04. A city needs enough rows for the noise to stay below that: 9 ÷ m × 2 below 0.04 gives at least 450 trips. Smaller cities use a three-day window.
+
+### Which score for which question
+
+| Score | What it measures | Strong at | Weak at |
+| --- | --- | --- | --- |
+| PSI | Differences in bucket shares | Categories, any shape of change | Depends on buckets, unit-free |
+| KS statistic | Largest gap between cumulative curves | Shifts in the middle | Tails |
+| Wasserstein distance | How far values had to move, in real units | Explaining the size | Sensitive to outliers |
+| Share above a fixed value | One number you care about | Tails, rare events | Sees nothing else |
+
+## Under the hood
+
+### Why d²
+
+PSI is a symmetric version of the Kullback-Leibler divergence, summed in both directions. For two bell curves with the same width whose means differ by d standard deviations, one direction is d² ÷ 2. The sum of both is d². Cutting the feature into ten buckets loses a few percent, which is why a simulation gives 0.038 instead of 0.040 for d = 0.2.
+
+And for very small differences the same sum behaves like a chi-squared statistic divided by the sample size. That is where the noise formula comes from: a chi-squared value has an average equal to its degrees of freedom, which is B − 1.
+
+### Check both formulas
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+base = rng.normal(size=100_000)
+edges = np.quantile(base, np.linspace(0, 1, 11)[1:-1])
+
+def shares(x):
+    return np.bincount(np.searchsorted(edges, x), minlength=10) / len(x)
+
+def psi(live, expected=shares(base)):
+    a, e = np.clip(shares(live), 1e-4, None), expected
+    return float(np.sum((a - e) * np.log(a / e)))
+
+print("rows   no change  floor   shift 0.2  d squared")
+for m in (200, 1_000, 10_000):
+    quiet = np.mean([psi(rng.normal(size=m)) for _ in range(300)])
+    moved = np.mean([psi(rng.normal(0.2, 1, m)) for _ in range(300)])
+    print(f"{m:>6}   {quiet:.3f}    {9 * (1 / 100_000 + 1 / m):.3f}   {moved:.3f}      {0.2 ** 2:.3f}")
+
+wide = rng.normal(0, 1.3, 100_000)
+print("same mean, 30% wider: PSI", round(psi(wide), 3), " shift of the mean", round(wide.mean(), 3))
+```
+
+The first two columns agree: the floor is real and you can compute it. The third column is about signal plus noise. With 200 rows a real shift of 0.2 scores 0.084, but only half of that is the shift. With 10,000 rows it scores 0.040, and nearly all of it is.
+
+The last line shows why the mean alone is not enough. The feature got 30% wider, its mean did not move, and PSI reports 0.088.
+
+### Several features move together
+
+Tests per feature miss changes in combinations. Distance and hour can each look the same while long trips move from morning to night. A **domain classifier** sees this: train a small model to tell baseline rows from live rows. If it cannot do better than guessing, nothing visible changed. If it can, its most important features tell you where to look. The next lesson uses this idea for text.
+
+## A worked example
+
+The taxi company uses PSI above 0.1 for 12 features in 30 cities.
+
+1. **Count.** In a normal week there are 41 alerts. All come from the nine smallest cities.
+2. **Compute the floor.** Those cities have 150 to 300 trips a day. The average score with no change is 0.03 to 0.06, and one day in twenty passes 0.06 to 0.12.
+3. **Look at the largest city.** Two months ago, the average distance rose from 6.1 to 7.0 km when an airport line closed. The PSI was 0.05. No alert. The price model lost about 3% on those trips for five weeks.
+4. **New rule.** A minimum of 450 rows, with a window of up to 3 days. A noise limit per window size. An effect limit of 0.8 km for distance, and similar values that the pricing team wrote for each feature.
+5. **Replay.** On the past six months the new rule gives 7 alerts. Five have a clear cause. The airport case appears on its second day.
+6. **Change the text.** An alert now reads "City 4: average distance 6.1 to 7.0 km over 2 days, 38,000 trips, high importance", instead of "PSI 0.05".
+
+## How it fails in production
+
+- **Partial days.** The job runs before the last files arrive. Evening trips are missing, and every feature linked to the hour "drifts" each night.
+- **Buckets from live data.** Someone computes the deciles on today's data. The buckets move with the shift and hide part of it. Fix them from the baseline.
+- **An empty bucket.** A share of zero makes the logarithm infinite, so code replaces it with a small number. The score then depends on that number.
+- **Correlated rows.** One school orders 400 trips. The rows are not independent, the true sample is far smaller, and the floor formula is too low.
+- **New categories.** A new pickup zone falls into "other" and no bucket shows it. Count unseen categories separately.
+
+## Common mistakes
+
+- **Using 0.1 and 0.25 for every sample size.**
+- **Quoting a p-value from a million rows.** It says that something changed. It does not say how much.
+- **Ignoring feature importance.** A large move in a feature the model hardly uses can wait.
+- **Raising limits until it is quiet.** That also hides real changes. Use more rows per check instead.
+- **Treating drift as damage.** It is a reason to look, not proof of a worse model.
+
+## Original sources
+
+- Yurdakul and Naranjo, *Statistical properties of the population stability index* (Journal of Risk Model Validation, 2020): the chi-squared link and limits by sample size.
+- Siddiqi, *Credit Risk Scorecards* (Wiley, 2006): where the 0.1 and 0.25 convention is described.
+- Rabanser, Günnemann and Lipton, *Failing Loudly: An Empirical Study of Methods for Detecting Dataset Shift* (NeurIPS 2019).
+- Lopez-Paz and Oquab, *Revisiting Classifier Two-Sample Tests* (ICLR 2017).
+- Ramdas, García Trillos and Cuturi, *On Wasserstein Two-Sample Testing and Related Families of Nonparametric Tests* (Entropy, 2017).
+
+## Practice
+
+1. Compute the noise floor for the smallest and the largest segment you monitor.
+2. Turn one business limit into a PSI limit: choose the smallest shift that matters, divide by the standard deviation, and square it.
+3. Change the code so that only the top 1% of values doubles in size. Compare PSI with the share above a fixed value.
+4. Rewrite one of your alerts so that it states rows, real units and importance.
+
+**You are done when you can** predict a PSI value for no change and for a known shift, set a limit from sample size and business effect, and pick the right score for a tail, a category or a mean.

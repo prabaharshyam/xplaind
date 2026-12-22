@@ -1,0 +1,110 @@
+id: gate-passed-worse-model
+title: "The gate that passed a worse model"
+summary: "A new model beats the live one by 2.4 points in the promotion gate and loses in production. Read the gate's report and the data windows, and find what the gate really measured."
+paths: [mlops-engineer]
+minutes: 20
+lessons: [model-promotion-gates, model-test-suites, progressive-model-rollouts]
+brief: |
+  A clinic network uses a model to predict which patients will miss an appointment, so that staff can call them. A new version passed the promotion gate on 1 October with **+2.4 points of accuracy** and went to all clinics.
+
+  Four weeks later, the share of missed appointments that were predicted has fallen from 64% to 61%. The team is sure that patients changed in October. Find out whether the model was ever better.
+artefacts:
+  - id: gate-report
+    kind: metrics
+    title: "Promotion gate, 1 October"
+    body: |
+      test set            appointments of 1 to 31 August, 12,400 rows
+      live model v14      accuracy 81.3%
+      candidate v15       accuracy 83.7%
+      paired difference   +2.4 points, 95% interval +1.9 to +2.9
+      result              PASS (rule: interval above 0)
+  - id: registry
+    kind: config
+    title: "Registry entries"
+    body: |
+      v14  trained on: 2025-07-01 to 2026-06-30   commit 8f1c2e
+      v15  trained on: 2025-10-01 to 2026-09-15   commit 8f1c2e
+           change: "newer data, no code change"
+  - id: monthly
+    kind: metrics
+    title: "Both models scored again, month by month"
+    body: |
+      month        v14      v15      difference
+      May         85.9%    85.8%       -0.1
+      June        85.7%    86.0%       +0.3
+      July        81.6%    84.0%       +2.4
+      August      81.3%    83.7%       +2.4
+      October     81.2%    80.9%       -0.3
+  - id: gate-code
+    kind: code
+    title: "How the gate chooses its test data"
+    body: |
+      def test_rows(today):
+          month = first_day(today - days(45))      # labels need about 30 days
+          return appointments.between(month, month_end(month))
+      # nothing here reads the training window of either model
+  - id: chat
+    kind: doc
+    title: "Notes from the team chat"
+    body: |
+      - "October is flu season, of course behaviour changed."
+      - "The gate had 12,400 rows and a tight interval. It can't be luck."
+      - "v14 was promoted in July with the same gate and nobody complained."
+causes:
+  - id: overlap
+    text: "The candidate was trained on data that includes the test month, while the live model was not."
+    correct: true
+    why: "v15 trained up to 15 September, so it had seen all of August. In July and August it is 2.4 points ahead. In October, which neither saw, it is 0.3 points behind."
+  - id: season
+    text: "Patient behaviour changed in October because of flu season."
+    why: "v14 scores 81.3% in August and 81.2% in October. The live model shows no change in difficulty. Only v15 dropped."
+  - id: luck
+    text: "The test set was too small, and the gain was luck."
+    why: "With 12,400 paired rows, the interval was +1.9 to +2.9. The difference on August rows is real. It just measures memory."
+  - id: code
+    text: "A code change in version 15 broke a feature."
+    why: "Both versions come from the same commit. Only the training window differs."
+fixes:
+  - id: fresh-window
+    text: "Make the gate read both training windows from the registry and test only on rows that are later than both."
+    needed: true
+    effect: "The same candidate is now tested on data neither model has seen. It scores -0.3 points and is not promoted."
+  - id: rollback
+    text: "Move the alias back to v14 today."
+    needed: true
+    effect: "Predictions return to the better model within minutes, while the gate is repaired."
+  - id: refuse
+    text: "Let the gate fail with a clear message when the windows overlap or when too few fresh rows exist."
+    effect: "Useful protection for the next time someone changes the windows. It needs the window check to exist first."
+  - id: more-rows
+    text: "Use three months of test data instead of one, for a tighter interval."
+    harmful: true
+    effect: "June, July and August are all inside v15's training data. The interval gets tighter around the wrong number, and trust in it grows."
+  - id: stricter
+    text: "Demand a gain of 1 point instead of 0."
+    effect: "The candidate still passes with +2.4. The next one that overlaps will as well."
+  - id: retrain
+    text: "Retrain v15 with October data."
+    effect: "The new version would face the same gate, and pass it for the same wrong reason."
+result:
+  metric: "Missed appointments that were predicted"
+  before: "61%"
+  fixed: "64%"
+  partial: "64%, until the next release"
+  worse: "61%, with more confidence"
+hints:
+  - "Compare the test month with the two training windows in the registry."
+  - "In which months is v15 ahead, and in which is it not?"
+  - "What would the same table look like if both models had seen August?"
+debrief: |
+  **Root cause: the test month lay inside the candidate's training window.** The gate compared one model that had to predict August with another that remembered it.
+
+  **What an expert does:**
+  - Treats training windows as an input to the gate, not as a note in the registry.
+  - Is most suspicious when a retrain with "no code change" brings a large gain.
+  - Scores both models month by month. The jump at the edge of a training window gives it away.
+  - Uses the old model as a thermometer: if it did not get worse, the world did not get harder.
+  - Rolls back first and repairs the gate second.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

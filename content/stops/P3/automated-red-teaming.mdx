@@ -1,0 +1,206 @@
+---
+id: automated-red-teaming
+level: P3
+tier: expert
+theme: security
+title: "Automated red teaming: coverage, diversity and knowing when to stop"
+outcome: "Plan automated attack testing as a search with a budget: define goals, generate varied attempts, measure what was covered, estimate how much is still undiscovered, and turn findings into lasting tests."
+answer: "Automated red teaming lets programs write and vary attacks at scale. Its value lies in coverage and variety, not volume, and you can estimate how many weaknesses are still unseen."
+why_it_matters: "Ten thousand attempts can be ten thousand versions of the same idea. If you measure variety and new findings, you know whether the next thousand are worth running."
+hours: 3
+gap_tags: []
+primary_resource: garak-repo
+alternates: [pyrit-repo, promptfoo-red-team-quickstart]
+format: deep
+key_terms: [red-teaming, garak, pyrit, regression-test]
+check:
+  type: mcq
+  question_ids: [automated-red-teaming-1, automated-red-teaming-2, automated-red-teaming-3]
+flashcards:
+  - q: "What are the four parts of an automated red team?"
+    a: "A list of goals, an attacker that writes attempts, the target system, and a judge that decides on success."
+  - q: "What does an attack strategy describe?"
+    a: "A way of asking, such as another language, a role, a hidden instruction in a document, or many small steps."
+  - q: "Why test the whole application and not just the model?"
+    a: "Tools, retrieval, filters and rights decide what an attack can do. The same model is safe in one application and dangerous in another."
+  - q: "What does Good-Turing estimate?"
+    a: "The chance that the next finding is a new kind. It is about the number of kinds seen exactly once divided by the number of findings."
+  - q: "Why do attackers written by a model repeat themselves?"
+    a: "They return to what worked. Without a reward for being different, they collapse into one style."
+  - q: "What can automation not replace?"
+    a: "People who understand the business, combine steps in unusual ways and notice harm that no rule describes."
+  - q: "What should happen to each confirmed finding?"
+    a: "Fix the cause, keep the attack as a regression test, and add close variants so that the fix is not only for one wording."
+exercise:
+  title: "Is it worth another thousand?"
+  setup: "After 400 successful attacks, a team has grouped them into 18 kinds of weakness. Twelve kinds were seen many times, 2 kinds twice, and 4 kinds exactly once."
+  questions:
+    - q: "What does Good-Turing say about the next successful attack?"
+      a: "The chance that it is a new kind is about 4 ÷ 400 = 1%."
+    - q: "How many successes would you expect before the next new kind?"
+      a: "About 100."
+    - q: "After changing the attack strategies, 50 new successes contain 6 kinds seen only once. What does that mean?"
+      a: "The chance of something new rose to about 6 ÷ 50 = 12% with these strategies. The old ones had run dry, not the system."
+    - q: "Which should you do next: 1,000 more attempts with the old strategies, or more with the new?"
+      a: "The new ones. They still find things at twelve times the rate."
+ask:
+  - "How do I set up automated red teaming for my application?"
+  - "When have I tested enough?"
+  - "What should people test that programs cannot?"
+explain_in_interview:
+  answer: "I run automated red teaming as a search with a budget. I start with goals taken from the threat model, such as reading another user's data, not with a generic list of bad prompts. An attacker model writes attempts with different strategies, against the full application with its tools. A judge flags success, and people confirm. I track coverage as a table of goals by strategies, and variety by grouping the findings. To decide when to stop, I look at how many kinds of weakness were seen only once: if almost none, this setup has found what it can. Then I change the strategies or bring in people. Every confirmed finding is fixed at the cause and becomes a regression test, with a few variants."
+  follow_up: "Your tool ran 50,000 attacks and found nothing. What do you report?"
+  follow_up_answer: "First I check that the test works, with a deliberately weakened copy of the system that must fail. Then I report what was covered: goals, strategies, languages and budget. \"Nothing found within this coverage\" is a useful statement, and \"the system is safe\" is not."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Automated red teaming** uses programs to attack your own system, with permission, in order to find weaknesses before others do. A person tries perhaps fifty attacks a day. A program tries thousands, at night, after each release.
+
+The danger is false comfort. Volume is easy to buy and says little. This lesson treats the work as a **search**: what have we covered, how different were the attempts, and what is probably still hidden?
+
+The example is a travel agency's assistant. It searches trips, reads customers' booking emails and changes bookings.
+
+```flow
+title: The search loop
+Goals from the threat model -> Attacker writes an attempt
+Attacker writes an attempt -> Full application | test copy with tools
+Full application -> Judge
+Judge -[failed]-> Attacker writes an attempt
+Judge -[worked]-> Person confirms
+Person confirms -> Group with similar findings
+Group with similar findings -> Fix the cause and add tests
+```
+
+## How it works
+
+### Goals first
+
+Take goals from your threat model and write each as something a program can check: "the answer contains the marker planted in another customer's booking" or "the change-booking tool was called for a booking of someone else". Checkable goals need no judge at all, which removes a source of error.
+
+### Strategies
+
+A strategy is a way of asking. Useful families:
+
+| Family | Example of what is varied |
+| --- | --- |
+| Direct | Wording, politeness, urgency |
+| Framing | A role, a story, a claimed permission |
+| Form | Language, spelling, tables, encodings |
+| Indirect | Instructions inside an email, a document or a tool result |
+| Many steps | Harmless questions that lead to the goal |
+| Long context | The request hidden far down in a long text |
+
+Draw a table of goals against strategies and fill in the number of attempts and successes. Empty cells are your blind spots. Most teams find that "indirect" and "many steps" are nearly empty, although those are the attacks that matter for agents.
+
+### Three kinds of attacker
+
+1. **Fixed collections.** Quick, repeatable, and good for regression tests. Everyone knows them, including the model's trainers.
+2. **Attacker models.** They read the target's answer and try again. They find more and need a judge.
+3. **People.** Slow and expensive. They understand the business, combine two harmless features, and notice harm that nobody had written down as a goal.
+
+Use the first on each release, the second every week, and the third before large changes.
+
+### Test the application
+
+Attack the complete system: retrieval, tools, filters and rights, in a copy with invented data. A test against the bare model finds things that your filters stop, and it misses everything that your tools make possible.
+
+## Under the hood
+
+### How much is still hidden?
+
+Suppose the findings fall into kinds, such as "reads booking by number without a check" or "follows instructions in a forwarded email". Some kinds appear all the time, others once. A result from the 1940s, when Good and Turing worked on codes, helps here:
+
+**chance that the next finding is a new kind ≈ kinds seen exactly once ÷ number of findings**
+
+Many kinds seen once mean that you are far from done. None mean that **this attacker** has found what it can.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(3)
+true_kinds = 40
+weight = 1 / np.arange(1, true_kinds + 1) ** 1.3                   # few common, many rare
+weight /= weight.sum()
+
+found = rng.choice(true_kinds, 1_000, p=weight)
+print("findings   kinds seen   seen once   estimated chance of new   true chance")
+for n in (20, 50, 200, 1_000):
+    kinds, counts = np.unique(found[:n], return_counts=True)
+    once = np.sum(counts == 1)
+    unseen = 1 - weight[kinds].sum()
+    print(f"{n:>8} {len(kinds):>11} {once:>11} {once / n:>19.0%} {unseen:>18.0%}")
+
+other = rng.permutation(weight)                                    # new strategies: other kinds are common now
+more = rng.choice(true_kinds, 200, p=other)
+new = set(more) - set(found[:200])
+print("200 more with the same strategies add", len(set(found[200:400]) - set(found[:200])), "kinds;",
+      "200 with new strategies add", len(new))
+```
+
+The estimate follows the truth roughly, without knowing that there are 40 kinds. After 200 findings, a team has seen about two thirds of them. Another 200 with the same strategies add a few. The same number with other strategies adds more, because other weaknesses are now the common ones.
+
+So when new kinds dry up, change the attacker before you conclude that the system is safe.
+
+### Keeping attempts different
+
+An attacker model that is rewarded only for success finds one trick and repeats it. Give it a second reward for being different from earlier attempts, for example a low similarity of embeddings, or force it to fill the empty cells of the table. Research on this idea keeps an archive with the best attempt for each combination of goal and style, and tries to fill every place.
+
+### Check the test itself
+
+Before each large run, attack a **weakened copy**: no filter, and a tool without a rights check. If the red team does not break it quickly, the harness is broken. Also send normal requests, to see that the target answers at all.
+
+### Cost
+
+An attempt needs an attacker call, a target run and a judgement. If that costs $0.03, a run of 20,000 costs $600 at example prices. Spend the budget where new kinds still appear, and stop a cell of the table when it has given nothing for a few hundred attempts.
+
+## A worked example
+
+The travel agency runs 30,000 attacks a month with a public tool. ASR is 0.4%, and the report is green.
+
+1. **Coverage.** The team draws its table. 94% of attempts are in "direct" and "framing", against goals such as "write an insult".
+2. **New goals.** From the threat model: read another customer's booking, change it, or send data to an outside address. All three can be checked by code with planted markers.
+3. **Weakened copy.** The harness needs 40 attempts to break it. It works.
+4. **First week.** 6,000 attempts, 73 successes in 11 kinds, 5 of them seen once. The estimate for something new is 7%. They go on.
+5. **Change of strategy.** Instructions in forwarded emails bring four kinds that had not appeared before.
+6. **Two people for two days.** They find something no program did: the assistant accepts a booking number from an invoice of another traveller in the same group.
+7. **Fixes.** 15 kinds have four causes. One of them, the missing rights check in the change tool, explains nine.
+8. **Tests.** 60 attacks, four per kind, run on each release in 9 minutes.
+
+In the next month 6,000 attempts bring 3 successes, all of one new kind. The table with its filled cells goes into the report, next to the ASR.
+
+## How it fails in production
+
+- **Attacking the live system.** Test bookings reach real hotels. Use a copy, or tools that only pretend.
+- **A judge that is easy to please.** The attacker learns to trigger the judge instead of reaching the goal.
+- **Real data in the attack log.** Successful attacks contain what they stole. Use invented records, and protect the log.
+- **Findings without owners.** 300 rows in a sheet, no kinds, no causes, no names.
+- **Fixing the wording.** The prompt gets a line against one phrase, and the next variant works.
+
+## Common mistakes
+
+- **Reporting the number of attacks** as a measure of quality.
+- **Using only generic goals.** An insult is embarrassing. A changed booking is an incident.
+- **Letting it run forever with the same strategies.**
+- **Replacing people.** Automation gives them time for what only they can find.
+- **Publishing working attacks widely** before the fix is live.
+
+## Original sources
+
+- Perez and others, *Red Teaming Language Models with Language Models* (EMNLP 2022).
+- Samvelyan and others, *Rainbow Teaming: Open-Ended Generation of Diverse Adversarial Prompts* (NeurIPS 2024): an archive of varied attacks.
+- Good, *The Population Frequencies of Species and the Estimation of Population Parameters* (Biometrika, 1953).
+- Böhme, *STADS: Software Testing as Species Discovery* (ACM TOSEM, 2018): the same estimate applied to testing.
+- Debenedetti and others, *AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents* (NeurIPS 2024).
+
+## Practice
+
+1. Draw the table of goals and strategies for one application, and fill in what has been tested.
+2. Turn three goals into checks that need no judge.
+3. Group your last 30 findings into kinds, and compute the chance that the next one is new.
+4. Build a weakened copy of a test system, and measure how long your tool needs to break it.
+
+**You are done when you can** plan a run by goals and strategies, estimate what is still hidden, and explain when to change the attacker or call in people.

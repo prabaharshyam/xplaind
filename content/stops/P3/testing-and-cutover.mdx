@@ -1,0 +1,202 @@
+---
+id: testing-and-cutover
+level: P3
+tier: expert
+theme: client
+title: "Testing and cutover: switch over without a leap of faith"
+outcome: "Compare the old and the new system on real cases, sort the differences by cause, and switch over in small steps with a way back that has been tried."
+answer: "Run old and new side by side on the same real cases and compare every result. Group the differences by cause. Then switch in small shares, with limits for stopping and a way back that you have tested."
+why_it_matters: "Clients remember the first Monday after a launch for years. Hand-picked tests miss rare rules. A comparison on real work finds them while the old system still does the job."
+hours: 3
+gap_tags: []
+primary_resource: gov-uk-live
+alternates: [google-sre-incidents]
+format: deep
+key_terms: [deployment-environment, stage-gate, regression-test]
+check:
+  type: mcq
+  question_ids: [testing-and-cutover-1, testing-and-cutover-2, testing-and-cutover-3]
+flashcards:
+  - q: "What is a parallel run?"
+    a: "Old and new get the same real input. Only the old result is used, and every difference is recorded."
+  - q: "Why group differences by cause?"
+    a: "632 differences can come from two causes. You fix causes, not cases."
+  - q: "Is every difference an error of the new system?"
+    a: "No. Some show old mistakes that people had learned to live with. The client decides which behaviour to keep."
+  - q: "What is a cutover plan?"
+    a: "A list with times, names and checks for the switch, and with conditions for turning back."
+  - q: "What is the point of no return?"
+    a: "The moment after which going back loses data, for example when orders exist only in the new system. Push it as late as possible."
+  - q: "Why must the way back be tried?"
+    a: "Because an untested one usually fails, at the worst moment, with the most tired people."
+  - q: "What is a go or no-go meeting?"
+    a: "A short meeting shortly before the switch, in which each named person says yes or no to conditions that were written down earlier."
+exercise:
+  title: "Judge a parallel run"
+  setup: "5,000 real orders were compared. 632 results differ. 318 are orders of exactly 10 pieces, and 314 come from one country."
+  questions:
+    - q: "What is the rate of differences?"
+      a: "632 ÷ 5,000 = 12.6%."
+    - q: "How many causes do you expect?"
+      a: "Two. The groups are clean, so probably one rule about 10 pieces and one about that country."
+    - q: "The team tested 10 orders by hand before, and all were right. How likely was that?"
+      a: "(1 − 0.126)^10 = 26%. One time in four a check like this finds nothing."
+    - q: "After both fixes 3 differences are left, all in orders from 2019 with a rule that no longer exists. Go or wait?"
+      a: "Ask the client. If the rule is really gone, write it down and go."
+ask:
+  - "How do I switch from an old system to a new one safely?"
+  - "What is a parallel run, and how long should it last?"
+  - "What belongs in a cutover plan?"
+explain_in_interview:
+  answer: "I run the new system beside the old one on real cases, and only the old result counts. Every difference is recorded and grouped, because a few causes explain nearly all of them. In one case 5,000 orders gave 632 differences and just two causes: a discount from 10 pieces that we had read as \"more than 10\", and a tax added twice for one country. Ten hand-picked tests would have missed both in one case out of four. When the open differences are explained and accepted by the client, I switch in shares: one team, then a fifth, then all. The way back is rehearsed, and the limits for turning back are written down before the day."
+  follow_up: "Both systems can't run at the same time, because an order may be created only once. What now?"
+  follow_up_answer: "The new system runs in the shadow: it calculates everything but sends nothing, and I compare its planned actions with what the old one did. Then I switch one small group whose orders go only to the new system. The groups are separate, so nothing is created twice."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **cutover** is the switch from the old way of working to the new one. The lesson on POC, pilot and production gives the gates before it. This lesson covers the last stretch: how do you **know** that the new system gives the right results, and how do you switch without risking a bad Monday?
+
+The answer is to compare on real work, switch in small steps, and have a way back that has been tried.
+
+The example is a printing company. A new system reads orders from emails and calculates the price. Until now a program from 2008 did this.
+
+```flow
+title: From comparison to full use
+Real orders -> Old system | result counts
+Real orders -> New system | result only recorded
+Old system -> Compare
+New system -> Compare
+Compare -> Group differences by cause -> Fix or accept
+Fix or accept -> 5% of orders -> 20% -> All
+5% of orders -> Way back | tried before
+```
+
+## How it works
+
+### Parallel run
+
+Give both systems the same real input. Only the old result is used. Record both and compare. Two weeks catch a normal month badly: include the end of a month, a holiday, and the strange orders of the largest customer.
+
+### Group, don't count
+
+A list of 632 differences is frightening. Sorted by country, amount, customer group and rule, it usually shrinks to a few causes. Work on the largest group first, then compare again.
+
+For each cause there are three possible answers:
+
+| Finding | Who decides | What to do |
+| --- | --- | --- |
+| New system is wrong | Your team | Fix, compare again |
+| Old system was wrong | The client | Keep or change, and tell those affected |
+| Both are acceptable | The client | Write down the rule |
+
+### Switch in shares
+
+Then let the new system handle 5% of the orders, then 20%, then all. Choose groups that hang together, such as one office. Then no order is touched by both.
+
+## Under the hood
+
+```python
+import random
+from collections import Counter
+
+random.seed(6)
+def old(order):
+    return round(order["price"] * order["pieces"] * (0.9 if order["pieces"] >= 10 else 1) + 0.0001, 2)
+def new(order):
+    discount = 0.9 if order["pieces"] > 10 else 1                    # one sign is wrong: > instead of >=
+    total = order["price"] * order["pieces"] * discount
+    return round(total if order["country"] != "CH" else total * 1.081, 2)   # tax added twice for one country
+
+orders = [{"price": random.choice([4.99, 12.5, 80]), "pieces": random.randint(1, 14),
+           "country": random.choices(["DE", "AT", "CH"], [80, 14, 6])[0]} for _ in range(5_000)]
+reasons, examples = Counter(), {}
+for order in orders:
+    a, b = old(order), new(order)
+    if abs(a - b) > 0.01:
+        group = ("country CH" if order["country"] == "CH" else f"{order['pieces']} pieces")
+        reasons[group] += 1
+        examples.setdefault(group, (order, a, b))
+bad = sum(reasons.values())
+print(f"compared {len(orders)}, different {bad} ({bad / len(orders):.1%})")
+for group, n in reasons.most_common():
+    order, a, b = examples[group]
+    print(f"{group:<12}{n:>5}   e.g. {order['pieces']} x {order['price']}, {order['country']}: old {a}, new {b}")
+
+print("\nchance that n hand-picked orders miss every difference:")
+rate = bad / len(orders)
+for n in (5, 10, 20):
+    print(f"  {n:>3} orders: {(1 - rate) ** n:.0%}")
+```
+
+Two causes explain all 632 differences:
+
+1. **Orders of exactly 10 pieces.** The rule says "from 10 pieces". Someone wrote `>` instead of `>=`.
+2. **Orders from one country.** The new system adds tax that the price already contains.
+
+The last lines show why hand-picked tests are weak. With an error rate of 12.6%, ten orders miss it in 26% of the cases. And people choose "normal" orders, so the real chance to miss the special cases is even higher.
+
+### Comparing text from a model
+
+Prices can be compared exactly. If the new system uses a language model to read orders, compare the **fields** it fills in, not the wording. For free text, let a person rate a sample of pairs without knowing which system wrote which.
+
+### The point of no return
+
+Write down when you can still go back, and what is lost. On Monday at noon, 40 orders exist only in the new system. Can they be carried over to the old one? If there is a script for this and it has been tried, you can go back on Monday, Tuesday or Friday. If not, the point of no return was Monday at 8.
+
+### The plan for the day
+
+A good plan fits on one page:
+
+- **Before:** backup made and restored once, last comparison clean, phone list, who is on duty.
+- **Steps** with time, name and a check for each.
+- **Limits for turning back,** set earlier: "more than 2% of the orders need correction by hand" or "prices wrong for one customer of the top 20".
+- **Who decides.** One person, by name.
+- **After:** a check after one hour, at the end of the day, and after the first month's end.
+
+## A worked example
+
+1. **First comparison:** 5,000 orders, 12.6% different, two causes. Both are fixed in a day.
+2. **Second comparison:** 5,000 new orders, 0.9% different. 41 of 45 come from one customer with a special price that is stored only in a note.
+3. **A decision for the client.** The old program rounds down for large customers, in their favour. The client keeps it, because contracts refer to it.
+4. **End of the month.** The run covers it on purpose. Collective invoices show another difference, which nobody had mentioned.
+5. **The way back.** On a copy, the team switches, creates 60 orders and switches back. The script loses the delivery notes. It is repaired and tried again.
+6. **Go or no-go** on Thursday: seven conditions, seven names, all yes.
+7. **Monday:** one office with 5% of the orders. By the evening 3 of 88 orders were corrected by hand, all because of unreadable attachments.
+8. **Week two:** 20%. **Week three:** all.
+9. **The old program** stays readable for three months and is then switched off, on a date that everyone knows.
+
+## How it fails in production
+
+- **A comparison that nobody reads.** 200 differences a day become normal. Set a limit, and name a person.
+- **Both systems act.** In the parallel run the new one also sends a confirmation, and customers get two emails. Block all outgoing actions technically.
+- **Learning is left out.** The results are right, but people find no button for a partial delivery. Let two users do a full day's work before the switch.
+- **A switch on a Friday.** Or before a holiday, or at the end of the month.
+- **The old system lives on.** Some keep using it "just for this customer", and the data splits.
+
+## Common mistakes
+
+- **Testing with invented cases only.**
+- **Calling each difference an error of the new system,** or explaining each one away.
+- **Writing the limits for turning back during the crisis.**
+- **Never trying the way back.**
+- **Switching everything at once** because running both costs effort.
+
+## Original sources
+
+- McKeeman, *Differential Testing for Software* (Digital Technical Journal, 1998): two systems, the same input, compare.
+- Humble and Farley, *Continuous Delivery* (Addison-Wesley, 2010): rehearsed releases and ways back.
+- Beyer and others, *Site Reliability Engineering* (O'Reilly, 2016), chapter on launches: checklists and staged rollouts.
+- Slaughter and May, independent review of the TSB bank's 2018 migration (published 2019): what happened when a bank moved all customers in one weekend without enough testing at full size.
+
+## Practice
+
+1. Repair both errors in the code and run the comparison again. What is left?
+2. Add a third hidden rule for orders above $1,000. Does your grouping find it?
+3. Write limits for turning back for a launch you know: two numbers and one name.
+4. Calculate how many random orders you need so that an error rate of 1% is seen with 95% certainty.
+
+**You are done when you can** run two systems side by side, reduce hundreds of differences to a few causes, and switch over with a way back that has been tried.

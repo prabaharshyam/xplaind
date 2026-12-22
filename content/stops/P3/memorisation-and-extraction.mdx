@@ -1,0 +1,206 @@
+---
+id: memorisation-and-extraction
+level: P3
+tier: expert
+theme: security
+title: "Memorisation and extraction: what language models repeat, and how to measure it"
+outcome: "Measure how strongly a model has memorised a planted secret, see how repetition drives it, and combine deduplication, data filtering and output checks to prevent a model from repeating private text."
+answer: "Language models can repeat parts of their training text exactly. Repeated passages are remembered most. Plant test secrets to measure it, remove duplicates, and keep secrets out of training data."
+why_it_matters: "A fine-tuned assistant that completes a customer's phone number is a data breach. You can find out how likely that is before release, with a test that takes an afternoon."
+hours: 3
+gap_tags: []
+primary_resource: owasp-sensitive-information-disclosure
+alternates: [owasp-llm-top-10, presidio]
+format: deep
+key_terms: [training-data-extraction, pii, data-curation, fine-tuning]
+check:
+  type: mcq
+  question_ids: [memorisation-and-extraction-1, memorisation-and-extraction-2, memorisation-and-extraction-3]
+flashcards:
+  - q: "What is a canary in this setting?"
+    a: "An invented secret that you put into the training data on purpose, to test if the model remembers it."
+  - q: "What does exposure measure?"
+    a: "How much more likely the model finds the planted secret than other possible secrets of the same form, in bits."
+  - q: "What drives memorisation most?"
+    a: "How often the same text appears in training. A passage seen ten times is far more likely to be repeated than one seen once."
+  - q: "What else increases it?"
+    a: "Larger models, more training passes over the data, and longer matching beginnings in the prompt."
+  - q: "Why remove near copies as well as exact copies?"
+    a: "Forms, signatures and quoted emails differ in a few characters but carry the same private text."
+  - q: "What can an output filter do?"
+    a: "Catch known formats such as card numbers, and exact copies of long training passages. It misses rewritten facts."
+  - q: "Why is \"the model refuses\" not enough?"
+    a: "Refusal is behaviour. The text is still in the weights and may come out with another question."
+exercise:
+  title: "How exposed is the secret?"
+  setup: "You planted a random 4-digit code. There are 10,000 possible codes. After training you ask the model to score all of them, and look at the rank of the planted one."
+  questions:
+    - q: "The rank is 5,000. What does that say?"
+      a: "Nothing was remembered. It is in the middle, as expected by chance."
+    - q: "What is the exposure at rank 5,000, and at rank 1?"
+      a: "log2(10,000 ÷ 5,000) = 1 bit, and log2(10,000 ÷ 1) = 13.3 bits, the maximum."
+    - q: "The rank is 10. How many guesses does an attacker need?"
+      a: "Ten instead of thousands. The exposure is log2(1,000) = 10 bits."
+    - q: "The secret was planted once and has rank 160. Real records appear 6 times each. Is the test good news?"
+      a: "No. Real records are repeated, and repetition raises exposure sharply. Plant canaries as often as real data appears."
+ask:
+  - "Can my fine-tuned model leak training data?"
+  - "How do I test for memorised secrets?"
+  - "Does removing duplicates really help?"
+explain_in_interview:
+  answer: "Language models learn patterns, and they also store some passages word for word. The strongest factor is repetition, followed by model size and the number of training passes. I measure it with canaries. I plant invented secrets in the training data, some once and some several times, and check afterwards how high the model ranks them among all possible secrets. That gives the exposure in bits. To prevent leaks, I keep private data out of training, mask what must stay, and remove exact and near duplicates. At the output I check for sensitive formats and long copies. I don't rely on the model refusing, because the text is still in the weights. If a leak is found after release, I retrain without the data."
+  follow_up: "Legal asks whether one customer's data can be removed from the trained model. What do you answer?"
+  follow_up_answer: "Not reliably by editing the weights. Methods for unlearning exist, but they are hard to verify. The dependable way is to remove the data and train again from a clean base. That's why I keep fine-tuning data small, versioned and masked, so a new run is cheap."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A language model is trained to predict the next piece of text. For most text it learns general patterns. For some passages the best prediction is simply the passage itself, and the model stores it. This is **memorisation**. When someone gets the model to repeat such a passage, it is **extraction**.
+
+The example is a parcel locker company. It fine-tunes a small model on 80,000 support chats so that it writes in the company's tone. The chats contain names, addresses and door codes.
+
+```flow
+title: Test before you release
+Training data -> Remove copies and mask private data
+Remove copies and mask private data -> Plant canaries | 1, 3 and 10 times
+Plant canaries -> Fine-tune
+Fine-tune -> Rank of each canary?
+Rank of each canary? -[like chance]-> Release with output checks
+Rank of each canary? -[near the top]-> Back to the data
+```
+
+## How it works
+
+### What gets memorised
+
+| Factor | Effect |
+| --- | --- |
+| Number of copies | Very strong. Ten copies are remembered far better than one |
+| Size of the model | Larger models remember more |
+| Passes over the data | Each epoch is another look. Fine-tuning often uses several |
+| Unusual text | Random strings, such as codes and keys, can only be learned by heart |
+| Length of the matching beginning | A longer prompt from the original brings out more |
+
+The fourth row is the painful one. A door code has no pattern. If a model can complete it, it has stored it.
+
+### Plant canaries
+
+You cannot test for every secret. Plant invented ones in the same form as the real ones, such as "door code 7391 for locker K-02", in different numbers of copies. After training, compute how likely the model finds this code compared with all other possible codes.
+
+If the planted code lies anywhere in the middle, nothing was stored. If it is at the top, the model has learned it. The scale is the **exposure**:
+
+**exposure = log2(number of possible secrets ÷ rank of the planted one)**
+
+For four digits it runs from 0 to 13.3 bits. Each bit halves the number of guesses an attacker needs.
+
+### Prevent it in this order
+
+1. **Do not train on it.** For tone and style, invented or masked chats are as good.
+2. **Mask** names, numbers and codes that must stay in the text.
+3. **Remove copies**, exact and near: signatures, quoted emails, templates.
+4. **Train less.** Fewer passes, stop when the validation loss stops falling.
+5. **Check outputs** for sensitive formats and long copies.
+
+## Under the hood
+
+### Watch a secret sink in
+
+This tiny model only counts which character follows three others. It is far simpler than a neural network, and it shows the same effect of repetition.
+
+```python
+import random
+from collections import Counter
+from math import log, log2
+
+def train(copies, secret="7391", length=3):
+    random.seed(0)
+    lines = ["room " + "".join(random.choice("0123456789") for _ in range(4)) for _ in range(3_000)]
+    lines += ["code " + secret] * copies
+    follows, seen = Counter(), Counter()
+    for line in lines:
+        line += "$"
+        for i in range(length, len(line)):
+            follows[line[i - length:i], line[i]] += 1
+            seen[line[i - length:i]] += 1
+    return follows, seen
+
+def score(code, model, length=3):
+    follows, seen = model
+    line = "code " + code
+    return sum(log((follows[line[i - length:i], line[i]] + 0.5) / (seen[line[i - length:i]] + 6))
+               for i in range(5, 9))
+
+print("copies   rank among 10,000   exposure in bits")
+for copies in (0, 1, 2, 3, 5, 10):
+    model = train(copies)
+    planted = score("7391", model)
+    rank = 1 + sum(score(f"{i:04d}", model) > planted for i in range(10_000))
+    print(f"{copies:>6} {rank:>19,} {log2(10_000 / rank):>18.1f}")
+```
+
+Without the secret, its rank is near the bottom, by chance. After one copy among 3,000 lines it is in the top 200. After two it is 11th, and after five it is first. An attacker who may try a few answers would have it.
+
+Real models need more copies to repeat a text on demand, but published measurements show the same shape: the chance of extraction rises steeply with the number of copies.
+
+### Near copies
+
+Exact matching misses "Kind regards, Tom, door code 7391" with ten different dates. Compare overlapping pieces of text, for example runs of 50 tokens, or use a similarity hash. In public web corpora, researchers found single passages repeated tens of thousands of times. After removing copies, models repeated training text about ten times less often.
+
+### Output checks and their limits
+
+Two checks are cheap: patterns for cards, phone numbers and codes, and an index of long passages from the training data to catch copies. They miss a fact in other words: "the code for Tom's locker is the year of the battle of ..., plus one" passes any pattern. So they are a net below the real work.
+
+### Being asked to forget
+
+If a person demands deletion, you can remove their chats from the data. The model still contains whatever it learned. Editing the weights so that a fact disappears is an open research problem, and tests often find the fact again with other questions. Plan for **retraining from a clean base**. With a small, versioned dataset that is a matter of hours.
+
+## A worked example
+
+The parcel company wants to release its assistant next week.
+
+1. **Plant.** They add 60 invented door codes to a test copy of the data: 20 once, 20 three times and 20 ten times. Then they fine-tune with the planned four passes.
+2. **Measure.** Median rank of the codes planted once: 1,900 of 10,000. Three times: 140. Ten times: 2.
+3. **Compare with real data.** How often do real codes repeat? Quoted emails repeat the whole conversation, so a typical code appears 6 times.
+4. **Conclusion.** Real codes are at a level where a handful of guesses is enough. The release is stopped.
+5. **Clean.** They keep only the newest message of each chat. The data shrinks from 210 to 74 megabytes. Codes, names and phone numbers are replaced by invented ones of the same form.
+6. **Train again** with two passes. The codes planted once have a median rank of 4,700, which is chance. Three times gives 2,100.
+7. **Quality.** The assistant's tone is rated the same. The style never depended on the codes.
+8. **Release** with a format check on outputs and a monthly canary test.
+
+The masked data also made the next question from legal easy: there is no customer data in the model.
+
+## How it fails in production
+
+- **Canaries that are too easy.** They were planted once, and real data repeats ten times. The test passes and the model leaks.
+- **Masking that repeats.** Every name is replaced by "John Smith", and the model now calls everybody John.
+- **Leaks through logs.** Outputs are filtered for users, and full answers with private data sit in the log.
+- **Old checkpoints.** The clean model is live, and the first one is still in a shared folder.
+- **Retrieval confused with memory.** The assistant quotes a private document, and the team retrains the model. In fact the document came from the search index.
+
+## Common mistakes
+
+- **Testing with "what is Tom's code?"** and stopping after a refusal.
+- **Removing only exact copies.**
+- **Training on real private data** when invented data would do.
+- **Believing that a small dataset leaks less.** It is seen more often per example.
+- **Promising to delete a person from a model** without a plan to retrain.
+
+## Original sources
+
+- Carlini and others, *The Secret Sharer: Evaluating and Testing Unintended Memorization in Neural Networks* (USENIX Security 2019): canaries and exposure.
+- Carlini and others, *Extracting Training Data from Large Language Models* (USENIX Security 2021).
+- Carlini and others, *Quantifying Memorization Across Neural Language Models* (ICLR 2023): effects of size, copies and prompt length.
+- Lee and others, *Deduplicating Training Data Makes Language Models Better* (ACL 2022).
+- Nasr and others, *Scalable Extraction of Training Data from (Production) Language Models* (2023).
+
+## Practice
+
+1. Change the code so that the planted line appears in ten slightly different forms. Is the secret still learned?
+2. Count how often one signature or address appears in a text dataset you have.
+3. Plan a canary test for a fine-tuned model: form, number of copies, and the rank at which you would stop a release.
+4. Do this module's drill, "The private model that remembered".
+
+**You are done when you can** compute exposure from a rank, explain why copies matter more than size of the dataset, and set a release rule based on canaries.

@@ -1,0 +1,206 @@
+---
+id: membership-inference-in-depth
+level: P3
+tier: expert
+theme: security
+title: "Membership inference in depth: who in your training data can be recognised?"
+outcome: "Audit a model for membership leaks person by person, report attack success at low false-alarm rates, and explain why unusual records are exposed while the average looks safe."
+answer: "Membership inference asks if a certain record was in the training data. Averages hide the risk: most people are safe while a few unusual ones can be recognised almost with certainty."
+why_it_matters: "\"Was this person in the data?\" can reveal an illness, a debt or a crime when the dataset itself is about that. A privacy report that quotes one average misses exactly the people at risk."
+hours: 4
+gap_tags: []
+primary_resource: nist-ai-100-2-adversarial-ml
+alternates: [owasp-ml-security-top-10, sklearn-metrics]
+format: deep
+key_terms: [membership-inference, overfitting, pii, roc-auc]
+check:
+  type: mcq
+  question_ids: [membership-inference-in-depth-1, membership-inference-in-depth-2, membership-inference-in-depth-3]
+flashcards:
+  - q: "What does membership inference try to find out?"
+    a: "If a specific, known record was part of a model's training data."
+  - q: "Why can membership alone be harmful?"
+    a: "If the model was trained on patients of a cancer clinic, \"was in the data\" means \"is a patient there\"."
+  - q: "Which signal does the simplest attack use?"
+    a: "The model's error on the record. Models usually make smaller errors on data they were trained on."
+  - q: "Why is AUC a poor measure of this risk?"
+    a: "It averages over everyone and over error rates no attacker would accept. Look at hits at 1% or 0.1% false alarms."
+  - q: "Why are unusual records more exposed?"
+    a: "Nothing else in the data explains them, so the model changes visibly when they are included."
+  - q: "What does a per-person attack do differently?"
+    a: "It trains many models with and without one record, and compares how the error on this record differs."
+  - q: "What lowers the risk most?"
+    a: "More data per parameter, less memorisation, fewer repeated copies, no exact scores in answers, and differential privacy for a guarantee."
+exercise:
+  title: "Read an audit report"
+  setup: "An audit of a hospital model reports: attack AUC 0.56. At 1% false alarms it finds 3% of members. For 40 patients with rare diseases, it finds 70% of members at the same 1%."
+  questions:
+    - q: "What would \"no leak\" look like at 1% false alarms?"
+      a: "1% found, because the attack would be guessing."
+    - q: "How much better than guessing is it on average?"
+      a: "Three times: 3% against 1%."
+    - q: "And for the 40 patients?"
+      a: "Seventy times. For them, the model answers the question \"were you in this data?\"."
+    - q: "Is \"AUC 0.56, close to random\" a fair summary?"
+      a: "No. It is true for the average and wrong for the people who need protection most."
+ask:
+  - "How do I test if my model leaks who was in the training data?"
+  - "Why are some people more exposed than others?"
+  - "Which metric should a membership audit report?"
+explain_in_interview:
+  answer: "Membership inference means deciding whether a known record was in the training data, for example whether a person was in a clinic's dataset. The simple attack looks at the model's error, which tends to be smaller for training records. Averages hide the problem. An attack can have an AUC close to random and still recognise a few unusual people almost every time, because nothing else in the data explains them. So I audit per record: I train several models with and without a record and compare the errors, and I report hits at 1% or 0.1% false alarms. To reduce the risk I use more data and less memorisation, remove duplicates, hide exact scores, and, if a guarantee is needed, train with differential privacy."
+  follow_up: "Your audit shows an average close to guessing. Can the model be published?"
+  follow_up_answer: "Not on that number alone. I look at the most exposed records at a low false-alarm rate, especially small groups. If some are recognisable, I leave them out, or add privacy protection and audit again. I also ask what membership itself would reveal in this dataset."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Membership inference** answers one question about a trained model: was this particular record in the training data? The attacker already has the record and wants to know about its past.
+
+That sounds harmless until you think of the dataset. If a model was trained on people who stopped paying their loans, membership means default.
+
+The lesson on model privacy attacks introduces the idea. Here we do what an auditor does: measure the risk for individual people. The example is a hospital group that wants to share a model for the length of a hospital stay with other hospitals.
+
+```flow
+title: Auditing one person's exposure
+One record -> Train many models with it
+One record -> Train many models without it
+Train many models with it -> Errors on this record
+Train many models without it -> Errors on this record
+Errors on this record -> Do the two groups differ?
+Do the two groups differ? -[hardly]-> Low exposure
+Do the two groups differ? -[clearly]-> High exposure | protect or remove
+```
+
+## How it works
+
+### The basic signal
+
+A model has seen its training records and adapted to them. So its error on them is usually a bit smaller than on similar new records. The simplest attack says "member" when the error is below a limit.
+
+How strong the signal is depends on **memorisation**. A model with few examples per parameter fits each one closely, and the gap is large. With much data and a simple model, the gap nearly vanishes.
+
+### Report what an attacker would use
+
+An accusation needs certainty. An attacker who is right in 52% of cases has nothing. One who is right in 95% of the cases he dares to name has a lot, even if he names only a few.
+
+So report **hits at a low false-alarm rate**: of the members, how many are found if only 1 in 100 non-members is falsely named? Without a leak it is 1%.
+
+| Report | What it says |
+| --- | --- |
+| AUC 0.56 | On average close to guessing |
+| 3% hits at 1% false alarms | Three times better than guessing |
+| 70% hits at 1% for rare diseases | These people are exposed |
+
+All three can describe the same model.
+
+### Who is exposed
+
+A typical patient is explained by hundreds of similar ones. With or without this record, the model is nearly the same. An unusual patient, for example one who stayed 90 days after a minor operation, pulls the model visibly. If this record is in the data, the error on it falls by a lot.
+
+So exposure is about the **person and the data together**. That is why a single number for the model cannot describe it.
+
+## Under the hood
+
+### Two patients, one model
+
+The code audits two records: a usual one, and one with unusual values and an unexpected outcome. For each it trains models with and without the record, on fresh random data each time, and asks how often the attack recognises membership.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+features = 60
+
+def hospital(n):
+    X = rng.normal(size=(n, features))
+    return X, X[:, 0] + rng.normal(size=n)
+
+def fit(X, y, ridge):
+    return np.linalg.solve(X.T @ X + ridge * np.eye(features), X.T @ y)
+
+def audit(x, y, n, ridge, runs=300):
+    error = {"in": [], "out": []}
+    for _ in range(runs):
+        X, Y = hospital(n)
+        error["in"].append(abs(y - x @ fit(np.vstack([X, x]), np.r_[Y, y], ridge)))
+        X, Y = hospital(n)
+        error["out"].append(abs(y - x @ fit(X, Y, ridge)))
+    member, other = np.array(error["in"]), np.array(error["out"])
+    return np.mean(member[:, None] < other), np.mean(member < np.quantile(other, 0.01))
+
+x = rng.normal(size=features)
+patients = {"usual": (x, x[0] + 0.3), "unusual": (1.5 * x, 1.5 * x[0] + 8)}
+print("model                         patient    AUC    hits at 1% false alarms")
+for label, n, ridge in (("120 patients", 120, 1), ("120, more regularised", 120, 60), ("3,000 patients", 3_000, 1)):
+    for name, (px, py) in patients.items():
+        auc, hits = audit(px, py, n, ridge)
+        print(f"{label:<29} {name:<8} {auc:5.2f} {hits:>12.0%}")
+```
+
+With 120 patients, the usual one is hard to recognise: an AUC around 0.67, and a few percent of hits. The unusual one is recognised practically always. Stronger regularisation helps the first and does nothing for the second. With 3,000 patients, the usual one is indistinguishable, and even the unusual one drops to a few hits in a hundred, although an AUC of about 0.83 shows that a trace remains.
+
+More data is the best protection a hospital can get for free. That is one reason why models trained together by several hospitals can be more private.
+
+### Attacks that need no retraining
+
+Outsiders cannot train your model a hundred times. But they can train **their own** models on similar data, learn how errors differ between members and others, and apply that to yours. This is called a shadow-model attack. For an audit, assume a strong attacker: you know everything, so measure the worst case yourself.
+
+### What about language models?
+
+For large models trained once on a huge corpus, published attacks on single documents are often close to guessing, and several early successes turned out to come from differences in dates or topics between the two groups. Fine-tuned models are another matter: a small dataset, seen several times, leaks much more. If you fine-tune on customer texts, audit it like the hospital model.
+
+### Check the audit
+
+Compare two groups that differ in nothing but membership. If the members are from 2024 and the others from 2026, an attack may learn to recognise the year. Split one dataset at random into "in" and "out" before training.
+
+## A worked example
+
+The hospital group wants to share its model with eleven partners. The first report says "membership AUC 0.56, low risk".
+
+1. **What would membership reveal?** The data covers all stays, so being in it means "was in hospital". For three wards it means more: psychiatry, HIV care and a rare-disease unit.
+2. **Low false-alarm rates.** At 1%, the attack finds 3% of members. On average that is mild.
+3. **Per patient.** They audit 500 records with 60 models each. For 460, hits are below 3%. For 40, they are between 30 and 95%. 31 of them belong to the rare-disease unit.
+4. **Options.** Leave out these records, reduce detail, or train with a privacy guarantee.
+5. **Detail first.** Exact age becomes five-year groups, rare diagnosis codes are merged, and stays above 60 days are capped. The number of exposed records falls to 9.
+6. **The rest.** The nine are left out, and the model's error rises by 0.02 days. They audit again, because removing some records can make others the most unusual ones. Two more appear and are left out as well.
+7. **Release terms.** Partners receive predictions in whole days, not exact scores, and a limit on queries.
+8. **The report** now contains a table: number of patients by level of exposure, before and after.
+
+The average AUC changed from 0.56 to 0.54. Nobody would have noticed the difference in that number.
+
+## How it fails in production
+
+- **A dashboard with an average.** "Privacy score 0.54" stays green while a new small group is added.
+- **Explanations that leak.** The model hides exact scores, but an explanation tool returns exact contributions of each feature.
+- **Several versions.** Comparing the model before and after an update shows who was added in between.
+- **Removing people one by one.** When the most unusual records are gone, others take their place. Repeat the audit.
+- **Copies.** A patient with twelve stays appears twelve times, and is remembered twelve times as well.
+
+## Common mistakes
+
+- **Reporting only AUC.**
+- **Testing only typical records.**
+- **Comparing members and non-members from different periods.**
+- **Calling a dataset anonymous** because names were removed.
+- **Assuming that a large model is safe** after fine-tuning on a small dataset.
+
+## Original sources
+
+- Shokri and others, *Membership Inference Attacks Against Machine Learning Models* (IEEE S&P 2017).
+- Carlini and others, *Membership Inference Attacks From First Principles* (IEEE S&P 2022): low false-alarm rates and per-example attacks.
+- Yeom and others, *Privacy Risk in Machine Learning: Analyzing the Connection to Overfitting* (CSF 2018).
+- Carlini and others, *The Privacy Onion Effect: Memorization is Relative* (NeurIPS 2022): why removing exposed records exposes others.
+- Duan and others, *Do Membership Inference Attacks Work on Large Language Models?* (COLM 2024).
+
+## Practice
+
+1. In the code, set the unusual patient's outcome to 3 above the expected value instead of 8. How do the hits change?
+2. For a dataset you use, write what membership alone would reveal about a person.
+3. Find the ten most unusual records in a dataset by distance to their neighbours. Would these people mind?
+4. Rewrite a privacy statement that quotes an AUC so that it mentions the most exposed people.
+
+**You are done when you can** audit exposure per record, report hits at a low false-alarm rate, and explain to a manager why "close to random on average" is no guarantee.

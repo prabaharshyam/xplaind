@@ -1,0 +1,108 @@
+id: half-the-orders-missing
+title: "Half the orders are missing"
+summary: "An export says 'finished, no errors', and almost exactly half of the orders never arrive. Read the calls and the counts, and find out where they go."
+paths: [ai-automation-specialist]
+minutes: 20
+lessons: [rate-limits-and-backfills, recovery-and-reconciliation, webhooks-in-production]
+brief: |
+  A shop for garden tools moved its warehouse to a new provider. A workflow fetches all **open orders** from the shop, sends them to the warehouse and sets them to "in progress". For months this ran with 60 orders a day.
+
+  On Black Friday there are 1,200 open orders. The workflow ends without an error. The warehouse has **600**.
+artefacts:
+  - id: loop
+    kind: code
+    title: "The loop in the workflow, in words"
+    body: |
+      page = 1
+      repeat
+        orders = shop.orders(status="open", per_page=100, page=page)
+        for each order: send to warehouse, set status to "in progress"
+        page = page + 1
+      until orders is empty
+  - id: calls
+    kind: log
+    title: "Calls to the shop"
+    body: |
+      page 1   100 orders   numbers 5001 to 5100
+      page 2   100 orders   numbers 5201 to 5300
+      page 3   100 orders   numbers 5401 to 5500
+      page 4   100 orders   numbers 5601 to 5700
+      page 5   100 orders   numbers 5801 to 5900
+      page 6   100 orders   numbers 6001 to 6100
+      page 7     0 orders   end
+  - id: counts
+    kind: metrics
+    title: "Counts"
+    body: |
+      day            open orders   at the warehouse
+      normal day              60                 60
+      20 Nov                 140                100
+      27 Nov               1,200                600
+  - id: limits
+    kind: doc
+    title: "Shop's interface, limits"
+    body: |
+      2 calls a second. Above that: answer 429.       429 on 27 Nov: 0
+  - id: warehouse
+    kind: log
+    title: "Warehouse, import"
+    body: |
+      600 received, 600 accepted, 0 refused
+causes:
+  - id: limit-hit
+    text: "The shop's limit was reached and it refused half of the calls."
+    why: "There was no answer 429 on that day. Every call was answered with 100 orders, except the last."
+  - id: pages-move
+    text: "Each processed page leaves the list of open orders, so the rest moves up and every second page is skipped."
+    correct: true
+    why: "After 5001 to 5100 are set to 'in progress', 5101 to 5200 become page 1. The workflow asks for page 2 and gets 5201 to 5300."
+  - id: warehouse-loses
+    text: "The warehouse loses orders on import."
+    why: "It received 600 and accepted 600. The others were never sent."
+  - id: black-friday-load
+    text: "The shop was overloaded and gave incomplete answers."
+    why: "The gaps are exactly 100 orders wide and come at regular distances. An overload doesn't work so neatly. And on 20 November 40 were missing as well."
+fixes:
+  - id: marker-paging
+    text: "Fetch 'the next 100 open orders after number x', sorted by number, and remember x."
+    needed: true
+    effect: "All 1,200 are found in 12 calls. It doesn't matter any more what leaves the list."
+  - id: catch-up
+    text: "Send the 600 open orders now, and compare both systems by order number for all days since the change of provider."
+    needed: true
+    effect: "Besides the 600, the comparison finds 40 more from 20 November. These customers get a message and a voucher."
+  - id: count-alarm
+    text: "Compare every evening: open orders in the shop and orders received by the warehouse."
+    effect: "It would have reported 20 November at once, a week before Black Friday."
+  - id: page-one
+    text: "Always fetch page 1 again until it is empty."
+    effect: "This finds everything, too. But if one order can't be set to 'in progress', the loop never ends. Add a limit."
+  - id: slower
+    text: "Add a break of two seconds between the pages."
+    effect: "It takes longer. Exactly the same 600 are missing."
+  - id: status-later
+    text: "Leave the status on 'open' and don't change it any more."
+    harmful: true
+    effect: "All pages are complete. The next run in the evening sends all 1,200 again, and 900 parcels go out twice."
+result:
+  metric: "Orders of Black Friday at the warehouse"
+  before: "600 of 1,200"
+  fixed: "1,200 of 1,200"
+  partial: "600 of 1,200"
+  worse: "1,200, and 900 twice"
+hints:
+  - "Look at the order numbers of page 1 and page 2. What lies between them?"
+  - "What does the workflow do to the list while it reads it?"
+  - "Why did everything work with 60 orders a day?"
+debrief: |
+  **Root cause: reading a list and changing it at the same time.** With fewer than 100 orders there was only one page, so the mistake couldn't show.
+
+  **What an expert does:**
+  - Looks at the gaps. Regular gaps come from a rule, not from chance.
+  - Pages by a marker as soon as a list can change.
+  - Tests with more records than fit on one page. Two and a half pages are a good test.
+  - Doesn't rely on "finished, no errors". It only means that no call failed.
+  - Checks older days after finding a mistake.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

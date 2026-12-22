@@ -1,0 +1,197 @@
+---
+id: online-offline-consistency
+level: P3
+tier: expert
+theme: ops
+title: "Same feature, two systems: keeping training and serving consistent"
+outcome: "Find and fix differences between features computed for training and for serving, work out how many logged rows you need to detect a mismatch, and rank mismatches by their effect on decisions."
+answer: "A feature computed twice, by a training job and by a live service, soon differs. Compare logged live values with rebuilt ones row by row, and share one definition wherever you can."
+why_it_matters: "The model gets no warning when an input means something slightly different live. It answers with full confidence, and the loss can last for months because every single system looks healthy."
+hours: 3
+gap_tags: []
+primary_resource: dlai-machine-learning-in-production
+alternates: [made-with-ml, great-expectations]
+format: deep
+key_terms: [feature, feature-engineering, monitoring, regression-test]
+check:
+  type: mcq
+  question_ids: [online-offline-consistency-1, online-offline-consistency-2, online-offline-consistency-3]
+flashcards:
+  - q: "What is training-serving skew?"
+    a: "A difference between the features a model learned from and the features it gets live, for the same case."
+  - q: "How is skew different from drift?"
+    a: "Skew exists from the first day and comes from your systems. Drift grows over time and comes from the world."
+  - q: "How do you find skew?"
+    a: "Log the live feature values with each decision, rebuild the same rows with the training code, and compare them one by one."
+  - q: "How many matching rows prove little skew?"
+    a: "If 3,000 random rows all match, the true mismatch rate is below 0.1% with 95% confidence. This is the rule of three."
+  - q: "What is the \"log and wait\" approach?"
+    a: "You train on the features the live service logged. They match by definition, but you must wait until enough rows are collected."
+  - q: "Why compare scores as well as features?"
+    a: "A mismatch in a weak feature may change nothing. The change in the score shows which mismatches hurt."
+  - q: "Which values differ most often?"
+    a: "Missing ones. One system writes zero, the other an average or nothing at all."
+exercise:
+  title: "How many rows to compare?"
+  setup: "You compare logged live features with rebuilt ones. The rule of three says: if none of n random rows differs, the true rate is below 3 ÷ n with 95% confidence."
+  questions:
+    - q: "No mismatch in 600 rows. What can you claim?"
+      a: "The rate is below 3 ÷ 600 = 0.5%."
+    - q: "You need to be sure it is below 0.05%. How many clean rows do you need?"
+      a: "3 ÷ 0.0005 = 6,000."
+    - q: "A mismatch hits only one partner with 2% of traffic, and there it hits half of the rows. How many mismatches do you expect in 600 random rows?"
+      a: "600 × 0.02 × 0.5 = 6. You would see it."
+    - q: "The partner has 0.1% of traffic instead. What should you do?"
+      a: "You would expect 0.3 in 600 rows, so random sampling will miss it. Sample a fixed number of rows per partner."
+ask:
+  - "How do I detect training-serving skew?"
+  - "Should I train on logged features or rebuild them?"
+  - "How do I share feature code between training and serving?"
+explain_in_interview:
+  answer: "Training-serving skew means that the same case gets different feature values in training and live. It usually comes from two implementations, different handling of missing values, or different freshness. The best prevention is one definition that both sides use. The best detection is logging: the service stores the values it used, and a nightly job rebuilds a sample of those rows with the training code. I compare features and also scores, so I can rank mismatches by their effect. If 3,000 rows match, I know that the rate is below about 0.1%. For complex features I train directly on logged values. They are right by definition, but you wait for data and cannot add a feature for the past."
+  follow_up: "All features match, but live accuracy is lower than offline. Where do you look next?"
+  follow_up_answer: "At which rows are compared and when. The live model may decide earlier, before some facts arrive, or on cases that training excluded. I check freshness at decision time, filters in the training query, and whether the offline test was made with a leak from the future."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A feature often lives twice. A training job computes it for millions of past rows, usually in SQL. A live service computes it for one request in a few milliseconds, usually in another language. Both are called "orders in the last 30 days". Are they the same number?
+
+If they are not, the model gets inputs with a meaning it never learned. This is **training-serving skew**, and it produces wrong answers without a single error message.
+
+The example is a grocery app that predicts which customers will accept a delivery slot. Its model uses 60 features.
+
+```flow
+title: Finding skew with logs
+Live request -> Service computes features
+Service computes features -> Model answers
+Service computes features -> Log values with the decision
+Log values with the decision -> Nightly rebuild with training code
+Nightly rebuild with training code -> Compare row by row
+Compare row by row -> Rank by effect on the score
+```
+
+## How it works
+
+### Where differences come from
+
+| Cause | Example | How it shows |
+| --- | --- | --- |
+| Two implementations | "30 days" means 720 hours in one and 30 calendar days in the other | Small differences in many rows |
+| Missing values | Zero live, median in training | Large differences in some rows |
+| Freshness | Training uses the value at decision time, live uses last night's | Differences for active customers |
+| Rounding and units | Cents and dollars, float and integer | The same factor everywhere |
+| Filters | Training leaves out cancelled orders | Differences for some customers |
+
+### Three ways to stay consistent
+
+1. **One definition, two engines.** Describe the feature once and let a feature store run it for both. This is the cleanest for simple counts and sums.
+2. **One piece of code.** A shared library is used by the batch job and the service. It suits calculations on a single request, such as cleaning text.
+3. **Log and wait.** Train on the values the live service logged. They are right by definition. The price is time: a new feature has no history, so you wait weeks for enough rows.
+
+Many teams use the first for shared features and the third for the most important models.
+
+### Compare row by row
+
+Averages hide skew. If half of the customers get 3 instead of 2 and the other half 2 instead of 3, the average is perfect. So take logged rows, rebuild them, and compare each value. Count a mismatch when the difference is larger than a small tolerance.
+
+Then ask what it does. Score the row twice, with the logged and with the rebuilt values. A mismatch that changes the score by 0.001 can wait. One that changes the decision cannot.
+
+## Under the hood
+
+### How many rows are enough?
+
+If n random rows all match, the true mismatch rate could still be a little above zero. With 95% confidence it is below **3 ÷ n**. This is the **rule of three**. For 3,000 rows that is 0.1%.
+
+Mismatches are rarely spread evenly, though. They sit in one app version, one country or one kind of customer. A random sample misses small groups, so take a fixed number of rows per app version and region as well.
+
+### Rank by effect
+
+The code compares two versions of three features for 5,000 customers, and measures how often the decision flips when only that one feature is wrong.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 5_000
+orders = rng.poisson(4, n).astype(float)
+income = np.where(rng.random(n) < 0.08, np.nan, rng.normal(50, 15, n))     # 8% missing
+distance = rng.gamma(2, 2, n)
+
+training = {"orders": orders, "income": np.where(np.isnan(income), 50, income), "distance": distance}
+live = {
+    "orders": orders + (rng.random(n) < 0.30) * rng.choice([-1, 1], n),    # another meaning of "30 days"
+    "income": np.where(np.isnan(income), 0, income),                       # missing becomes zero
+    "distance": np.round(distance, 1),                                     # rounded
+}
+
+def score(f):
+    return 0.10 * f["orders"] + 0.06 * (f["income"] - 50) - 0.30 * (f["distance"] - 4) - 0.4
+
+base = score(training) > 0
+print("feature     rows that differ   gap of the averages   decisions that flip")
+for name in training:
+    mixed = {**training, name: live[name]}
+    differ = np.mean(np.abs(training[name] - live[name]) > 1e-6)
+    gap = live[name].mean() - training[name].mean()
+    flips = np.mean((score(mixed) > 0) != base)
+    print(f"{name:<10} {differ:>12.0%} {gap:>20.2f} {flips:>20.1%}")
+```
+
+Distance differs in almost every row and flips 0.2% of decisions. Orders differ in 30% of rows, their average hardly moves, and 0.9% of decisions flip. Income differs in only 8% of rows and flips the most: about 5%. A report sorted by "rows that differ" would put the least important feature first.
+
+### Fresh or consistent?
+
+Sometimes the live value is better than the training value. It includes the order from two minutes ago, while the training job used daily data. Better is still different. Either make training use the fresh value as well, from logs or from events with times, or serve the older one. Do not mix them because one looks nicer.
+
+### When versions change
+
+A feature definition changes in version 8. For some days, one service runs version 7 and another runs version 8, and the training set holds both. Store the definition's version with each logged value, and treat a changed definition as a new feature with a new name. It feels slow. It prevents the mismatch that nobody can explain a month later.
+
+## A worked example
+
+The grocery app rewrites its feature service from Python to Go for speed. A week later, accepted slots fall by 2%. All dashboards are green.
+
+1. **Logs exist.** The service stores 1% of its feature values with each decision. The team rebuilds 6,000 rows with the training code.
+2. **Compare.** Of 60 features, 57 match. "Orders in 30 days" differs in 31% of rows, "income band" in 8%, and "distance" in nearly all.
+3. **Rank.** They score each row with one wrong feature at a time. Distance changes almost nothing. Income flips 5% of decisions and orders 0.9%.
+4. **Causes.** The new code sends 0 for missing income. And it counts 720 hours instead of 30 calendar days.
+5. **Fix.** Missing income is sent as missing, and the service fills it with the value stored next to the model. The day count now comes from the shared definition.
+6. **Before the next release.** The nightly comparison becomes a release test: the new service gets 5,000 logged requests and must give the same values. With no mismatch in 5,000 rows, the rate is below 0.06%.
+
+Accepted slots recover within two days. The rewrite itself was fine. It lacked a test that compares meanings.
+
+## How it fails in production
+
+- **Logging the wrong moment.** The service logs the raw request, not the final values after filling and scaling. The differences happen after that.
+- **A sample from one place.** All logged rows come from one data centre, and the old app version is used elsewhere.
+- **Tolerance too wide.** "Within 5%" lets a wrong currency pass for small amounts.
+- **Fixing the service and not the model.** The model was trained for a year on logged values with the mistake. After the fix, its inputs have a new meaning. Retrain and release both together.
+- **Defaults in many places.** The client, the service and the model each fill missing values in their own way.
+
+## Common mistakes
+
+- **Calling it drift.** If it started on a release day, look at your own code first.
+- **Comparing averages only.**
+- **Testing with clean examples.** Skew lives in missing, late and strange values.
+- **Fixing the most frequent mismatch** instead of the one with the largest effect.
+- **Checking once at launch.** Every change of either side can bring it back.
+
+## Original sources
+
+- Zinkevich, *Rules of Machine Learning* (Google), rules 29 to 37 on training-serving skew.
+- Breck and others, *Data Validation for Machine Learning* (MLSys 2019): skew detection in production pipelines.
+- Baylor and others, *TFX: A TensorFlow-Based Production-Scale Machine Learning Platform* (KDD 2017).
+- Hanley and Lippman-Hand, *If Nothing Goes Wrong, Is Everything All Right?* (JAMA, 1983): the rule of three.
+
+## Practice
+
+1. In the code, give income a smaller weight and orders a larger one. How does the ranking change?
+2. For one live model, find out exactly what is logged: raw input, final features, or nothing.
+3. List how each of your features handles a missing value in training and live.
+4. Write a release test that sends logged requests to a new version of a service and compares every value.
+
+**You are done when you can** set up a row-by-row comparison, say what a clean sample proves, and rank mismatches by the decisions they change.

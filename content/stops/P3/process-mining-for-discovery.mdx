@@ -1,0 +1,206 @@
+---
+id: process-mining-for-discovery
+level: P3
+tier: expert
+theme: client
+title: "Process mining for discovery: see how the work really runs"
+outcome: "Turn a system's event log into the real paths of a process, find where the days are lost, and use the result to choose what an AI project should change."
+answer: "Take the event log of a system: case number, step, time. Rebuild every case, count the paths and add up the waiting. It shows where the days go, which is often not where people say."
+why_it_matters: "In interviews, people describe the normal case. The log shows all cases. Clients trust a scope that starts from their own data, and you avoid speeding up a step that was never slow."
+hours: 3
+gap_tags: []
+primary_resource: atlassian-process-mapping
+alternates: [gov-uk-discovery]
+format: deep
+key_terms: [process-map, discovery, baseline]
+check:
+  type: mcq
+  question_ids: [process-mining-for-discovery-1, process-mining-for-discovery-2, process-mining-for-discovery-3]
+flashcards:
+  - q: "What three columns does process mining need?"
+    a: "A case number, the name of the step, and the time it happened. Everything else is a bonus."
+  - q: "What is a variant?"
+    a: "One path through the process, such as received, checked, decided, refunded. The share of cases on each path shows how normal the \"normal case\" is."
+  - q: "What is the difference between touch time and waiting time?"
+    a: "Touch time is when somebody works on the case. Waiting time is when the case lies still. Most of the total is usually waiting."
+  - q: "Why sum the hours of a step over all cases?"
+    a: "A rare step can be slow without mattering, and a short step can matter because every case passes it twice."
+  - q: "What does a loop in the log usually mean?"
+    a: "Something was missing or wrong the first time. Loops are often the best target, because fixing the first step removes whole rounds."
+  - q: "What can a log not tell you?"
+    a: "Why something happens, what was done by phone or in a spreadsheet, and whether a rule could be changed. For that you talk to people."
+  - q: "Why show the client a day of raw cases?"
+    a: "Because they can check a case they remember. Once one case is right, they trust the totals."
+exercise:
+  title: "Read a small log"
+  setup: "A client has 1,000 cases. Path A, with no detour, has 460 cases and takes 1.1 days. Path B asks the customer for a missing photo: 380 cases, 4.2 days. Path C goes to the supplier: 160 cases, 4.0 days."
+  questions:
+    - q: "What is the average time over all cases?"
+      a: "(460 × 1.1 + 380 × 4.2 + 160 × 4.0) ÷ 1,000 = 2.74 days."
+    - q: "AI drafts the decision text and saves 0.1 days in every case. What is the new average?"
+      a: "2.64 days. That is 4% less."
+    - q: "A form that asks for the photo at the start moves 300 cases from B to A. What is the new average?"
+      a: "(760 × 1.1 + 80 × 4.2 + 160 × 4.0) ÷ 1,000 = 1.81 days. That is a third less."
+    - q: "What do you tell the client who asked for the drafting tool?"
+      a: "That the days are lost while waiting for photos. A check at the first upload saves far more, and drafting can follow later."
+ask:
+  - "How do I find out where a client's process really loses time?"
+  - "What data do I need for process mining?"
+  - "How do I present bottlenecks without blaming a team?"
+explain_in_interview:
+  answer: "I start with interviews, and then I ask for the event log of the main system: case number, step and time. From that I rebuild every case and count the paths. In one project the \"normal\" path covered only 46% of the cases, and more than a third of all time went into waiting for a customer to send a missing photo. The team had asked for faster decision letters, which was about 4% of the time. So we scoped a check at the first upload instead. I always go through ten single cases with the people who do the work, because a log does not show phone calls or reasons. The numbers then become the baseline for the project's target."
+  follow_up: "The client says the log is too messy to use. What do you do?"
+  follow_up_answer: "I ask for one month and one process, not everything. I take three steps that surely exist in the data, such as opened, decided and closed, and build from there. Even two times per case show the spread. The gaps are findings too, because they show what nobody can measure today."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Every business system writes down what happened: ticket opened, form checked, refund sent. **Process mining** turns these lines into a picture of how the work really runs.
+
+The lesson on discovery covers interviews and a process map drawn by hand. That map shows how people believe the process runs. The log shows how it ran in every single case. An expert uses both, and starts the scope where they differ.
+
+The example is a dealer in kitchen machines that handles 2,000 returns a month. The client has asked for an AI tool that writes decision letters faster.
+
+```flow
+title: From a log to a scope
+Event log | case, step, time -> Rebuild each case
+Rebuild each case -> Count the paths
+Rebuild each case -> Add up the waiting per step
+Count the paths -> Check ten cases with the team
+Add up the waiting per step -> Check ten cases with the team
+Check ten cases with the team -> Choose what to change
+```
+
+## How it works
+
+### Three columns are enough
+
+| case | step | time |
+| --- | --- | --- |
+| 5512 | received | Mon 09:10 |
+| 5512 | checked | Mon 14:30 |
+| 5512 | asked customer | Mon 15:05 |
+| 5512 | checked | Wed 11:20 |
+
+Many systems have this table under another name: history, audit trail, status changes. Ask for one process and one month, with names of customers and staff removed. You need the steps, not the people.
+
+### Paths
+
+Sort the steps of each case by time and join them to one line. Each different line is a **variant**. Count them. A process that is described as "four steps" often has dozens of variants.
+
+### Waiting
+
+For each pair of neighbouring steps, take the time between them. Then **add up** the hours over all cases. This total is what counts. It joins how slow a step is with how often it happens.
+
+Then split the time: how much of it is somebody working, and how much is a case lying in a queue? Logs usually hold only the end of each step. A person who watches the work for one morning can fill in the rest.
+
+## Under the hood
+
+The code makes a log for 2,000 cases and mines it. With a client, only the first part changes: you read a file instead.
+
+```python
+import random
+from collections import Counter, defaultdict
+from statistics import median
+
+random.seed(4)
+def case(i):
+    steps, t = [("received", 0)], 0.0
+    def go(name, wait_h):
+        nonlocal t
+        t += random.expovariate(1 / wait_h)
+        steps.append((name, t))
+    go("checked", 6)
+    while random.random() < 0.38:             # a photo or number is missing
+        go("asked customer", 1)
+        go("checked", 52)
+    if random.random() < 0.25:
+        go("sent to supplier", 3)
+        go("supplier answered", 70)
+    go("decided", 4)
+    go("refunded", 26)
+    return steps
+
+log = {i: case(i) for i in range(2_000)}
+paths = Counter(" > ".join(name for name, _ in steps) for steps in log.values())
+print("different paths:", len(paths))
+for path, n in paths.most_common(3):
+    print(f"{n / len(log):5.0%}  {path}")
+
+waits, total = defaultdict(list), 0
+for steps in log.values():
+    for (a, ta), (b, tb) in zip(steps, steps[1:]):
+        waits[f"{a} > {b}"].append(tb - ta)
+        total += tb - ta
+print("\nstep                                   times   median h   share of all time")
+for name, hours in sorted(waits.items(), key=lambda kv: -sum(kv[1])):
+    print(f"{name:<38}{len(hours):>5}{median(hours):>11.1f}{sum(hours) / total:>16.0%}")
+ends = [steps[-1][1] / 24 for steps in log.values()]
+clean = [s[-1][1] / 24 for s in log.values() if len(s) == 4]
+print(f"\nmedian days, all cases {median(ends):.1f}; cases without a detour {median(clean):.1f}")
+```
+
+Three findings:
+
+1. **The described path covers 46% of the cases.** There are 18 paths in all.
+2. **36% of all time is waiting for customers** who have to send a missing photo or serial number.
+3. **Deciding, the step the client wants to speed up, takes about 4% of all time.** It appears in two rows, 3% and 1%.
+
+A case without any detour takes 1.1 days, and the median of all cases is 2.4. The difference is what the detours cost.
+
+### What a target is worth
+
+Before you suggest a project, calculate what a change would give. If the first form checked the photo at once, most of the "asked customer" rounds would disappear. If letters were written in zero seconds, the total would fall by about 4%.
+
+### Beware of three traps
+
+- **Time stamps that lie.** Some systems write the time of saving, and staff save ten cases at five o'clock. Look at the hours of the day: a spike at one hour is a sign.
+- **Open cases.** Cases that are still running look short. Leave out the newest weeks, or count only cases that began long enough ago.
+- **Steps outside the system.** A call to the supplier leaves no line. The waiting shows up, but not the reason.
+
+## A worked example
+
+1. **The request.** "Our letters take too long. Can AI write them?"
+2. **Interviews.** The team describes four steps and says that decisions are slow.
+3. **The log.** One month, 2,000 cases, exported as a file with three columns. It takes the client's administrator 20 minutes.
+4. **First result.** The numbers above. The team lead does not believe the 36%.
+5. **Ten cases.** You open ten long cases together. In seven of them the customer had sent a photo without the type plate.
+6. **The reason.** The web form asks for "a photo of the damage". Nobody asks for the plate.
+7. **The scope.** A check at the upload: does the picture show a readable type plate? If not, the page asks at once, while the customer still stands beside the machine.
+8. **Baseline and target.** Today 39% of the cases need a second round. The target is below 15%, measured with the same log.
+9. **After eight weeks** it is 13%, and the median falls from 2.4 to 1.7 days. Letters come later, as a second project.
+
+## How it fails in production
+
+- **Blame.** A chart with names of staff ends the cooperation. Show steps and queues, never persons.
+- **One look, never repeated.** The log is the cheapest way to measure success later. Save the query, and run it every month.
+- **Average only.** A few cases of 90 days pull the average up. Give the median and the slowest tenth.
+- **Pretty map, no decision.** Tools draw impressive pictures with a hundred arrows. The client needs one sentence about where the days go.
+- **Fixing the symptom.** Faster work after the queue makes the next queue longer.
+
+## Common mistakes
+
+- **Believing the described process** because everyone tells the same story.
+- **Judging steps by their speed** and not by the total hours.
+- **Asking for all data** and waiting three months for approval.
+- **Skipping the ten single cases.**
+- **Starting with the tool** the client named in the first meeting.
+
+## Original sources
+
+- van der Aalst, Weijters and Maruster, *Workflow Mining: Discovering Process Models from Event Logs* (IEEE Transactions on Knowledge and Data Engineering, 2004).
+- van der Aalst and others, *Process Mining Manifesto* (2011): guiding principles and open problems.
+- van der Aalst, *Process Mining: Data Science in Action* (Springer, 2nd edition 2016).
+- Little, *A Proof for the Queuing Formula L = λW* (Operations Research, 1961): why queues and waiting time belong together.
+
+## Practice
+
+1. Change the share of missing photos in the code from 0.38 to 0.13. What happens to the median?
+2. Export the history of any system you use, even a task board, and count the paths.
+3. Write one sentence for a client that names the step, the share of time and the reason.
+4. Name two steps in your example that the log cannot show, and how you would measure them.
+
+**You are done when you can** turn a three-column log into paths and waiting time, check it with the team, and name the one change that saves the most days.

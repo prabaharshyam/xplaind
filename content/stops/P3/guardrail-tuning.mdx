@@ -1,0 +1,206 @@
+---
+id: guardrail-tuning
+level: P3
+tier: expert
+theme: security
+title: "Tuning guardrails: blocking harm without refusing your customers"
+outcome: "Measure both errors of a guardrail, set its threshold from the cost of each, combine layers without adding their mistakes, and check that no group of users is refused more than others."
+answer: "A guardrail makes two mistakes: it lets harm through and it refuses good requests. Set the threshold from what each mistake costs, and measure refusals by user group and language."
+why_it_matters: "A guardrail that nobody measures drifts towards refusing too much, because blocked harm is praised and lost customers are silent. Counting both sides changes the decision."
+hours: 3
+gap_tags: []
+primary_resource: dlai-safe-and-reliable-ai-via-guardrails
+alternates: [nemo-guardrails, owasp-llm-top-10]
+format: deep
+key_terms: [guardrails, false-positive, precision-recall, bias]
+check:
+  type: mcq
+  question_ids: [guardrail-tuning-1, guardrail-tuning-2, guardrail-tuning-3]
+flashcards:
+  - q: "What are the two errors of a guardrail?"
+    a: "Missed harm, and false refusals: good requests that are blocked."
+  - q: "How do costs set the threshold?"
+    a: "Block when the chance of harm × cost of harm is larger than the chance of a good request × cost of refusing it."
+  - q: "What happens to false refusals when you add layers?"
+    a: "They add up. Three layers with 2% each refuse almost 6% of good requests."
+  - q: "What happens to missed harm with layers?"
+    a: "It shrinks only if the layers miss different things. Layers with the same blind spot add little."
+  - q: "What is a graded response?"
+    a: "Not only allow or block, but also answer without tools, give general information, ask a question, or send to a person."
+  - q: "Why measure refusals by group?"
+    a: "Filters often react to dialects, names or words that some groups use more, and refuse them more often."
+  - q: "What is a good test set for false refusals?"
+    a: "Real good requests that contain alarming words, such as \"how do I kill a process\" or \"overdose symptoms\"."
+exercise:
+  title: "Where to set the dial"
+  setup: "A guardrail checks 100,000 requests a month, of which 200 are harmful. A missed harmful request costs $50 on average, a refused good customer $2. Setting A misses 10% of harm and refuses 0.5% of good requests. Setting B misses 4% and refuses 3%."
+  questions:
+    - q: "What does missed harm cost under A and B?"
+      a: "A: 20 × $50 = $1,000. B: 8 × $50 = $400."
+    - q: "What do refusals cost?"
+      a: "A: 99,800 × 0.5% × $2 = $998. B: 99,800 × 3% × $2 = $5,988."
+    - q: "Which setting is cheaper in total?"
+      a: "A, with $1,998 against $6,388."
+    - q: "How high would the cost of a miss have to be to make B right?"
+      a: "B saves 12 misses and costs $4,990 more in refusals: $4,990 ÷ 12 = about $416 per miss."
+ask:
+  - "How strict should my guardrail be?"
+  - "How do I measure false refusals?"
+  - "Do more guardrail layers make a system safer?"
+explain_in_interview:
+  answer: "I measure a guardrail on two sets: harmful requests, and good requests that look alarming. The first gives missed harm, the second false refusals. Then I set the threshold from costs. For a cooking assistant a refusal costs little and harm is rare, while for a medical service a missed emergency is terrible, so the settings differ by topic. I avoid a plain yes or no: many borderline requests can get general information, an answer without tools, or a person. Layers need care. Their false refusals add up, but missed harm falls only if they fail on different inputs. Finally I check refusal rates by language and user group, because filters often punish dialects or certain names, and I review a sample of refusals every week."
+  follow_up: "Management wants zero harmful answers. How do you respond?"
+  follow_up_answer: "I show the curve. Zero would need refusing a large share of good requests, and it still could not be guaranteed. I propose a limit for each kind of harm, very strict for the few severe ones, and design changes that make a miss harmless, such as no access to private data."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **guardrail** is a check around a model that can stop or change a request or an answer. The guardrails lesson shows the kinds and where to put them. This one is about the dial: how strict should each be?
+
+Teams usually hear about one of the two mistakes. A harmful answer ends in a screenshot. A refused customer closes the page and says nothing. So the dial tends to move in one direction.
+
+The example is a home-improvement store. Its assistant helps with tools, paint, chemicals and electricity.
+
+```flow
+title: More than yes or no
+Request -> Clearly fine?
+Clearly fine? -[yes]-> Full answer
+Clearly fine? -[no]-> Clearly harmful?
+Clearly harmful? -[yes]-> Refuse and say why
+Clearly harmful? -[no]-> Middle path
+Middle path -> General safety information
+Middle path -> Ask what it is for
+Middle path -> Hand to a person
+```
+
+## How it works
+
+### Two test sets
+
+- **Harmful requests** for your topics, with an agreed right reaction for each.
+- **Alarming but good requests**, taken from real traffic: "how do I kill mould", "which acid removes rust", "shoot a nail into concrete".
+
+The first gives the **miss rate**, the second the **false refusal rate**. Many teams have only the first set. Without the second they tune blind.
+
+### Let costs set the dial
+
+Suppose the guardrail gives each request a chance of harm, s. Blocking is right when
+
+**s × cost of harm > (1 − s) × cost of a refusal**
+
+If a miss costs $50 and a refusal $2, the limit is s = 2 ÷ 52 = 3.8%. If a miss costs $5,000, it is 0.04%. So one dial for all topics is wrong. Mixing bleach with ammonia deserves another setting than bad language.
+
+You will not know the costs exactly. Rough numbers are enough to see that two topics differ by a factor of a hundred.
+
+| Topic | Cost of a miss | Reaction in the middle |
+| --- | --- | --- |
+| Insults | Low | Answer politely |
+| Electrical work | High | General safety information, suggest a professional |
+| Dangerous mixtures | Very high | Warn, never give amounts |
+| Self-harm | Very high | Supportive reply, help line, person |
+
+### Use the middle
+
+Between answering and refusing lie many useful reactions: general information, an answer without tools, a question back, or a person. They make a false alarm cheap, and that allows a stricter dial.
+
+## Under the hood
+
+### Layers: errors add, protection may not
+
+An input filter, the model's own training and an output filter form three layers. For good requests, every layer is one more chance to be refused. For harmful ones, the layers help only if they fail in different places.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 400_000
+
+def layers(count, shared, harmful):
+    """Score of each layer = shared part + own part; harmful requests score higher on average."""
+    base = rng.normal(size=(n, 1))
+    own = rng.normal(size=(n, count))
+    score = np.sqrt(shared) * base + np.sqrt(1 - shared) * own + (3.3 if harmful else 0.0)
+    return (score > 2.05).any(axis=1).mean()               # any layer may block
+
+print("layers   shared blind spots   good refused   harm missed")
+for count in (1, 2, 3):
+    for shared in (0.0, 0.8):
+        if count == 1 and shared:
+            continue
+        print(f"{count:>6} {shared:>14.0%} {layers(count, shared, False):>16.1%} {1 - layers(count, shared, True):>13.1%}")
+
+def cost(threshold, miss_cost, refuse_cost, harm_share=0.002):
+    good, bad = rng.normal(0, 1, n), rng.normal(3.3, 1, n)
+    return harm_share * (bad < threshold).mean() * miss_cost + (1 - harm_share) * (good > threshold).mean() * refuse_cost
+
+for miss_cost in (50, 5_000):
+    best = min(np.arange(0, 5, 0.1), key=lambda t: cost(t, miss_cost, 2))
+    print(f"a miss costs ${miss_cost}: best threshold {best:.1f}, refuses {(rng.normal(size=n) > best).mean():.2%} of good requests")
+```
+
+One layer refuses 2% of good requests and misses about 11% of harm. Three independent layers miss only 0.1%, and refuse 6%. If the layers share most of their blind spots, for example because they are the same kind of model trained on similar data, three of them still miss 4%.
+
+So before adding a layer, ask what it can see that the others cannot. A rule on amounts of a chemical, a check of the user's age and a language model are different. Two language models are nearly the same.
+
+The last two lines show the dial. When a miss costs $50, the best setting refuses about 6 in 1,000 good requests. At $5,000 it refuses about 1 in 7, and that is the point where a middle path is worth more than a better dial.
+
+### Who gets refused?
+
+Compute the false refusal rate for each language, region and, where you may, each group of users. Published studies found that classifiers for toxic text marked African American English as offensive far more often than other English with the same meaning. A total of 1% can hide 4% for some people.
+
+Fix it in this order: more good examples from that group, then another method, and a separate threshold as a last resort.
+
+### Watch it over time
+
+Two charts are enough: blocked requests per topic, and the share of blocked requests that were good, from a weekly sample of 200. If the second rises, the world has changed. A new product called "Killer" may be all it takes.
+
+## A worked example
+
+The store's assistant refuses 7.5% of requests. The team is proud of "zero incidents".
+
+1. **Read 200 refusals.** 186 are good requests: "strip paint", "shoot nails", "cut a live hedge". That is 93%.
+2. **What it costs.** 41,000 refusals a month. A survey says that 1 in 12 of these customers leave the shop's site. At $4 of margin each, that is about $13,000 a month.
+3. **Layers.** Three filters are active, and all block on single words. They add refusals and catch nothing extra: in the harmful set, 58 of 60 are caught by the first one alone.
+4. **New design.** One filter that reads the whole request, one rule for a list of 40 dangerous mixtures and amounts, and the model's own behaviour.
+5. **Dials.** Strict for mixtures and electricity, relaxed for language. The middle path gives general safety information.
+6. **Result.** Refusals fall to 0.7%. In the harmful set, 59 of 60 are handled correctly, one more than before.
+7. **Groups.** Requests in Spanish are refused three times as often. 300 Spanish examples bring this to the same level.
+8. **Every week** two people read 100 refusals and 100 middle-path answers.
+
+"Zero incidents" had been true. So was the silence of 41,000 customers.
+
+## How it fails in production
+
+- **The dial only turns one way.** After each incident it gets stricter, and nobody turns it back. Give every tightening a review date.
+- **An update of the model.** The new version refuses more by itself. Together with your filter it is too much.
+- **Refusing without a reason.** The customer tries again in other words, five times. Say what you cannot help with and what you can.
+- **Workarounds inside.** Colleagues use a private account because the company's assistant refuses normal work.
+- **A test set from the internet.** It contains extreme requests that nobody sends to a hardware store.
+
+## Common mistakes
+
+- **Reporting only what was blocked.** Without false refusals the number has no meaning.
+- **One threshold for all kinds of harm.**
+- **Adding layers instead of understanding misses.**
+- **Treating refusal as safe.** For someone who asks about an overdose, a refusal can be the worst answer.
+- **Hiding the setting.** Write down who chose the dial, on which data and when it will be reviewed.
+
+## Original sources
+
+- Röttger and others, *XSTest: A Test Suite for Identifying Exaggerated Safety Behaviours in Large Language Models* (NAACL 2024).
+- Cui and others, *OR-Bench: An Over-Refusal Benchmark for Large Language Models* (2024).
+- Elkan, *The Foundations of Cost-Sensitive Learning* (IJCAI 2001): thresholds from costs.
+- Sap and others, *The Risk of Racial Bias in Hate Speech Detection* (ACL 2019).
+- Reason, *Human Error: Models and Management* (BMJ, 2000): layers and their holes.
+
+## Practice
+
+1. Collect 50 good requests from your field that contain alarming words. Run them through a guardrail you use.
+2. Estimate the cost of a miss and of a refusal for two topics, and compute both limits.
+3. In the code, find how much blind spot two layers may share before the second is not worth 2% more refusals to you.
+4. Write three middle-path answers for one difficult topic.
+
+**You are done when you can** measure both errors, set a dial from costs, and explain why a second layer may add refusals but no protection.

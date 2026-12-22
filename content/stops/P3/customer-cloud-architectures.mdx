@@ -1,0 +1,200 @@
+---
+id: customer-cloud-architectures
+level: P3
+tier: expert
+theme: ops
+title: "Architectures in the customer's cloud: who owns what, and who may enter"
+outcome: "Choose between your cloud, a private link, the client's cloud account and their data centre, draw the line of responsibility, and calculate what each choice costs over years."
+answer: "First ask what the client's rules really forbid. Then pick the lightest set-up that fits, split it into a control part you run and a data part they own, and write down who does what when it breaks."
+why_it_matters: "Where the system runs decides the price, the start date and every later repair. Teams often accept the heaviest option in the first meeting, because nobody asked which rule stands behind it."
+hours: 3
+gap_tags: []
+primary_resource: aws-shared-responsibility-model
+alternates: [terraform-get-started, azure-foundry-data-privacy]
+format: deep
+key_terms: [deployment-model, shared-responsibility-model, infrastructure-as-code, data-residency]
+check:
+  type: mcq
+  question_ids: [customer-cloud-architectures-1, customer-cloud-architectures-2, customer-cloud-architectures-3]
+flashcards:
+  - q: "What are the four usual places to run a client's AI system?"
+    a: "Your cloud with separate space per client, your cloud over a private link, an account in the client's cloud, and the client's own data centre."
+  - q: "What is a private link?"
+    a: "A connection between two cloud networks that never uses the public internet. The client reaches your service as if it were inside their own network."
+  - q: "What is the split between control plane and data plane?"
+    a: "The control plane manages versions, settings and health and can sit with you. The data plane holds documents, questions and answers and stays with the client."
+  - q: "Why should the client's side open the connection?"
+    a: "Then no door has to be opened from outside. The system calls out to fetch updates and send health data, which most security teams accept."
+  - q: "What grows with every client you set up by hand?"
+    a: "Upkeep. Twenty hand-made set-ups need about 160 hours a month, twenty from one template about 46."
+  - q: "What is break-glass access?"
+    a: "Emergency access that is closed by default, opened by the client for a short time, and recorded."
+  - q: "Which question should you ask before all others?"
+    a: "\"Which rule forbids it, and where is it written?\" Often it forbids something smaller than people think."
+exercise:
+  title: "Choose a place"
+  setup: "A bank says: \"Nothing may leave our cloud account.\" It wants to start in ten weeks. Your options: private link (5 weeks, 2 h upkeep a month), the client's cloud account (8 weeks, 8 h), the client's data centre (16 weeks, 20 h). An hour costs $90."
+  questions:
+    - q: "Which options remain?"
+      a: "The client's cloud account. The private link sends data out, and the data centre misses the date."
+    - q: "What does the upkeep cost in a year?"
+      a: "8 × 12 × $90 = $8,640."
+    - q: "The rule turns out to say \"no personal data may leave\". What could change?"
+      a: "If you can remove personal data inside their account, the rest could run with you over a private link, at a quarter of the upkeep."
+    - q: "Who should pay the model's cost in the client's account?"
+      a: "Usually the client, directly to the cloud provider. Put it in the offer, because it surprises them otherwise."
+ask:
+  - "Where should an AI system for a client run?"
+  - "What does it mean to deploy into a customer's VPC?"
+  - "How do I support a system in an account I cannot enter?"
+explain_in_interview:
+  answer: "I start with the rule and not with the diagram: what exactly may not leave, and where is that written? Then I choose the lightest set-up that fits. For many clients that is our cloud with a private link. If data must stay, I deploy into an account the client owns. I split the system: we run a control part with versions, settings and health numbers, and the data part with documents and prompts stays with them. The connection always starts from their side. Everything is built from one template, because twenty set-ups by hand would cost us 160 hours a month instead of 46. And we sign a table that says who patches, who pays and who may enter in an emergency."
+  follow_up: "The client wants the same system in its own data centre without a cloud. What do you say first?"
+  follow_up_answer: "I ask who will run the graphics cards at night. Then I show the difference: about 16 weeks instead of 8, and more than twice the upkeep. If the rule really demands it, we do it with a smaller open model and planned update dates."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The lesson on deployment models compares cloud, private cloud and on-premises from the outside. This one goes inside: how do you **build** a system that runs in an account you don't own, so that the client's security team agrees and you can still look after it?
+
+Four things decide: what the rule really says, how you cut the system in two, how the parts talk to each other, and who does what.
+
+The example is a supplier of a contract assistant with 20 clients, from a small housing agency to a bank.
+
+```flow
+title: Split the system in two
+Supplier: control part | versions, settings, health -> Update server
+Client: data part | documents, index, prompts -> Model in the client's account
+Client: data part -> Outgoing calls only | fetch updates, send numbers
+Outgoing calls only -> Update server
+Client opens the door | emergency, two hours -> Client: data part
+```
+
+## How it works
+
+### Four places
+
+| Place | Data leaves the client? | Start | Your upkeep a month |
+| --- | --- | --- | --- |
+| Your cloud, own space per client | Yes | 2 weeks | 1 hour |
+| Your cloud, private link | Yes, but not over the internet | 5 weeks | 2 hours |
+| The client's cloud account | No | 8 weeks | 8 hours |
+| The client's data centre | No | 16 weeks | 20 hours |
+
+The numbers belong to this example. Replace them with your own, from past projects.
+
+### Ask for the rule
+
+"Data must not leave" can mean five things: not leave the country, not leave the network, no personal data to others, no use for training, or a sentence that someone remembers from 2016. Ask for the text. In about half of the talks the rule is smaller than the first sentence, and the project becomes cheaper.
+
+### Cut the system in two
+
+- **Data part:** documents, index, questions, answers, logs with content. It stays with the client.
+- **Control part:** which version runs, which settings, is it healthy, how many requests. It may sit with you.
+
+Draw the line on the data flow diagram and write on every arrow **what** crosses it. If a single arrow carries content, the security review will find it.
+
+### Calls go outwards
+
+Do not ask the client to open a door for you. Let the system in the client's account call out: "Is there a new version?" and "I am healthy, here are my numbers." The client allows one address and can watch everything that passes.
+
+## Under the hood
+
+```python
+OPTIONS = {
+    "our cloud, own space per client": dict(data_leaves=1, internet_needed=1, days_to_update=0.1, upkeep_h=1, start_weeks=2),
+    "our cloud, private link":         dict(data_leaves=1, internet_needed=0, days_to_update=0.1, upkeep_h=2, start_weeks=5),
+    "client's cloud account":          dict(data_leaves=0, internet_needed=1, days_to_update=2, upkeep_h=8, start_weeks=8),
+    "client's own data centre":        dict(data_leaves=0, internet_needed=0, days_to_update=14, upkeep_h=20, start_weeks=16),
+}
+def choose(rules, clients=1, hourly=90):
+    for name, o in OPTIONS.items():
+        broken = [r for r, ok in rules.items() if not ok(o)]
+        cost = o["upkeep_h"] * 12 * hourly
+        print(f"  {name:<34}upkeep ${cost:>7,.0f} a year   {'possible' if not broken else 'no: ' + ', '.join(broken)}")
+
+print("client A: data may not leave its own account")
+choose({"data must stay": lambda o: not o["data_leaves"]})
+print("client B: network has no way to the internet, start within 6 weeks")
+choose({"no internet": lambda o: not o["internet_needed"], "start in 6 weeks": lambda o: o["start_weeks"] <= 6})
+
+print("\nupkeep hours a month for n clients, if every one is set up by hand or from one template")
+for n in (1, 5, 20):
+    print(f"  {n:>2} clients: by hand {8 * n:>4} h, template {6 + 2 * n:>3} h")
+```
+
+Client A and client B rule out different options for different reasons. The function lists the reasons, and this list belongs in your proposal. When a rule changes later, everyone sees what becomes possible.
+
+The last block is about your own company. **One hand-made set-up is no problem. Twenty of them eat a whole job.** With one template, each further client adds about two hours instead of eight.
+
+### One template
+
+Describe the whole set-up as code: network, storage, keys, model access, alarms. Client values such as region and size are parameters. The rules:
+
+1. Nobody changes anything by hand in a client's account. If it was urgent, the change goes back into the template the same day.
+2. A nightly comparison shows where reality and template differ.
+3. The client's team can read the code. This saves many questions in the review.
+
+### Who does what
+
+| Task | Supplier | Client |
+| --- | --- | --- |
+| New versions of the application | Provides, tests | Approves |
+| Operating system and network | Template | Runs, patches |
+| Model access and its bill | Settings | Pays |
+| Backups | Template | Runs, tries a restore |
+| Alarm at night | Application | Cloud account |
+| Emergency access | Asks | Opens for two hours, records |
+
+Without this table, both sides think that the other one makes backups.
+
+### Limits of the client's account
+
+Before you promise a date, check: which models are offered in this region? What are the limits for requests per minute, and how long does it take to raise them? Which services has the client blocked? A limit that needs three weeks for approval can be the longest item in the plan.
+
+## A worked example
+
+1. **The bank's first sentence:** "Everything in our data centre."
+2. **The question for the rule.** It is a policy: customer documents may be stored only in systems the bank controls. An account in the cloud that the bank owns counts.
+3. **The effect.** 8 weeks instead of 16, and $8,640 upkeep a year instead of $21,600.
+4. **The split.** The supplier sees version, settings, number of requests, errors and free disk. No questions, no names of documents.
+5. **The review** takes two meetings. The team asks about one arrow: error messages. They could contain text from a contract. The supplier now sends only error codes.
+6. **The surprise.** The region offers the planned model with 20 requests a minute. Raising this takes 15 working days. The request goes out in week one.
+7. **Start in week nine.** One week later than planned, because a rule in the bank's account blocks public addresses. The template gets a parameter for this.
+8. **An emergency in month three.** The index is broken. The bank opens access for two hours. An engineer repairs it while a colleague of the bank watches. Everything is recorded.
+9. **Client number 12** with the same demand is ready in 11 days.
+
+## How it fails in production
+
+- **Special wishes.** "Only this one change for us." After two years there are 20 products. The lesson on one code base shows the way out.
+- **The hidden arrow.** A library sends usage data to its maker. The client's firewall finds it, not you. Check outgoing calls in a test account that allows none.
+- **The client's cost shock.** Their cloud bill rises by $4,000 a month, and nobody had said so.
+- **Forgotten keys.** The certificate runs out after a year, on a Sunday.
+- **No one at the client.** The person who approved everything leaves. Ask for two names.
+
+## Common mistakes
+
+- **Offering the heaviest option** to look serious.
+- **Asking for permanent administrator access.**
+- **Drawing boxes without arrows.** The arrows are what the review is about.
+- **Assuming that the client's region has your model.**
+- **Leaving out upkeep** in the price.
+
+## Original sources
+
+- AWS, *Shared Responsibility Model*: the line between provider and customer.
+- NIST SP 800-145, *The NIST Definition of Cloud Computing* (2011).
+- AWS Well-Architected Framework, *SaaS Lens*: silo, pool and bridge models for customers.
+- Morris, *Infrastructure as Code* (O'Reilly, 2nd edition 2020): templates, drift and rebuildable systems.
+
+## Practice
+
+1. Add a rule "at most $5,000 upkeep a year" for client A. What is left, and what would you tell the client?
+2. Draw a system you know with two parts and write on every arrow what crosses it.
+3. Fill in the table of tasks for this system. Which row has no name?
+4. Write three questions that turn "data must not leave" into a rule you can work with.
+
+**You are done when you can** turn a vague rule into a clear one, choose the lightest set-up that meets it, and say who does what on a bad night.

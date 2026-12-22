@@ -1,0 +1,192 @@
+---
+id: workflow-states-and-patterns
+level: P3
+tier: expert
+theme: automation
+title: "Workflow states and patterns: every case knows where it stands"
+outcome: "Split a long workflow into small ones around a list of cases, define which steps may follow each other, and handle events that arrive twice or in the wrong order."
+answer: "Don't let one long run carry a case for days. Keep each case in a table with a state, let small workflows move it from one state to the next, and refuse every move that isn't on the list."
+why_it_matters: "Long workflows break in the middle, and then nobody knows what was done. With a state for each case you can see, repeat and repair every step without starting again."
+hours: 3
+gap_tags: []
+primary_resource: n8n-course-level-two
+alternates: [n8n-error-handling, dlai-event-driven-agentic-document-workflows]
+format: deep
+key_terms: [workflow, durable-execution, trigger, queue]
+check:
+  type: mcq
+  question_ids: [workflow-states-and-patterns-1, workflow-states-and-patterns-2, workflow-states-and-patterns-3]
+flashcards:
+  - q: "What is the state of a case?"
+    a: "The one word that says where it stands, such as \"checked\" or \"collected\". It lives in a table, not in the memory of a run."
+  - q: "What is a transition?"
+    a: "An allowed move from one state to the next. Everything that isn't on the list is refused and shown to a person."
+  - q: "Why split one long workflow into several?"
+    a: "Each part does one move, can be repeated alone and is easy to test. If one part stops, the others go on."
+  - q: "Twelve steps each work 99% of the time. How often does the whole run get through?"
+    a: "In 88.6% of the runs. Of 400 cases a day, about 45 stop somewhere."
+  - q: "What should happen if an event arrives twice?"
+    a: "The case is already in the new state, so nothing happens. That isn't an error."
+  - q: "What is a compensation?"
+    a: "A step that undoes an earlier one, such as a credit note after an invoice. Real processes can't be rolled back like a database."
+  - q: "Who may hold the state?"
+    a: "One table only. If the shop, the workflow and a spreadsheet all hold a state, they will disagree."
+exercise:
+  title: "Draw the states"
+  setup: "A company rents out tools. A customer orders, pays a deposit, collects the tool, brings it back, the tool is inspected, and the deposit is returned. Sometimes the tool is damaged."
+  questions:
+    - q: "Name the states."
+      a: "Ordered, deposit paid, collected, returned, inspected, closed, and \"needs person\" for damage."
+    - q: "Which transition must never be possible?"
+      a: "From \"collected\" straight to \"closed\". The deposit would go back before the tool does."
+    - q: "The payment provider reports \"deposit paid\" twice. What happens?"
+      a: "Nothing the second time. The case is already in that state."
+    - q: "The customer never comes to collect. What is missing?"
+      a: "A time limit. After two days in \"deposit paid\", a small workflow asks the customer or cancels."
+ask:
+  - "What is a state machine in simple words?"
+  - "Should I build one long workflow or many small ones?"
+  - "What do I do when events arrive in the wrong order?"
+explain_in_interview:
+  answer: "I don't let one run carry a case for a week. Each case is a row with a state, and small workflows move it one step. I write down which moves are allowed. An event that arrives twice changes nothing, and one that doesn't fit is refused and goes to a person. That gives me three things. I can see at any moment how many cases stand where. I can repeat one step without repeating the others. And I can put a time limit on every state, so nothing waits forever. Twelve steps with 99% each mean that 11% of the runs stop somewhere, so this isn't a detail. The state lives in exactly one table, and every change is written to a log."
+  follow_up: "When is one long workflow still fine?"
+  follow_up_answer: "When it runs in seconds, changes little and can be repeated safely as a whole, such as a daily report. As soon as it waits for a person or another company, I store the state."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Your first workflows run from top to bottom in a few seconds. Real business cases take days: a customer returns a parcel, a manager approves, a supplier answers. This lesson shows how to build such processes so that they survive restarts, double events and holidays.
+
+The idea is old and simple. **Each case has a state, and only certain moves are allowed.** Engineers call this a state machine.
+
+The example is an online shop for shoes with 400 returns a day.
+
+```flow
+title: The states of a return
+Received -[looks fine]-> Checked
+Received -[something unclear]-> Needs person
+Needs person -[accepted]-> Checked
+Needs person -[not accepted]-> Rejected
+Checked -[parcel scanned]-> Collected
+Collected -[money sent]-> Refunded
+```
+
+## How it works
+
+### One row for each case
+
+The shop has a table "returns" with one row per case: number, state, since when, what happened last, who looks after it. Any table with a unique key will do: a database, or for small numbers a good spreadsheet tool.
+
+### Small workflows, one move each
+
+| Workflow | Starts when | Moves |
+| --- | --- | --- |
+| Check | A new row is "received" | To "checked" or "needs person" |
+| Label | A row becomes "checked" | Sends the parcel label, no move |
+| Parcel | The carrier reports a scan | To "collected" |
+| Money | A row becomes "collected" | Pays, then to "refunded" |
+| Clock | Every hour | Finds rows that wait too long |
+
+Each of them is short enough to understand in a minute. If the payment service is down, only "Money" stops, and all other cases go on.
+
+### Three patterns you will need again and again
+
+- **Split and collect.** One order has five items. Handle each item alone and go on when all five are done. Decide first what happens if one fails.
+- **Wait for a person.** Store the question, end the run, and start a new run when the answer comes.
+- **Undo by a new step.** You can't take back an email or a payment. You can send a correction or a credit note. Plan it for every step that others see.
+
+## Under the hood
+
+```python
+ALLOWED = {
+    "received":  {"checked", "needs person"},
+    "needs person": {"checked", "rejected"},
+    "checked":   {"collected"},
+    "collected": {"refunded"},
+    "refunded":  set(),
+    "rejected":  set(),
+}
+def move(case, new):
+    old = case["state"]
+    if new == old:
+        return "already done, ignored"
+    if new not in ALLOWED[old]:
+        return f"refused: {old} to {new}"
+    case["state"] = new
+    return f"{old} to {new}"
+
+case = {"id": "R-118", "state": "received"}
+for event in ["checked", "checked", "refunded", "collected", "refunded", "refunded", "checked"]:
+    print(f"  event {event:<10} {move(case, event)}")
+
+print("\n12 steps in one run, each works 99% of the time")
+p = 0.99
+print(f"  a run gets through without a stop: {p**12:.1%}")
+print(f"  400 cases a day, stopped: {400*(1-p**12):.0f}")
+```
+
+The table of allowed moves is the heart of it. In a no-code tool it can be a small sheet with two columns, "from" and "to", and one step that looks up the pair.
+
+Read the output line by line. The second "checked" is ignored, because the case is already there. The first "refunded" is **refused**: no parcel has been collected yet. Without this rule, the shop would have paid for shoes it never got back.
+
+The last part shows why this matters. **Twelve steps that each work 99 times out of 100 give a run that works 89 times out of 100.** With 400 cases a day, 45 stop somewhere in the middle. If a case has a state, you repeat the one step that failed. If it doesn't, someone has to find out what already happened.
+
+### Order of actions inside a move
+
+A move has two parts: do something outside, and write the new state. If the run dies between them, one of them is missing. The safe order:
+
+1. Write "payment started" with the key you will use.
+2. Pay with this key.
+3. Write "refunded".
+
+After a crash, a row in "payment started" tells you exactly what to check. The next lesson goes into these keys.
+
+### Two runs at the same time
+
+The clock and the parcel scan may touch the same row in the same second. Change the state only if it is still the old one: "set to collected **where state is checked**". If no row was changed, somebody else was faster, and this run stops.
+
+## A worked example
+
+1. **Before.** One workflow with 34 steps and two waiting points of up to six days. About 1,900 runs are waiting at any time.
+2. **The incident.** The server restarts after an update. 212 runs can't be continued. Nobody knows which customers got a label and which got money.
+3. **The repair takes four days:** comparing lists from three systems by hand.
+4. **The new design:** one table, six states, five small workflows.
+5. **The list of allowed moves** has six lines. The team finds one that was missing: customers sometimes cancel the return. "Checked to cancelled" is added.
+6. **Time limits.** "Checked" for more than 14 days: remind the customer. "Collected" for more than one day: alarm, since a customer waits for money.
+7. **The next restart** happens in week three. The table is untouched. Nine rows stand in "payment started" and are checked in ten minutes.
+8. **A side effect.** For the first time, the team lead sees how many returns stand where, without asking anyone.
+
+## How it fails in production
+
+- **Two places with a state.** The shop says "closed", the table says "collected". Decide which one leads. The other only shows a copy.
+- **A state called "error".** It says nothing about what to do. Better: "needs person", with a reason and an owner.
+- **Too many states.** With 25 of them nobody knows the difference. Six to nine are enough for most processes.
+- **States without a clock.** 140 cases have waited since spring for a customer who forgot.
+- **A move by hand without a trace.** Someone changes the state in the table directly. Log who changed what and why.
+
+## Common mistakes
+
+- **Building the normal way only** and treating returns, cancellations and doubts as exceptions.
+- **Letting a run wait for days** when a row in a table would do.
+- **Trusting the order of events.** Networks don't promise it.
+- **Hiding refused moves.** They are your best hints that something is wrong.
+- **Starting from the tool** instead of drawing the states on paper with the people who do the work.
+
+## Original sources
+
+- Hohpe & Woolf, *Enterprise Integration Patterns* (Addison-Wesley, 2003): the process manager and other patterns.
+- Garcia-Molina & Salem, "Sagas" (SIGMOD 1987): long processes with steps that undo earlier ones.
+- van der Aalst, ter Hofstede, Kiepuszewski & Barros, "Workflow Patterns" (*Distributed and Parallel Databases*, 2003).
+- n8n documentation, *Wait node* and *Sub-workflows* (read in December 2026).
+
+## Practice
+
+1. Add the state "cancelled" to the code, and allow it from "received" and "checked" only. Test it with an event after "refunded".
+2. Draw the states of a process you know. Write a time limit next to each one that waits.
+3. Take a workflow with more than 15 steps and mark where you would cut it.
+4. For every step that others see, write the step that would correct it.
+
+**You are done when you can** draw the states of a process on one page, say which moves are forbidden, and repeat any step without repeating the rest.

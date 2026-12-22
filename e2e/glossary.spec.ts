@@ -12,7 +12,7 @@ test("the glossary lists terms A to Z and links each to its lessons", async ({ p
   await expect(page.getByRole("heading", { level: 1, name: "AI glossary" })).toBeVisible();
   const embedding = page.locator("#embedding");
   await expect(embedding.locator("dt")).toContainText("Embedding");
-  await expect(embedding.getByRole("link", { name: "Embeddings" })).toHaveAttribute("href", "/stop/embeddings");
+  await expect(embedding.getByRole("link", { name: "Embeddings", exact: true })).toHaveAttribute("href", "/stop/embeddings");
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 });

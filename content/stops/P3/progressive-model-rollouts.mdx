@@ -1,0 +1,190 @@
+---
+id: progressive-model-rollouts
+level: P3
+tier: expert
+theme: ops
+title: "Progressive rollouts: how fast to ramp a new model, and when to stop"
+outcome: "Plan a rollout by numbers: how many requests it takes to see a bad model, how many people it hurts on the way, when a sequential test may stop early, and which signals trigger an automatic rollback."
+answer: "A rollout sends a growing share of traffic to a new model. Finding a given fault takes a fixed number of requests, so share decides how long that takes, and reaction time decides the harm."
+why_it_matters: "A slow ramp feels safe but can take weeks to show a problem, and a fast one can hurt thousands before anyone reacts. The right ramp follows from three numbers you already have."
+hours: 3
+gap_tags: []
+primary_resource: google-sre-monitoring
+alternates: [dlai-machine-learning-in-production, made-with-ml]
+format: deep
+key_terms: [deployment-environment, monitoring, baseline, kill-switch]
+check:
+  type: mcq
+  question_ids: [progressive-model-rollouts-1, progressive-model-rollouts-2, progressive-model-rollouts-3]
+flashcards:
+  - q: "Why does the canary share not change how many people a subtle fault hurts?"
+    a: "Detecting it takes a fixed number of requests on the new model. A larger share collects them sooner, but the number is the same."
+  - q: "When does a small share really protect people?"
+    a: "For severe faults that are obvious at once. Harm is then share × traffic × reaction time, because detection is instant and reaction is not."
+  - q: "What does a sequential test do?"
+    a: "It updates the evidence after every request and stops as soon as it is clear either way. Its error rates allow for the repeated looking."
+  - q: "What is the difference between a shadow and a canary?"
+    a: "A shadow scores live requests without using the answer. A canary's answers are used, so it can hurt people and it shows real effects."
+  - q: "Which signals should roll back without a person?"
+    a: "Fast and clear ones: errors, time-outs, missing scores, a jump in the share of one decision. Slow quality signals go to a person."
+  - q: "Why keep a holdback group after full rollout?"
+    a: "A few percent on the old model give a fair comparison for outcomes that arrive weeks later."
+  - q: "Why assign users rather than requests to the canary?"
+    a: "Someone who switches between models gets inconsistent answers, and effects over several visits cannot be measured."
+exercise:
+  title: "Ramp by numbers"
+  setup: "A service gets 10,000 requests an hour. The normal error rate is 2%. You must notice a rise to 3%, and a fixed-size test needs about 6,340 requests on the new model to do so."
+  questions:
+    - q: "How long does that take at a 1% share?"
+      a: "100 requests an hour, so 63 hours."
+    - q: "And at 10%?"
+      a: "1,000 an hour, so 6.3 hours."
+    - q: "How many extra errors happen before detection in each case?"
+      a: "6,340 × 1% = 63, the same in both."
+    - q: "A crash makes every answer wrong, and rollback takes 6 minutes. Compare 1% and 10%."
+      a: "In 6 minutes there are 1,000 requests. At 1% that is 10 wrong answers and at 10% it is 100. Here the share matters."
+ask:
+  - "How long should a canary run before I ramp it up?"
+  - "Can I stop a canary early without fooling myself?"
+  - "What should trigger an automatic rollback?"
+explain_in_interview:
+  answer: "I plan a rollout for two kinds of fault. Severe faults show within minutes, so harm equals share times traffic times reaction time. A 1% step with automatic rollback handles those. Subtle faults need a fixed number of requests before they show, whatever the share, so staying at 1% for weeks only delays the answer without reducing the harm. After the severe checks pass, I jump to 10 or 25%. I use a sequential test, which may be read continuously and stops much earlier when a model is clearly bad. Users stay on one model. After full rollout I keep a small holdback on the old one, because outcomes such as churn or defaults arrive weeks later."
+  follow_up: "Your canary looks fine for an hour, and someone wants to go to 100%. What do you ask?"
+  follow_up_answer: "How many requests the new model has served, and which fault we could have seen with that number. An hour at 1% may be only a hundred requests, which shows crashes and nothing else. I ask for the planned number first."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **progressive rollout** gives a new model a small share of real traffic and raises it in steps. Between the steps, somebody or something decides to go on, wait or go back.
+
+The model already passed its offline gate. The rollout looks for what offline tests cannot show: a broken feature in the live service, slow answers under load, and people who react differently.
+
+The example is a food delivery company. A model predicts delivery times, 10,000 requests an hour. An answer that is more than 15 minutes wrong counts as an error, and 2% of answers are.
+
+```flow
+title: A ramp with a reason for every step
+Shadow | scores logged, not used -> 1% for an hour | severe faults
+1% for an hour -> 25% until the test decides | subtle faults
+25% until the test decides -> 95% with a holdback | slow outcomes
+1% for an hour -[limit crossed]-> Automatic rollback
+25% until the test decides -[model is worse]-> Automatic rollback
+```
+
+## How it works
+
+### Two kinds of fault, two formulas
+
+**Severe faults** are obvious: errors, empty answers, every estimate 60 minutes too long. A monitor sees them at once. What matters is how long it takes to react:
+
+**harm = share × traffic × reaction time**
+
+At 10,000 requests an hour and a 6-minute reaction, a total failure at a 1% share hurts 10 requests, and at 50% it hurts 500. This is the reason to start small.
+
+**Subtle faults** hide in noise. The error rate moves from 2% to 3%, and you need enough requests to be sure. A fixed-size comparison of two arms needs about 6,340 requests in each for a 1% false-alarm rate and a 90% chance of noticing.
+
+That number does not depend on the share. So the extra errors before detection are 6,340 × 1% = 63 whether you ramp slowly or quickly. Only the time changes:
+
+| Share | Requests an hour on the new model | Time to 6,340 | Extra errors by then |
+| --- | --- | --- | --- |
+| 1% | 100 | 63 hours | 63 |
+| 5% | 500 | 13 hours | 63 |
+| 25% | 2,500 | 2.5 hours | 63 |
+
+Staying at 1% for a week is not careful. It is slow, and the same people get hurt.
+
+### So: small first, then a jump
+
+1. **Shadow.** Score live requests, log, and use nothing. This finds missing features, time-outs and strange score distributions at no risk.
+2. **1% for about an hour.** Watch for severe faults only, with automatic rollback.
+3. **25%.** Run the real comparison here, with the old model's traffic as the other arm.
+4. **95%, with a holdback.** Outcomes such as repeat orders need weeks. A 5% group on the old model keeps the comparison fair.
+
+### Automatic or a person?
+
+Roll back automatically on signals that are fast and rarely wrong: error rate, latency, missing scores, or the share of one decision doubling. Send slower signals to a person with a proposal. And make rollback a pointer change that is tested every week, because an untested one takes 40 minutes on the day it matters.
+
+## Under the hood
+
+### Stop as soon as the evidence is clear
+
+A fixed-size test reads its result once. People look every hour, and each look adds a chance of a false alarm. A **sequential test** is built for looking. The classic one is Wald's sequential probability ratio test (SPRT).
+
+After each request, add the log of a ratio: how likely is this result if the error rate is 3%, compared with 2%? An error adds log(0.03 ÷ 0.02) = 0.405. A good answer adds log(0.97 ÷ 0.98) = −0.010. When the sum crosses an upper limit the model is worse, and when it crosses a lower limit it is fine.
+
+```python
+import numpy as np
+from math import log
+
+def sprt(true_rate, rng, ok=0.02, bad=0.03, false_alarm=0.01, miss=0.10):
+    up, down = log((1 - miss) / false_alarm), log(miss / (1 - false_alarm))
+    total, n = 0.0, 0
+    while True:
+        errors = rng.random(2_000) < true_rate
+        path = total + np.cumsum(np.where(errors, log(bad / ok), log((1 - bad) / (1 - ok))))
+        hit = np.flatnonzero((path >= up) | (path <= down))
+        if hit.size:
+            return n + hit[0] + 1, path[hit[0]] >= up
+        total, n = path[-1], n + 2_000
+
+rng = np.random.default_rng(0)
+for rate in (0.02, 0.03, 0.05, 0.10):
+    runs = [sprt(rate, rng) for _ in range(1_000)]
+    n = np.mean([r[0] for r in runs])
+    print(f"true rate {rate:.0%}: {n:6,.0f} requests on average, rolled back in {np.mean([r[1] for r in runs]):.0%}")
+```
+
+A healthy model is cleared after about 1,100 requests. A model at 3% is caught after about 1,800, against roughly 2,960 for a fixed-size test with the same error rates that also takes the old rate as known. And the worse the model, the faster it stops: about 430 requests at 5% and 150 at 10%. A fixed plan would make all of them wait for the full number.
+
+Two cautions. This version compares the new model with a **known** normal rate. If the rate moves with the weather, compare with the old model at the same moment, which needs a two-arm version. And it assumes that requests are independent, so many orders from one stuck courier count as more evidence than they are.
+
+### What a shadow cannot show
+
+A shadow model never affects anybody, so it cannot show how people react. If the estimate is shown to customers, a longer time makes some of them cancel. The orders that remain are different ones. For the same reason, errors in a shadow are measured on deliveries that were planned with the old model's estimate.
+
+## A worked example
+
+The delivery company used "1% for a week, then 100%". Its last bad model was found after six days.
+
+1. **They look back.** Its error rate was 3%. At 100 requests an hour it took three days before the numbers were clear, and another three before somebody looked.
+2. **They write the new ramp.** Shadow for two days, 1% for an hour, 25% with a sequential test, then 95% with a holdback.
+3. **They set automatic limits.** Errors above 1%, latency above 300 ms at the 95th percentile, or a median estimate that differs by more than 4 minutes from the old model.
+4. **The next model fails in shadow.** In 7% of requests the kitchen load is missing. Offline it was always present. Nobody was affected.
+5. **The fixed version** passes the first hour. At 25%, the test clears it after 1,300 requests, about 30 minutes. They let it run through one dinner peak before going on, because a fault that only shows in the peak would not have been seen.
+6. **The holdback** shows after four weeks that repeat orders are 0.4 points higher on the new model. That number would not exist without it.
+
+A release now takes one day instead of eight.
+
+## How it fails in production
+
+- **A canary in the wrong place.** The first 1% is one quiet region at 4 a.m. It passes, and dinner time in the city fails.
+- **Both arms share a cache.** The old model's answers are served to canary users, and the two arms look identical.
+- **Ramp by request.** One customer sees 30 minutes, reloads and sees 45.
+- **Rollback of the model only.** The new feature code stays live, and the old model now gets inputs it does not know.
+- **Two rollouts at once.** The app and the model ramp on the same day, and nobody can say which one moved the numbers.
+
+## Common mistakes
+
+- **Choosing steps by habit**, such as 1, 5, 10, 25, 50, 100, without asking what each one can show.
+- **Watching for "no alarms"** instead of a planned number of requests. No evidence after 100 requests is not good news.
+- **Testing rollback for the first time in an incident.**
+- **Removing the old model at 100%.** Slow outcomes have not arrived yet.
+- **One limit for all hours.** Error rates at night and in the dinner peak are different.
+
+## Original sources
+
+- Wald, *Sequential Tests of Statistical Hypotheses* (Annals of Mathematical Statistics, 1945): the SPRT.
+- Johari and others, *Peeking at A/B Tests* (KDD 2017): tests that stay valid when people look all the time.
+- Beyer and others, *The Site Reliability Workbook*, chapter 16, *Canarying Releases* (O'Reilly, 2018).
+- Schermann and others, *We're Doing It Live: A Multi-Method Empirical Study on Continuous Experimentation* (Information and Software Technology, 2018).
+
+## Practice
+
+1. For a service you know, compute the time to detect a doubled error rate at 1% and at 25%.
+2. Change `miss` and `false_alarm` in the code. Which one makes healthy models wait longer?
+3. Write the automatic rollback limits for one model, with the reaction time you can really reach.
+4. Find out how long your last rollback took, from the first signal to the last bad answer.
+
+**You are done when you can** say which faults each step of a ramp can show, compute how long that takes, and explain why a sequential test may be read at any time.

@@ -1,0 +1,201 @@
+---
+id: one-codebase-many-customers
+level: P3
+tier: expert
+theme: code
+title: "One code base, many customers: settings instead of copies"
+outcome: "Keep all clients on one product, decide what becomes a setting, an extension or a \"no\", check settings at start-up, and calculate what each copy would cost."
+answer: "Keep one code base. Put differences into checked settings, larger ones into extensions with a fixed interface, and refuse the rest. A copy per client looks quick and costs more with every fix."
+why_it_matters: "Field teams are asked for special wishes every week. Each copied version helps one client today and slows down all of them later. This is how consulting work eats a product."
+hours: 2
+gap_tags: []
+primary_resource: twelve-factor-config
+alternates: [pydantic-models]
+format: deep
+key_terms: [environment-variable, regression-test, ci-cd]
+check:
+  type: mcq
+  question_ids: [one-codebase-many-customers-1, one-codebase-many-customers-2, one-codebase-many-customers-3]
+flashcards:
+  - q: "Why is a copy per client expensive?"
+    a: "Each fix has to be carried into every copy and tested there. The work grows with fixes times clients."
+  - q: "What are the three places for a difference?"
+    a: "A setting for a value or a switch, an extension for real logic, and the core when all clients gain from it."
+  - q: "Why should an unknown setting stop the program?"
+    a: "It is usually a typing error. If it is ignored, the client believes that a rule applies when it does not."
+  - q: "What is a feature switch's hidden cost?"
+    a: "Each switch doubles the number of possible products. Test the combinations that clients really use."
+  - q: "What is an extension point?"
+    a: "A fixed interface at which client code may join in, for example \"before a document is stored\". The core does not know what happens there."
+  - q: "What is the rule of three for the core?"
+    a: "Build something into the core when a third client needs it. Before that, you do not know what they have in common."
+  - q: "How do you remove a setting?"
+    a: "Find out who uses it, set a date, move them, and delete it. Settings nobody removes pile up."
+exercise:
+  title: "Setting, extension or no?"
+  setup: "Three wishes arrive. Client A wants payments above $500 approved, not $1,000. Client B wants each answer checked against its own list of forbidden words, kept in its system. Client C wants the search to work \"completely differently, like our old program\"."
+  questions:
+    - q: "Where does wish A belong?"
+      a: "In a setting, with a permitted range such as 0 to 5,000."
+    - q: "Where does wish B belong?"
+      a: "In an extension: \"check an answer before it is shown\". The client's list stays in its own small module."
+    - q: "What do you do with wish C?"
+      a: "Ask what they miss. Often it is one thing, such as sorting by date. The rest is a no."
+    - q: "Client D also asks for a list of forbidden words. What changes?"
+      a: "With a third such client it could move into the core as a normal function."
+ask:
+  - "How do I handle special wishes from different clients?"
+  - "When does a client's wish belong in the core product?"
+  - "How do I manage settings for many clients safely?"
+explain_in_interview:
+  answer: "I keep one code base and look at each wish with three questions. Is it a value? Then it becomes a setting with a permitted range. Is it real logic that only this client needs? Then it goes into an extension at a fixed point, so the core stays the same. Do several clients need it? Then it goes into the core. Copies are the expensive way: with eight fixes a month and 12 clients, a shared code base takes about 72 hours and copies about 360. Settings are checked when the program starts, and an unknown name stops it, because a typing error in a retention rule is a real problem. Before each release I run the tests with every client's real settings."
+  follow_up: "Sales has already promised a client a special version. What do you do?"
+  follow_up_answer: "I look for the smallest way to keep the promise inside the product, usually an extension. Then I show sales what a copy costs per year and agree that such wishes go through us before the offer. The client is not told about our argument, only about the date."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+You have built an assistant for one client. The second wants "almost the same". The quick way is to copy the code and change it. This works twice. With the twelfth client you have twelve products, and a security fix has to be made twelve times.
+
+This lesson shows how to serve many clients from **one code base**. It is about discipline more than technology: where does a difference belong?
+
+The example is a supplier with an assistant for property managers. Three clients are called northpark, delmar and oakline.
+
+```flow
+title: Where does a wish belong?
+A client's wish -> Is it a value or a switch?
+Is it a value or a switch? -> Setting | with a permitted range
+A client's wish -> Is it logic for one client?
+Is it logic for one client? -> Extension | fixed interface
+A client's wish -> Do three clients need it?
+Do three clients need it? -> Core
+A client's wish -> None of these -> A friendly no
+```
+
+## How it works
+
+### Three places for a difference
+
+| Place | Example | Who maintains it |
+| --- | --- | --- |
+| Setting | Language, limit for approval, retention | Client's file, checked by the core |
+| Extension | Check answers against the client's own list | Separate module |
+| Core | Reading scanned documents | Everyone gets it |
+
+A fourth answer is **no**. A polite no with a good reason protects all other clients.
+
+### Settings: defaults plus differences
+
+Write one complete set of defaults. A client's file contains only what is different. Then anyone can see in five lines what is special about delmar.
+
+### Extensions: a door in a fixed place
+
+Decide on a few points where client code may join in: before a document is stored, before an answer is shown, after an action. The core calls "whoever has registered here" and knows nothing about them. An extension has a time limit, and if it fails, the core says so and goes on or stops by a clear rule.
+
+## Under the hood
+
+```python
+BASE = {"language": "en", "approval_over": 1000, "sources": ["manuals"], "tone": "plain", "retention_days": 90, "ocr": False}
+CLIENTS = {
+    "northpark": {"approval_over": 500},
+    "delmar": {"language": "es", "sources": ["manuals", "tickets"], "ocr": True},
+    "oakline": {"retention_days": 30, "tone": "formal"},
+}
+ALLOWED = {"language": lambda v: v in {"en", "es", "fr"}, "approval_over": lambda v: 0 <= v <= 5000,
+           "sources": lambda v: set(v) <= {"manuals", "tickets", "contracts"}, "tone": lambda v: v in {"plain", "formal"},
+           "retention_days": lambda v: 1 <= v <= 365, "ocr": lambda v: isinstance(v, bool)}
+
+def settings(client):
+    own = CLIENTS[client]
+    for key, value in own.items():
+        if key not in ALLOWED:
+            raise ValueError(f"{client}: unknown setting '{key}'")
+        if not ALLOWED[key](value):
+            raise ValueError(f"{client}: {key} = {value} is not allowed")
+    return {**BASE, **own}
+
+for client in CLIENTS:
+    own = CLIENTS[client]
+    print(f"{client:<10} differs in {len(own)}: {own}")
+CLIENTS["oakline"] = {"retentoin_days": 30, "tone": "formal"}   # a typing error
+try:
+    settings("oakline")
+except ValueError as problem:
+    print("stopped at start-up:", problem)
+
+print("\nhours a month: one shared code base or one copy per client")
+fix, merge, test = 6, 3, 2                                     # hours per fix, per copy, per client
+for n in (2, 5, 12):
+    fixes = 8
+    print(f"  {n:>2} clients: shared {fixes * fix + n * test:>4} h, copies {fixes * (fix + n * merge) + n * test:>4} h")
+print("with 6 yes-or-no switches there are", 2**6, "possible products, for 3 clients you need to test 3")
+```
+
+Look at three things:
+
+1. **Differences are short.** northpark differs in a single value.
+2. **A typing error stops the program.** If "retentoin_days" were ignored, the default of 90 days would apply. oakline would believe that its data is deleted after 30 days, and it would be wrong.
+3. **Copies cost more with each client.** For two clients it is 52 against 100 hours a month, for twelve it is 72 against 360. The reason is the product of fixes and copies.
+
+### Check at the start, not in use
+
+A wrong value should show itself when the program starts, in the test before the release. It should not show itself in June, when the first payment above the limit arrives. Check name, type and range. Check pairs as well: `ocr: false` together with a source of scanned contracts makes no sense.
+
+### Test what is really used
+
+With six switches there are 64 possible products. Nobody can test them all, and nobody uses them. Run the test set once **per real client**, with this client's settings and some of its typical questions. For twelve clients this takes minutes.
+
+### Prompts are code too
+
+The same rules hold for prompts. One prompt with a few filled-in values can be maintained. Twelve prompts that began as copies drift apart, and an improvement reaches only one of them. If a client really needs its own text, keep it in an extension and test it like the rest.
+
+### Release in waves
+
+All clients get the same version, but not on the same day. First your own test client, then one friendly client, then the others. When something is wrong, one client is affected and not twelve.
+
+## A worked example
+
+1. **Two years in,** the supplier has five copies. A fault in reading dates is fixed in three of them. A fourth client pays rents a day late.
+2. **The count.** Eight fixes a month, five copies: 178 hours. With one code base it would be 58.
+3. **The comparison.** A tool lists the differences between the five copies: 214 places. 160 are old versions of the same function. 31 are values. 14 are real special logic. 9 are errors.
+4. **Values** become 11 settings, because many were the same thing with different names.
+5. **Special logic** becomes four extensions. Three of the 14 pieces had not been used for a year and are deleted.
+6. **Moving over** one client at a time, with a comparison of 500 real questions before and after.
+7. **The settings check** stops oakline's start on the first day. A limit had been entered as "1.000", and it was read as one dollar.
+8. **A wish arrives:** northpark wants "its own search". The talk shows that they want newest first. That is a setting, and two others switch it on as well.
+9. **After six months** a fix reaches all clients within a week, and two engineers have time for new things.
+
+## How it fails in production
+
+- **Settings nobody understands.** 140 of them, half without a description. Give each an owner, a sentence and a date on which it is checked.
+- **The client's name in the code.** `if client == "delmar"` is a hidden copy. Search for names before each release.
+- **Extensions that reach into the core.** They use internal functions and break with the next version. Offer few functions and keep them stable.
+- **Data of two clients in one test.** Settings are separate, but the test data is mixed.
+- **One client stays on the old version** "for now". After a year it is a copy again.
+
+## Common mistakes
+
+- **Copying because it is only one client.**
+- **A switch for each wish.**
+- **Ignoring unknown settings.**
+- **Building the first client's special case into the core.**
+- **Saying yes in the meeting** and looking for the place later.
+
+## Original sources
+
+- Wiggins, *The Twelve-Factor App* (2011), part III: settings belong outside the code.
+- Pohl, Böckle and van der Linden, *Software Product Line Engineering* (Springer, 2005): common parts and planned differences.
+- Hodgson, *Feature Toggles* (martinfowler.com, 2017): kinds of switches and how to remove them.
+- Parnas, *On the Criteria To Be Used in Decomposing Systems into Modules* (Communications of the ACM, 1972).
+
+## Practice
+
+1. Add a check to the code: tickets as a source need a retention of at most 60 days. Which client is stopped?
+2. Take three wishes from your work and give each a place: setting, extension, core or no.
+3. Search a code base you know for the names of clients. How many hidden copies do you find?
+4. Calculate the hours for your own number of clients and fixes.
+
+**You are done when you can** place any special wish, stop wrong settings at the start, and show with numbers what one more copy costs.

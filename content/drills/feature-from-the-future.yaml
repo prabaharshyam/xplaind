@@ -1,0 +1,116 @@
+id: feature-from-the-future
+title: "The feature from the future"
+summary: "A churn model scores 0.93 in tests and 0.67 on real customers from its first day. Read the feature list, the join and the timestamps, and find what the model knew that it should not."
+paths: [mlops-engineer]
+minutes: 20
+lessons: [point-in-time-features, online-offline-consistency]
+brief: |
+  A gym chain trained a model to predict which members will cancel in the next 30 days. On a test set of past members it reached an **AUC of 0.93**. Since launch it reaches **0.67**, measured on members whose 30 days are over.
+
+  The data scientist suspects that members changed. The engineer suspects the serving code. Both have checked their own part and found nothing. Look at the training data.
+artefacts:
+  - id: importance
+    kind: metrics
+    title: "Most important features, and AUC of a model with that feature alone"
+    body: |
+      feature                       importance   AUC alone
+      support_contacts_30d              0.41        0.90
+      visits_last_30d                   0.19        0.66
+      months_as_member                  0.09        0.58
+      price_plan                        0.05        0.54
+  - id: join
+    kind: code
+    title: "How the training table is built"
+    body: |
+      select m.member_id, m.score_date, m.cancelled_within_30d,
+             f.support_contacts_30d, f.visits_last_30d, f.price_plan
+      from   member_months m
+      join   member_features f
+        on   f.member_id = m.member_id
+       and   f.feature_month = month(m.score_date)      -- one row per member and month
+  - id: feature-table
+    kind: doc
+    title: "Documentation of member_features"
+    body: |
+      One row per member and month. Written on the 1st of the FOLLOWING month
+      with the values of the whole month.
+      support_contacts_30d: calls, chats and forms in that month
+      visits_last_30d: entries at the door in that month
+      Live service: reads the same features, computed up to the current hour.
+  - id: member
+    kind: trace
+    title: "One member who cancelled (score date 5 March)"
+    body: |
+      05 Mar  score_date of the training row
+      19 Mar  form "I want to cancel"            counted as a support contact
+      20 Mar  call from the retention team       counted as a support contact
+      21 Mar  cancellation confirmed
+      01 Apr  member_features row for March: support_contacts_30d = 2
+      training row for 5 March:              support_contacts_30d = 2
+      live value on 5 March:                 support_contacts_30d = 0
+  - id: weekly
+    kind: metrics
+    title: "Live AUC by week since launch"
+    body: |
+      week 1   0.67
+      week 2   0.68
+      week 3   0.66
+      week 4   0.67
+causes:
+  - id: whole-month
+    text: "The training row uses features of the whole month, including days after the score date, when members had already asked to cancel."
+    correct: true
+    why: "A row dated 5 March gets the March values that were written on 1 April. They count the cancellation form of 19 March. Live, on 5 March, the count is 0."
+  - id: drift
+    text: "Members behave differently since the launch."
+    why: "The live AUC is 0.67 from the first week and stays there. Drift would start near 0.93 and fall."
+  - id: serving-bug
+    text: "The live service computes support_contacts_30d wrongly."
+    why: "On 5 March the member had contacted nobody, so 0 is right. The training value of 2 is the wrong one for that date."
+  - id: overfitting
+    text: "The model is too complex and memorised the training members."
+    why: "One feature alone reaches 0.90 on test members. Memory of single members would not work on people it never saw."
+fixes:
+  - id: as-of
+    text: "Build each training row from events that had arrived before its score date, with the same 30-day window as the live service."
+    needed: true
+    effect: "The March row now holds 0 contacts. The offline AUC falls to 0.68 and agrees with the live result."
+  - id: replay-check
+    text: "Every night, rebuild 500 logged live rows with the training code and compare each value."
+    needed: true
+    effect: "The next feature with a different meaning in training and live is found the next day, not after a launch."
+  - id: drop-feature
+    text: "Remove support_contacts_30d and keep the rest."
+    effect: "The largest leak is gone, but visits_last_30d also covers days after the score date: members who cancel stop coming. The offline AUC is still too high."
+  - id: previous-month
+    text: "Join the previous month's feature row instead."
+    effect: "No leak, but the values are up to five weeks old, and the live service uses fresh ones. Offline and live still measure different things."
+  - id: bigger-model
+    text: "Train a larger model on two more years of data."
+    harmful: true
+    effect: "It leans even more on the leaking feature. The offline AUC rises to 0.95, and live nothing improves."
+  - id: retrain-weekly
+    text: "Retrain every week to keep up with members."
+    effect: "Every new model learns from the same table with the same leak."
+result:
+  metric: "Offline AUC and live AUC"
+  before: "0.93 and 0.67"
+  fixed: "0.68 and 0.68"
+  partial: "0.81 and 0.67"
+  worse: "0.95 and 0.66"
+hints:
+  - "Which feature is far too good on its own?"
+  - "When was the row in member_features written, and what is the score date?"
+  - "What did the live service see for the member on 5 March?"
+debrief: |
+  **Root cause: features from the end of the month in rows from its beginning.** The strongest "sign" of a cancellation was the cancellation form.
+
+  **What an expert does:**
+  - Asks why a single feature reaches 0.90. Real behaviour is rarely that clear.
+  - Reads when a table is written, not only what it contains.
+  - Notes that the gap exists from week 1. That rules out drift.
+  - Follows one real member through time and compares the training value with the live one.
+  - Accepts 0.68 as the honest start, and can now see which new features really help.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
