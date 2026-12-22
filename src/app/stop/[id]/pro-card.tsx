@@ -3,7 +3,7 @@ import { Icon } from "@/components/art/icons";
 import { LowestPerDay } from "@/components/billing/holiday-offer";
 import { textLink } from "@/components/ui";
 import { getStops } from "@/lib/content";
-import { isBasicsLevel } from "@/lib/lesson-access";
+import { isFreeLesson } from "@/lib/lesson-access";
 import { levelWords } from "@/lib/levels";
 import type { lessonData } from "./lesson-data";
 import { ProCardActions } from "./pro-lesson";
@@ -14,7 +14,7 @@ import { ProCardActions } from "./pro-lesson";
  */
 export function ProCard({ data, path }: { data: ReturnType<typeof lessonData>; path: string }) {
   const { stop, english, sections, minutes, check } = data;
-  const free = getStops().filter((s) => isBasicsLevel(s.level)).length;
+  const free = getStops().filter(isFreeLesson).length;
   const extras = [
     english.code_task && "A coding task you run in the browser",
     check.type === "mcq" ? "A quick check" : "A small project",
@@ -65,9 +65,9 @@ export function ProCard({ data, path }: { data: ReturnType<typeof lessonData>; p
         <p className="mt-3 max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">
           Starting out? The{" "}
           <Link href="/library/lessons?plan=free" className={textLink}>
-            {free} basics lessons
+            {free} free lessons
           </Link>{" "}
-          are free with an account. Passes are for people aged 18 and over.
+          need only an account. Passes are for people aged 18 and over.
         </p>
       </div>
     </section>

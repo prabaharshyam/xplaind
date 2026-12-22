@@ -37,7 +37,7 @@ test("the weekly plan left the home deck and stays one tap from All pages (BR-4,
 test("roadmap, topic and project cards carry a line graphic, not just a small icon (BR-4)", async ({ page }) => {
   const scene = 'svg[viewBox="0 0 300 110"]';
   await page.goto("/paths");
-  await expect(page.locator(scene)).toHaveCount(10);
+  await expect(page.locator(scene)).toHaveCount(11);
   await page.goto("/library/topics");
   // The By topic view appears once the page has read its address, so wait for a card before counting.
   await expect(page.getByRole("link", { name: /^Agents/ }).first()).toBeVisible();
@@ -122,7 +122,7 @@ test("the home page is a notebook: numbered sections, framed figures and real te
   await tabs.getByRole("tab", { name: "Resume" }).click();
   await expect(page.locator("#hero-panel").getByText("Target role:")).toBeVisible();
   // The re-audit's role lines stay: each role says where its path starts and ends (shown from 640 px, so attached here at 360).
-  await expect(page.getByText(/^From .+ to .+, in \d+ stages\.$/)).toHaveCount(10);
+  await expect(page.getByText(/^From .+ to .+, in \d+ stages\.$/)).toHaveCount(11);
   expect((await new AxeBuilder({ page }).include(".home-hero").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 

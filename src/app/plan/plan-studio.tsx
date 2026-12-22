@@ -89,7 +89,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
                   <Link href={`/stop/${l.id}`} className={`text-card font-medium hover:underline ${isDone ? "text-zinc-600 line-through dark:text-zinc-400" : ""}`}>
                     {l.title}
                   </Link>{" "}
-                  <ProTag level={l.level} />
+                  <ProTag id={l.id} level={l.level} />
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
                     about {l.hours} {l.hours === 1 ? "hour" : "hours"}
                     {started && !isDone ? " · started" : ""}

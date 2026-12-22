@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBasicsLevel } from "@/lib/lesson-access";
+import { isFreeLesson } from "@/lib/lesson-access";
 import { getPaths, getStop, getStops } from "./index";
 import { pathView } from "./paths";
 import { proCatalog } from "./pro-lessons";
@@ -9,12 +9,12 @@ describe("the Pro lessons on the pricing page (PAY-24)", () => {
 
   it("counts every lesson once, as free or Pro", () => {
     expect(c.free + c.pro).toBe(getStops().length);
-    expect(c.free).toBe(getStops().filter((s) => isBasicsLevel(s.level)).length);
+    expect(c.free).toBe(getStops().filter(isFreeLesson).length);
   });
-  it("lists every Pro lesson somewhere, and no basics lesson anywhere", () => {
+  it("lists every Pro lesson somewhere, and no free lesson anywhere", () => {
     const listed = [...c.roles.flatMap((r) => r.groups.flatMap((g) => g.lessons)), ...c.more];
     expect(new Set(listed.map((l) => l.id)).size).toBe(c.pro);
-    expect(listed.filter((l) => isBasicsLevel(getStop(l.id)!.level))).toEqual([]);
+    expect(listed.filter((l) => isFreeLesson(getStop(l.id)!))).toEqual([]);
   });
   it("agrees with the lesson count each role shows", () => {
     for (const p of getPaths()) {

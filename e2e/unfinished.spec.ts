@@ -36,7 +36,7 @@ for (const [width, expected] of [
 test("phones show five roles and a link to all of them (AQ-7, HD-6)", async ({ page }) => {
   await page.goto("/");
   expect(await rowSizes(page)).toEqual([1, 1, 1, 1, 1]);
-  const all = page.getByRole("link", { name: /See all 10 roles/ });
+  const all = page.getByRole("link", { name: /See all 11 roles/ });
   await expect(all).toHaveAttribute("href", "/paths");
   expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

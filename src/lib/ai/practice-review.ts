@@ -3,6 +3,7 @@
 // reference. Pure: no network, no database. The write-up is data, never instructions (SC-5).
 import { z } from "zod";
 import type { BuilderMission, Drill, GuidedPaper, Lab } from "@/lib/content/schema";
+import { DEFENCE_LINES } from "@/lib/practice/builder";
 import { asData, DATA_RULE, HOUSE_STYLE } from "./prompt";
 
 export const MIN_WRITEUP = 40;
@@ -51,6 +52,13 @@ function reference(piece: ReviewPiece): string {
       `The brief: ${m.brief}`,
       `The blocks on offer: ${m.slots.map((x) => `${x.title}: ${x.options.map((o) => `${o.label} (${o.note})`).join(" / ")}`).join(" ")}`,
       `What an expert takes away: ${m.debrief}`,
+      ...(m.case
+        ? [
+            `What the client says when asked: ${m.case.questions.filter((q) => q.changes_design).map((q) => `${q.question} ${q.answer}`).join(" ")}`,
+            `The learner answered five prompts: ${DEFENCE_LINES.map((x) => x.label).join(" ")}`,
+            `The expert's answers: ${DEFENCE_LINES.map((x) => `${x.label} ${m.case!.expert[x.id]}`).join(" ")} Another design can be right if its reasons hold.`,
+          ]
+        : []),
     ].join("\n");
   }
   const l = piece.lab;

@@ -65,7 +65,7 @@ test("jobs and salaries show every role with dated pay, skills and live job link
   await page.getByRole("combobox", { name: "Role" }).selectOption("forward-deployed-engineer");
   await expect(page.locator("#forward-deployed-engineer").getByText(/Not enough public salary data for this role in United States/)).toBeVisible();
   await page.getByRole("combobox", { name: "Role" }).selectOption("ai-engineer");
-  expect(await page.locator("main li[id]").count()).toBe(10);
+  expect(await page.locator("main li[id]").count()).toBe(11);
   // JB-5: one role at a time; the Role list on a phone switches it and updates the address.
   await expect(page.locator("main li[id]:visible")).toHaveCount(1);
   await page.getByRole("combobox", { name: "Role" }).selectOption("ai-product-manager");

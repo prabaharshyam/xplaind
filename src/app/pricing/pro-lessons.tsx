@@ -31,7 +31,7 @@ export function ProLessons({ catalog }: { catalog: ProCatalog }) {
         {catalog.pro} lessons, from intermediate to expert
       </h2>
       <p className="mt-4 max-w-2xl text-lg leading-8 text-zinc-700 dark:text-zinc-300">
-        Every role is included in every pass, with {catalog.expert} expert lessons. The {catalog.free} basics lessons are free. Open a role to see its lessons.
+        Every role is included in every pass, with {catalog.expert} expert lessons. The other {catalog.free} lessons are free. Open a role to see its lessons.
       </p>
       <div className="mt-8 grid items-start gap-3 md:grid-cols-2">
         {catalog.roles.map((r) => (

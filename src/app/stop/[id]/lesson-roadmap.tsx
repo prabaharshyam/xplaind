@@ -81,7 +81,7 @@ export function RoadmapPrevNext() {
         {prev ? (
           <Link href={`/stop/${prev}`} className={card}>
             <span className={`block text-sm ${muted}`}>← Previous topic</span>
-            <span className="font-medium">{titles[prev]}</span> <ProTag level={levels[prev]} />
+            <span className="font-medium">{titles[prev]}</span> <ProTag id={prev} level={levels[prev]} />
           </Link>
         ) : (
           <span />
@@ -89,7 +89,7 @@ export function RoadmapPrevNext() {
         {next && (
           <Link href={`/stop/${next}`} className={`${card} text-right`}>
             <span className={`block text-sm ${muted}`}>Next topic on this roadmap →</span>
-            <span className="font-medium">{titles[next]}</span> <ProTag level={levels[next]} />
+            <span className="font-medium">{titles[next]}</span> <ProTag id={next} level={levels[next]} />
           </Link>
         )}
       </div>

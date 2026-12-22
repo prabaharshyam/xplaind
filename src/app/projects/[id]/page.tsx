@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { PageHero } from "@/components/page-hero";
 import { Panel } from "@/components/app";
 import { Icon } from "@/components/art/icons";
-import { textLink } from "@/components/ui";
+import { primaryButton, textLink } from "@/components/ui";
 import { getProject, getProjects, getStop, stagesWithGuide } from "@/lib/content";
 import { roadmapHref } from "@/lib/paths";
 import { DIFFICULTY_LABEL, DIFFICULTY_TAG } from "../shared";
@@ -78,7 +78,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                     <li key={l.id}>
                       <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center justify-between gap-3 px-5 py-2 text-sm text-brand-800 transition-colors hover:bg-zinc-50 hover:text-brand-950 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:px-6 dark:text-brand-300 dark:hover:bg-white/5">
                         <span className="min-w-0 underline-offset-2 hover:underline">
-                          {l.title} <ProTag level={l.level} />
+                          {l.title} <ProTag id={l.id} level={l.level} />
                         </span>
                         <span aria-hidden="true" className="text-zinc-400">
                           ›
@@ -107,6 +107,14 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             <ContentGate reason="project" title="Sign up free to see every step" text={`The ${p.steps.length} steps and the rubric to check yourself against.`}>
               <ProjectGuide id={p.id} steps={p.steps} rubric={p.rubric} />
             </ContentGate>
+            {p.design_review && (
+              <Panel title="Defend it in a design review">
+                <p className="leading-7">Zarina reads a short summary of your design and questions you out loud, like a senior architecture panel. You get a scored report.</p>
+                <Link href={`/interview/simulator?mode=project&project=${p.id}`} className={`${primaryButton} mt-4`}>
+                  Start the design review
+                </Link>
+              </Panel>
+            )}
           </div>
         </div>
       </div>

@@ -38,6 +38,7 @@ export default function SimulatorPage() {
         paths={getPaths().map((p) => ({ id: p.id, name: p.name }))}
         aiOn={aiEnabled()}
         projectTitles={Object.fromEntries(getProjects().map((p) => [p.id, p.title]))}
+        reviewProjects={getProjects().flatMap((p) => (p.design_review ? [{ id: p.id, title: p.title }] : []))}
         demoQuestion={process.env.NEXT_PUBLIC_SHOTS === "1" ? (getSampleReport()?.report.questions[0]?.question ?? null) : null}
       />
     </main>

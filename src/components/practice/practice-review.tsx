@@ -9,9 +9,10 @@ import { MAX_WRITEUP, MIN_WRITEUP, type PracticeReview as Review } from "@/lib/a
 import { fieldControl } from "@/components/app";
 import { card, muted, primaryButton, textLink } from "@/components/ui";
 
-export function PracticeReview({ kind, id, prompt, aiOn }: { kind: "drill" | "lab" | "paper" | "mission"; id: string; prompt: string; aiOn: boolean }) {
+export function PracticeReview({ kind, id, prompt, aiOn, draft }: { kind: "drill" | "lab" | "paper" | "mission"; id: string; prompt: string; aiOn: boolean; /** SA-2: text written elsewhere on the page; without it the learner writes here. */ draft?: string }) {
   const access = useAiAccess(aiOn);
-  const [text, setText] = useState("");
+  const [typed, setText] = useState("");
+  const text = draft ?? typed;
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [failure, setFailure] = useState<{ message: string; upgrade?: string } | null>(null);
@@ -37,10 +38,12 @@ export function PracticeReview({ kind, id, prompt, aiOn }: { kind: "drill" | "la
         Write it up, get a senior engineer&apos;s feedback
       </h3>
       <p className={`mt-1 text-sm ${muted}`}>{prompt}</p>
-      <label className="mt-3 block">
-        <span className="sr-only">Your write-up</span>
-        <textarea className={`${fieldControl} min-h-32 w-full`} maxLength={MAX_WRITEUP} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
+      {draft === undefined && (
+        <label className="mt-3 block">
+          <span className="sr-only">Your write-up</span>
+          <textarea className={`${fieldControl} min-h-32 w-full`} maxLength={MAX_WRITEUP} value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+      )}
       <div className="mt-3">
         <AiGate access={access} kind="practice" label="AI feedback">
           <button type="button" className={primaryButton} disabled={busy || text.trim().length < MIN_WRITEUP} onClick={send}>

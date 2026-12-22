@@ -61,6 +61,6 @@ export async function POST(request: Request) {
     else reportId = saved.data.id as string;
   }
   await bump(access.admin, "interview_report"); // VI-25
-  if (plan?.project) await bump(access.admin, "sprint_defend"); // SP-9: one per defence report
+  if (plan?.project && !plan.project.review) await bump(access.admin, "sprint_defend"); // SP-9: one per defence report
   return json({ report, readiness: ready, pathId, trial: access.trial, reportId });
 }
