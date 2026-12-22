@@ -565,6 +565,8 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 12. What is pending
 
+**AI System Architect path (SA, 22 Dec):** plan written, docs/plans/ai-system-architect.md; nothing built. Waits for the owner to approve it and to decide which of its lessons are free (section 5).
+
 **Renewal reminder (PAY-26, 22 Dec):** built; waits for the owner to see it.
 
 **Pro lessons (PAY-23 to PAY-25, 22 Dec):** pull request 304, merged 22 Dec with the terms and refund wording the owner chose. Open for the owner: the public GitHub repository still shows every lesson file; some roadmaps have few free lessons (Agentic AI 4, MLOps 5, Forward Deployed 6), and a free first stage on each was offered instead; most Proof Sprint and guided projects lean on Pro lessons.
