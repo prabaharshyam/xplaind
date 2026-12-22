@@ -1376,3 +1376,11 @@ The owner said "go ahead with the ML engineer lessons". The plan's six modules w
 - **Drills are failures that raise no error.** Lost optimiser state, an empty value turned into zero, processors that starve GPUs, uncorrected sampling, a comparison of people who chose differently, and sales mistaken for demand.
 - **One resource added,** Matheus Facure's free online book on causal inference, because the library had none on the subject.
 - **One pull request for all six modules,** for one preview and one production build (CO rules).
+
+## 2026-12-22: Passes that show what you get (PAY-21)
+
+The owner asked for the Pro features inside each pass box, laid out like Claude's pricing page, and for "one payment" to go.
+
+- **The same list in all three cards.** The passes unlock the same tools and differ only in length. Inventing extras for the longer ones would mislead, so a line under the cards says a longer pass gives more time.
+- **The whole price stays the big number.** Claude's page leads with a price per month. With "one payment" gone, a monthly figure on a pass paid in full could read as a monthly charge, so the total leads, followed by "for 6 months" and the price per day.
+- **"No auto-renewal" stays,** under each button: it is the reassurance the removed words carried. The terms, the refund policy and the renewal question still say a pass is one payment, because there it is the exact fact.

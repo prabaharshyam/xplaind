@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { AI_KINDS, type AiKind } from "@/lib/ai/limits";
 import { activePayments, paymentProvider, proOpen, providerName } from "@/lib/billing/config";
-import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, perDayIn, usdPricesOn } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, type PlanId, TIER_LIMITS, perDayIn, usdPricesOn } from "@/lib/billing/plans";
 import { CurrencySync } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
 import { OfferStrip, PlanPrice } from "@/components/billing/holiday-offer";
@@ -21,7 +21,7 @@ import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/com
 export const metadata: Metadata = pageMeta({
   title: "Xplaind Pro: AI Mock Interviews and Resume Reviews",
   description:
-    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. One payment, no auto-renewal, 7-day refund.",
+    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. No auto-renewal, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });
@@ -47,6 +47,31 @@ const ORDER: AiKind[] = [
   "scan",
 ];
 
+/** PAY-21: what Pro adds, listed inside every pass. The same list for each pass, because a pass only changes how long Pro lasts. */
+const PRO_FEATURES: { title: string; detail: string }[] = [
+  { title: "Mock interviews with Zarina", detail: "With a scored report. Up to 4 a day" },
+  { title: "Resume matched to the job", detail: `Line-by-line fixes. Up to ${TIER_LIMITS.pro.resume} a day` },
+  { title: "AI tutor in your language", detail: `Up to ${TIER_LIMITS.pro.tutor} questions a day` },
+  { title: "Interview answer feedback", detail: `Up to ${TIER_LIMITS.pro.grade} answers a day` },
+  { title: "Tests from your own notes", detail: `And flashcards. Up to ${TIER_LIMITS.pro.book} sets a day` },
+  { title: "AI feedback on drills and labs", detail: `Up to ${TIER_LIMITS.pro.practice} a day` },
+  { title: "A verified certificate", detail: "Earned by finishing a roadmap" },
+];
+
+/** PAY-21: a climb up the roadmap, one more stop for each longer pass (decoration). */
+const STOPS: Partial<Record<PlanId, number>> = { pass_month: 2, pass_6month: 3, pass_year: 4 };
+function PassMark({ planId }: { planId: PlanId }) {
+  const at = Array.from({ length: STOPS[planId] ?? 2 }, (_, i) => ({ x: 7 + i * 17, y: 37 - i * 10 }));
+  const last = at.length - 1;
+  return (
+    <svg viewBox="0 0 65 44" width="65" height="44" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true" className="text-brand-700 dark:text-brand-300">
+      <path d={at.map((p, i) => (i ? `H${p.x}V${p.y}` : `M${p.x} ${p.y}`)).join("")} />
+      {at.map((p, i) => (
+        <circle key={p.x} cx={p.x} cy={p.y} r={i === last ? 6 : 4} className={i === last ? "fill-brand-700 dark:fill-brand-300" : "fill-white dark:fill-zinc-900"} />
+      ))}
+    </svg>
+  );
+}
 
 const FAQ: { q: string; a: string }[] = [
   {
@@ -100,10 +125,10 @@ export default function PricingPage() {
     <main>
       <FunnelPing event="pricing_view" />
       {usdPricesOn() && <CurrencySync />}
-      {/* Hero: the promise, the lowest daily price, and the four reasons it is safe to try. */}
+      {/* Hero: the promise and the lowest daily price. PAY-21: short, so the passes start on the first screen. */}
       {/* HD-7: the pricing hero is a page of the notebook: grid paper, the ruled frame, a margin note and the hand-drawn line. */}
-      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["lessons", "free"], top: "17rem" }} className="mb-10 md:mb-14">
-        <h1 id="pricing-h" className="mt-3 max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
+      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["lessons", "free"], top: "9rem" }} compact className="mb-8 md:mb-10">
+        <h1 id="pricing-h" className="mt-3 text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-5xl lg:text-6xl dark:text-white">
           Walk into your interview <Mark hero>ready</Mark>
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
@@ -114,19 +139,6 @@ export default function PricingPage() {
           </span>
           . Lessons stay free.
         </p>
-        <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-800 md:text-base dark:text-zinc-200">
-          {[
-            "One payment, no auto-renewal",
-            "Full refund within 7 days",
-            <DualPrice key="pay" inr="UPI, cards and net banking" usd="Cards from any country" />,
-            <DualPrice key="tax" inr="Price includes GST" usd="Prices in US dollars" />,
-          ].map((t, i) => (
-            <li key={i} className="flex items-center gap-2">
-              <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" />
-              {t}
-            </li>
-          ))}
-        </ul>
         {open && sandbox && (
           <p role="status" className="mt-6 rounded-2xl bg-amber-50 p-4 leading-7 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
             Test mode: payments go to {providerName()}&apos;s test environment and no real money moves.
@@ -141,37 +153,70 @@ export default function PricingPage() {
         </h2>
         <CurrentPlanBanner />
         <OfferStrip />
-        <ul className="grid items-stretch gap-5 md:grid-cols-3">
+        {/* PAY-21: each card reads top to bottom as mark, name, price, button, then everything Pro includes. On a wide
+            screen the cards share their rows (subgrid), so prices, buttons and lists line up across the three. */}
+        <ul className="grid gap-5 lg:grid-cols-3 lg:grid-rows-[repeat(4,auto)]">
           {ON_SALE_PLAN_IDS.map((id) => {
             const p = PLANS[id];
             const best = p.popular;
             return (
               <li
                 key={id}
-                className={`flex flex-col rounded-3xl p-6 md:p-7 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 md:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-white dark:bg-zinc-900"}`}
+                className={`flex flex-col rounded-3xl p-6 md:p-7 lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:gap-y-0 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 lg:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-white dark:bg-zinc-900"}`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg font-semibold">{p.name}</h3>
-                  {/* SE-16 (2026-11-18, site review): one badge, so the choice is clear; the saving line shows value. */}
-                  {best && <span className="text-sm font-medium text-brand-800 dark:text-brand-300">Recommended</span>}
-                  <OwnedTag planId={id} />
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <PassMark planId={id} />
+                    <div className="flex flex-col items-end gap-1.5">
+                      {/* SE-16 (2026-11-18, site review): one badge, so the choice is clear; the saving line shows value. */}
+                      {best && <span className="text-sm font-medium text-brand-800 dark:text-brand-300">Recommended</span>}
+                      <OwnedTag planId={id} />
+                    </div>
+                  </div>
+                  <h3 className="mt-4 text-2xl font-semibold tracking-tight text-balance">{p.name}</h3>
+                  <p className="mt-1 text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 </div>
-                <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 {/* PAY-20: the price, with the holiday price while this visitor's 30 minutes run. */}
-                <PlanPrice planId={id} />
-                <div className="mt-auto pt-6">
+                <div className="mt-6">
+                  <PlanPrice planId={id} />
+                </div>
+                <div className="mt-6">
                   {open ? (
-                    <BuyPass provider={provider} planId={id} label={p.name} popular={best} />
+                    <>
+                      <BuyPass provider={provider} planId={id} label={p.name} popular={best} />
+                      <p className="mt-2.5 text-center text-sm text-zinc-700 dark:text-zinc-300">No auto-renewal · 7-day full refund</p>
+                    </>
                   ) : (
                     <p className="text-sm text-zinc-700 dark:text-zinc-300">Online payment opens shortly</p>
                   )}
+                </div>
+                <div className={`mt-6 border-t pt-6 ${best ? "border-brand-700/25 dark:border-brand-400/30" : "border-zinc-200 dark:border-zinc-800"}`}>
+                  <p className="font-semibold">Everything in Free, plus:</p>
+                  <ul className="mt-4 flex flex-col gap-3">
+                    {PRO_FEATURES.map((f) => (
+                      <li key={f.title} className="flex items-start gap-3 leading-6">
+                        <Icon name="tick" size={18} className="mt-[3px] shrink-0 text-brand-700 dark:text-brand-300" />
+                        <span>
+                          <span className="font-medium">{f.title}</span>
+                          <span className="block text-sm text-zinc-700 dark:text-zinc-300">{f.detail}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </li>
             );
           })}
         </ul>
-        <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
-          Every pass includes everything below.
+        <div className="mt-5 flex flex-col gap-x-8 gap-y-1 text-sm leading-6 text-zinc-700 md:flex-row md:items-center md:justify-between dark:text-zinc-300">
+          {/* PAY-13: the daily numbers never appear without the fair-use line. */}
+          <p>Every pass has the same Pro tools; a longer pass gives you more time. Daily numbers are maximums within a fair-use allowance.</p>
+          <a href="#compare-h" className="inline-flex min-h-11 shrink-0 items-center font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+            Compare Free and Pro
+          </a>
+        </div>
+        <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">
+          Pay by <DualPrice inr="UPI, card or net banking" usd="card from any country, in US dollars" />, secured by {providerName()}.
         </p>
       </section>
 
@@ -457,7 +502,7 @@ export default function PricingPage() {
             review, resume review and study from your notes), within a fair-use allowance, and verified certificates
           </dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Length</dt>
-          <dd>30 days, 6 months or 12 months, one payment, no auto-renewal</dd>
+          <dd>30 days, 6 months or 12 months, no auto-renewal</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Price</dt>
           <dd>{usdPricesOn() ? "Indian rupees in India, GST included; US dollars everywhere else" : "Indian rupees, GST included"}</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Delivery</dt>

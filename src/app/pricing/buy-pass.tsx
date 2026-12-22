@@ -241,8 +241,9 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           dialog.current?.showModal();
           checkOffer();
         }}>
-        {owns ? `Add ${PLANS[planId].days} days for ${price}` : `Buy for ${price}`}
-        <span className="sr-only">: {label}</span>
+        {/* PAY-21: the price sits just above, so the button names the pass, as "Get Level Up pass"; screen readers hear the price too. */}
+        {owns ? `Add ${plan.days} days for ${price}` : `Get ${label.split(",")[0]}`}
+        <span className="sr-only">{owns ? `: ${label}` : `, ${price}`}</span>
       </button>
       <dialog
         ref={dialog}

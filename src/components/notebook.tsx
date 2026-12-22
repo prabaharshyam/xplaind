@@ -22,12 +22,14 @@ type SectionProps = {
   dark?: boolean;
   /** Grid paper behind the section (the hero and the last page). */
   grid?: boolean;
+  /** PAY-21: less space above and below, where the next section must start on the first screen (pricing). */
+  compact?: boolean;
   className?: string;
   children: ReactNode;
 };
 
 /** One page of the notebook: the frame, the margin with its number and note, then the content. */
-export function NbSection({ id, labelledBy, n, eyebrow, note, dark, grid, className = "", children }: SectionProps) {
+export function NbSection({ id, labelledBy, n, eyebrow, note, dark, grid, compact, className = "", children }: SectionProps) {
   return (
     <section
       id={id}
@@ -50,7 +52,7 @@ export function NbSection({ id, labelledBy, n, eyebrow, note, dark, grid, classN
           )}
           {note && <MarginNote text={note.text} top={note.top} dark={dark} />}
         </div>
-        <div className="min-w-0 px-4 py-10 md:px-12 md:py-24">
+        <div className={`min-w-0 px-4 md:px-12 ${compact ? "py-8 md:py-12" : "py-10 md:py-24"}`}>
           {eyebrow && (
             <p className={`font-mono text-sm ${dark ? "text-brand-300" : "text-brand-800 dark:text-brand-300"}`}>
               {n !== undefined && <span className="md:hidden">{pad(n)} · </span>}

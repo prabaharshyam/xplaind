@@ -140,8 +140,8 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
   const half = discountedPaise(p.paise, percent);
   return (
     <>
-      <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums md:text-6xl">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums">
           {percent ? money(half, "INR") : <DualPrice inr={money(p.paise, "INR")} usd={money(priceMinor(p, "USD"), "USD")} />}
         </p>
         {percent > 0 && (
@@ -151,17 +151,18 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
           </p>
         )}
       </div>
-      {percent > 0 ? (
+      {/* PAY-21: the big number is the whole price, so the line under it says how long it lasts and what it is per day. */}
+      <p className="mt-2 text-zinc-700 dark:text-zinc-300">
+        for {p.months > 1 ? `${p.months} months` : `${p.days} days`} · <DualPrice inr="includes GST" usd="in US dollars" />
+      </p>
+      <p className="mt-1">
+        <span className="font-semibold">{percent ? perDayOf(half, p.days) : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />} a day</span>
+      </p>
+      {percent > 0 && (
         <p className="mt-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
           {percent}% off, you save {money(p.paise - half, "INR")} · ends in <span className="tabular-nums">{countdown(left)}</span>
         </p>
-      ) : (
-        <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">{p.months > 1 ? `${p.months} months of Pro in one payment` : "The easiest way to try Pro"}</p>
       )}
-      <p className="mt-4 text-base">
-        <span className="font-semibold">{percent ? perDayOf(half, p.days) : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />} a day</span>
-        <span className="text-zinc-700 dark:text-zinc-300"> · {p.days} days of Pro · one payment</span>
-      </p>
     </>
   );
 }
@@ -336,7 +337,7 @@ export function OfferPopup() {
           </div>
 
           <p className="text-center text-xs leading-5 text-zinc-600 dark:text-zinc-400">
-            One payment, no auto-renewal. Full refund within 7 days. Prices include GST. Offer ends {OFFER.endsLabel}.{" "}
+            No auto-renewal. Full refund within 7 days. Prices include GST. Offer ends {OFFER.endsLabel}.{" "}
             <Link href="/pricing" onClick={close} className="underline underline-offset-2">
               All passes
             </Link>
