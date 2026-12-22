@@ -2,7 +2,7 @@
 // answer engines can quote Xplaind accurately and link to the lesson (SE-7). Prerendered.
 import { getPaths, getStops } from "@/lib/content";
 import { proOpen } from "@/lib/billing/config";
-import { isBasicsLevel } from "@/lib/lesson-access";
+import { isFreeLesson } from "@/lib/lesson-access";
 import { siteUrl } from "@/lib/site";
 import { themeOf } from "@/lib/themes";
 
@@ -20,9 +20,9 @@ export function GET(): Response {
       `Answer: ${s.answer}`,
       "",
       `Why it matters: ${s.why_it_matters}`,
-      ...(locked && !isBasicsLevel(s.level) ? ["", "The full lesson is part of Xplaind Pro."] : s.flashcards.length ? ["", "Questions and answers:", ...s.flashcards.map((c) => `- Q: ${c.q}\n  A: ${c.a}`)] : []),
+      ...(locked && !isFreeLesson(s) ? ["", "The full lesson is part of Xplaind Pro."] : s.flashcards.length ? ["", "Questions and answers:", ...s.flashcards.map((c) => `- Q: ${c.q}\n  A: ${c.a}`)] : []),
     ].join("\n"),
   );
-  const text = ["# Xplaind lessons", "", `> AI lessons in simple English from ${base}, with a quick answer for each${locked ? ", and flashcards for the free basics lessons" : " and flashcards"}.`, "", ...blocks].join("\n\n");
+  const text = ["# Xplaind lessons", "", `> AI lessons in simple English from ${base}, with a quick answer for each${locked ? ", and flashcards for the free lessons" : " and flashcards"}.`, "", ...blocks].join("\n\n");
   return new Response(text, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

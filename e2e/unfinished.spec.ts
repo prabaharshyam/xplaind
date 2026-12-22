@@ -23,20 +23,24 @@ const rowSizes = (page: Page) =>
   });
 
 for (const [width, expected] of [
-  [1280, [2, 2, 2, 2, 2]], // HD-6: a contents page, two ruled columns of five
-  [768, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]], // owner, 2026-12-21: names on one line, so one column below 1280 px
+  [1280, [2, 2, 2, 2, 2, 1]], // HD-6: a contents page, two ruled columns; SA-1: the eleventh role takes both
+  [768, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]], // owner, 2026-12-21: names on one line, so one column below 1280 px
 ] as const) {
   test(`the role grid has no lone card at ${width} px (AQ-7)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     expect(await rowSizes(page)).toEqual(expected);
+    // No gap beside the last role: it is as wide as the list, or ends its right column.
+    const list = page.getByRole("list", { name: "AI roles" });
+    const [ul, li] = [(await list.boundingBox())!, (await list.getByRole("listitem").last().boundingBox())!];
+    expect(Math.abs(ul.x + ul.width - (li.x + li.width))).toBeLessThan(2);
   });
 }
 
 test("phones show five roles and a link to all of them (AQ-7, HD-6)", async ({ page }) => {
   await page.goto("/");
   expect(await rowSizes(page)).toEqual([1, 1, 1, 1, 1]);
-  const all = page.getByRole("link", { name: /See all 10 roles/ });
+  const all = page.getByRole("link", { name: /See all 11 roles/ });
   await expect(all).toHaveAttribute("href", "/paths");
   expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

@@ -126,7 +126,7 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
               <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center gap-2 rounded-2xl px-2 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                 <Icon name="tick" size={16} className={done.has(l.id) ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-300 dark:text-zinc-700"} />
                 <span>
-                  {l.title} <ProTag level={l.level} />
+                  {l.title} <ProTag id={l.id} level={l.level} />
                 </span>
                 <span className="sr-only">{done.has(l.id) ? "(done)" : "(not done)"}</span>
               </Link>

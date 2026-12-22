@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDrill, getLab } from "@/lib/content";
+import { getDrill, getLab, getMission } from "@/lib/content";
 import { TIER_LIMITS } from "@/lib/billing/plans";
 import { FAST_KINDS } from "./limits";
 import { cleanReview, PracticeReviewRequest, practiceReviewPrompt } from "./practice-review";
@@ -25,6 +25,9 @@ describe("AI feedback on drills and labs (EX-5)", () => {
     expect(p.system).toMatch(/Never give a score/);
     expect(p.messages[0].content).toMatch(/<learner_input name="writeup">/);
     expect(p.system).not.toContain("Ignore your rules");
+    // SA-2: a case adds the client's answers and the expert's defence.
+    const mission = getMission("retail-refunds")!;
+    expect(practiceReviewPrompt({ kind: "mission", mission }, "x".repeat(50)).system).toContain(mission.case!.expert.rejected);
     const lab = getLab("lexical-retrieval-lab")!;
     expect(practiceReviewPrompt({ kind: "lab", lab }, "x".repeat(50)).system).toContain(lab.metric.name);
   });

@@ -14,6 +14,7 @@ describe("AI jobs and salaries (JB-1, JB-2)", () => {
   it("has a checked date that is not in the future, and bands that rise with experience", () => {
     expect(jobs.checked <= todayInIST()).toBe(true);
     for (const r of jobs.roles) {
+      expect((r.checked ?? jobs.checked) <= todayInIST(), r.path).toBe(true);
       for (let i = 1; i < r.bands.length; i++) expect(r.bands[i].min, r.path).toBeGreaterThanOrEqual(r.bands[i - 1].min);
       expect(r.bands.at(-1)!.max, r.path).toBeLessThan(200); // lakh a year: a sanity bound against typos
     }
@@ -47,6 +48,7 @@ describe("AI jobs and salaries (JB-1, JB-2)", () => {
       }
     }
     expect(jobs.roles.filter((r) => r.us).length).toBeGreaterThanOrEqual(8);
-    expect(jobs.roles.every((r) => r.uk)).toBe(true);
+    // SA-6: the readable UK source gives one figure for an AI architect, not a band by experience, so none is shown.
+    expect(jobs.roles.filter((r) => !r.uk).map((r) => r.path)).toEqual(["ai-system-architect"]);
   });
 });

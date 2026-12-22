@@ -262,6 +262,7 @@ export const ROLE_SCENES: Record<string, Scene> = {
   "ai-governance-specialist": ["scales", "shield", "checklist", "doc", "people"],
   "ml-engineer": ["nodes", "trend", "bars", "chip", "grid"],
   "mlops-engineer": ["rocket", "loop", "cloud", "server", "gear"],
+  "ai-system-architect": ["layers", "pencil", "people", "scales", "db"],
   "ai-security-engineer": ["shield", "lock", "bot", "search", "terminal"],
 };
 
@@ -271,6 +272,7 @@ export const PROJECT_SCENES: Record<string, Scene> = {
   "ai-feature-brief": ["pencil", "doc", "target", "people", "bubble"],
   "ai-platform-one-team": ["layers", "cloud", "people", "gear", "server"],
   "ai-product-design-doc": ["doc", "target", "pencil", "bars", "checklist"],
+  "ai-system-design-review": ["layers", "pencil", "mic", "scales", "doc"],
   "ai-risk-assessment": ["shield", "checklist", "scales", "search", "doc"],
   "api-data-to-github": ["branch", "code", "db", "terminal", "cloud"],
   "check-ai-answers-at-work": ["checklist", "search", "bubble", "shield", "doc"],

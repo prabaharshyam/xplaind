@@ -5,11 +5,12 @@
 // (typical values), and the page says so. Stars stay on the device (EX-4).
 import { useState } from "react";
 import type { BuilderMission } from "@/lib/content/schema";
-import { buildPlan, defaultChoices, missionStars, simulate, type Choices } from "@/lib/practice/builder";
+import { buildPlan, defaultChoices, type Defence, missionStars, simulate, type Choices } from "@/lib/practice/builder";
 import { saveStars, useStars } from "@/lib/browser/practice-stars";
 import { starKey } from "@/lib/practice/stars";
 import { Prose, Stars } from "@/components/practice/prose";
 import { PracticeReview } from "@/components/practice/practice-review";
+import { AskStep, DefendStep, TwistStep } from "./case-steps";
 import { card, choice, muted, primaryButton, secondaryButton } from "@/components/ui";
 
 function Meter({ label, value, shown, max, marks, pass }: { label: string; value: number; shown: string; max: number; marks: { at: number; label: string }[]; pass: boolean }) {
@@ -37,6 +38,10 @@ function Meter({ label, value, shown, max, marks, pass }: { label: string; value
 export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiOn: boolean }) {
   const [choices, setChoices] = useState<Choices>(() => defaultChoices(mission));
   const [hints, setHints] = useState(0);
+  // SA-2: a case opens one step at a time: the client's answers, the design, the twist, the defence.
+  const [asked, setAsked] = useState(!mission.case);
+  const [moveOn, setMoveOn] = useState(false);
+  const [settled, setSettled] = useState(false);
   const best = useStars().best[starKey("mission", mission.id)];
   const r = simulate(mission, choices);
   const stars = missionStars(mission, r);
@@ -48,8 +53,8 @@ export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiO
     saveStars("mission", mission.id, missionStars(mission, simulate(mission, next)));
   };
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([buildPlan(mission, choices, r)], { type: "text/markdown" }));
+  const download = (defence: Defence = {}) => {
+    const url = URL.createObjectURL(new Blob([buildPlan(mission, choices, r, defence)], { type: "text/markdown" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${mission.id}-build-plan.md`;
@@ -57,7 +62,7 @@ export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiO
     URL.revokeObjectURL(url);
   };
 
-  return (
+  const builder = (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <ol aria-label="Your system, stage by stage" className="flex min-w-0 flex-col">
         {mission.slots.map((s, i) => {
@@ -95,7 +100,7 @@ export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiO
             </p>
             <Meter label="Quality" value={r.quality} shown={`${r.quality}%`} max={100} pass={r.quality >= limits.quality} marks={[{ at: limits.quality, label: `${limits.quality}% target` }, { at: better.quality, label: `${better.quality}% for two stars` }]} />
             <Meter label="Latency" value={r.latency_ms} shown={`${(r.latency_ms / 1000).toFixed(2)} s`} max={limits.latency_ms * 1.6} pass={r.latency_ms <= limits.latency_ms} marks={[{ at: limits.latency_ms, label: `under ${(limits.latency_ms / 1000).toFixed(1)} s` }]} />
-            <Meter label="Cost per 1,000 questions" value={r.cost} shown={`$${r.cost.toFixed(2)}`} max={limits.cost * 2} pass={r.cost <= limits.cost} marks={[{ at: limits.cost, label: `under $${limits.cost}` }, { at: better.cost, label: `$${better.cost} for three stars` }]} />
+            <Meter label={`Cost per 1,000 ${mission.unit}`} value={r.cost} shown={`$${r.cost.toFixed(2)}`} max={limits.cost * 2} pass={r.cost <= limits.cost} marks={[{ at: limits.cost, label: `under $${limits.cost}` }, { at: better.cost, label: `$${better.cost} for three stars` }]} />
             {r.warnings.map((w) => (
               <p key={w} className="rounded-2xl bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
                 {w}
@@ -109,7 +114,7 @@ export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiO
             )}
           </div>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className={primaryButton} onClick={download}>
+            <button type="button" className={primaryButton} onClick={() => download()}>
               Download my build plan
             </button>
             {hints < mission.hints.length && (
@@ -128,7 +133,7 @@ export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiO
         </div>
       </aside>
 
-      {stars > 0 && (
+      {stars > 0 && !mission.case && (
         <section aria-labelledby="mission-debrief" className="flex flex-col gap-5 lg:col-span-2">
           <div className="flex flex-col gap-3">
             <h2 id="mission-debrief" className="text-h2">
@@ -139,6 +144,33 @@ export function MissionBuilder({ mission, aiOn }: { mission: BuilderMission; aiO
           <PracticeReview kind="mission" id={mission.id} aiOn={aiOn} prompt="Explain your design: why each block, what you traded away, and what you would measure first when you build it for real." />
         </section>
       )}
+    </div>
+  );
+  if (!mission.case) return builder;
+
+  const reached = (best ?? 0) > 0 || stars > 0 || moveOn;
+  return (
+    <div className="flex flex-col gap-10">
+      <AskStep brief={mission.case} onDone={() => setAsked(true)} />
+      {asked && (
+        <section aria-labelledby="case-design" className="flex flex-col gap-4">
+          <div className="max-w-3xl">
+            <h2 id="case-design" className="text-h2">
+              3. Design the system
+            </h2>
+            <p className="mt-2 leading-7">Pick one block for each part and watch the result. Try to meet every target.</p>
+          </div>
+          {builder}
+          {!reached && (
+            <button type="button" className={`${secondaryButton} self-start`} onClick={() => setMoveOn(true)}>
+              Go on with this design
+            </button>
+          )}
+        </section>
+      )}
+      {/* Once reached, the last two steps stay, even if the learner tries a design that misses the targets. */}
+      {asked && reached && <TwistStep twist={mission.case.twist} onDone={() => setSettled(true)} />}
+      {settled && <DefendStep mission={mission} expert={mission.case.expert} aiOn={aiOn} onDownload={download} />}
     </div>
   );
 }
