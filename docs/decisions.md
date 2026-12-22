@@ -1447,3 +1447,10 @@ The expert modules reach the PDF as a list of their own (`expertChecklist`), not
 - **The level label "Pro 1 to 3" is now "Advanced 1 to 3",** because "Pro" next to a lesson now means the pass.
 - **The content is parsed once, at build time** (`scripts/content-bundle.ts`), because the action runs on a server that would otherwise read and check every content file on its first request (9 seconds).
 - **The repository is public,** so the lesson files can still be read on GitHub. That is the owner's to decide; the site itself does not give them out.
+
+## 2026-12-22: A kind reminder before a pass ends (PAY-26)
+
+- **A card in the corner, not a window over the page.** The owner asked for very minimal and very kind, and a learner may be in the middle of a lesson.
+- **"I'll do it in some time" and "Remind me later" do different things:** quiet until the next day, or again in three hours.
+- **No pressure in the words:** they say when the pass ends, that it never renews by itself and that no days are lost by renewing early (true in `grant_pass`: a new pass starts at the end of the running one). A unit test keeps out words like "hurry" and "last chance".
+- **The device remembers, not the database,** so a learner on a phone and a laptop can see a day's card once on each. A renewal ends it on both.

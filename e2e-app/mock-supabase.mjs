@@ -1,7 +1,7 @@
 // APP-0: a stand-in for Supabase during the signed-in browser tests. The accounts-on test build points at
 // http://localhost:54321, so both the browser and the Next server talk to this, never to a real project.
 // It knows one learner, answers every table read with no rows, and accepts every write. PAY-23: the learner's Pro pass
-// comes from the test token's own "pass" claim ("active" or "ended"), so tests can be any learner at the same time.
+// comes from the test token's own "pass" claim ("active", "ended" or "until:<time>"), so tests can be any learner at the same time.
 import { createServer } from "node:http";
 
 import { USER } from "./learner.mjs";
@@ -19,8 +19,9 @@ function passRow(req) {
   try {
     const claims = JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1], "base64url").toString());
     if (claims.pass === "broken") return "broken";
-    const day = claims.pass === "active" ? 1 : claims.pass === "ended" ? -1 : 0;
-    return day ? [{ user_id: USER.id, plan_id: "pass_month", valid_until: new Date(Date.now() + day * 86_400_000).toISOString() }] : [];
+    const day = claims.pass === "active" ? 20 : claims.pass === "ended" ? -1 : 0;
+    const until = String(claims.pass ?? "").startsWith("until:") ? claims.pass.slice(6) : day ? new Date(Date.now() + day * 86_400_000).toISOString() : null;
+    return until ? [{ user_id: USER.id, plan_id: "pass_month", valid_until: until }] : [];
   } catch {
     return [];
   }
