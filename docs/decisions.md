@@ -1465,6 +1465,15 @@ The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson a
 - **Smaller swaps.** Cooperative bank → credit union, "1,25,000" → "125,000", PIN codes → postcodes, "Malayalam pack" → "the right language pack".
 - **Translations follow.** The Hindi, Tamil, Hinglish and Tanglish copies got the same changes (GL-1 sync rule) and pass `translations:status --check`. The check questions and the encoding glossary entry changed too. The explainer video never mentioned these scripts, so it stays.
 
+## 2026-12-22: The living roadmap map (RM-17)
+
+- **Same layout.** The owner turned down a winding road (twice) and a 3D instrument, and asked for the live layout with small additions. So every tile, colour and position stays, and the map gains connections and motion.
+- **Branches, not a new picture.** The live map had one dotted stub per group of lessons. A curve to each lesson shows what belongs to which stage, and it reads like a network, which is what the roadmap teaches.
+- **Motion is tied to the reader.** The light on the spine is a sticky element, so scrolling moves it. Pulses play once per arrival; nothing loops.
+- **No new dependency and no 3D.** The branches are one SVG per stage, measured after layout.
+- **Sample first, then every roadmap.** It was tried on AI Engineer; the owner approved it for all of them on 23 Dec.
+- **The phone relay (owner, 23 Dec: "like a relay race").** Each number is a sticky element whose track ends just above the next number, on the same line as the ring. The browser moves them, so they follow the finger with no script and run backwards on the way up. A small dot keeps a number's place while it is away.
+
 ## 2026-12-22: AI System Architect path (SA-1 to SA-6)
 
 The owner asked whether "AI system engineer" should be a course. We agreed on a career path for people with some experience, built mostly from lessons we have. The full plan is docs/plans/ai-system-architect.md.
