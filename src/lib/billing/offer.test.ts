@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OFFER, countdown, offerCovers, offerPercentFor, offerRunning, offerStage, windowEndsAt, windowOpen } from "./offer";
+import { FIRST_PASS_LINE, OFFER, countdown, offerCovers, offerPercentFor, offerRunning, offerStage, windowEndsAt, windowOpen } from "./offer";
 import { readStart, signStart } from "./offer-cookie";
 import { PLANS, money } from "./plans";
 import { discountedPaise } from "./promo";
@@ -25,9 +25,22 @@ describe("PAY-20 Christmas & New Year offer", () => {
     expect(windowOpen(start, start + 29 * min)).toBe(true);
     expect(windowOpen(start, start + 30 * min)).toBe(false);
     expect(windowOpen(start, start + 3 * 60 * min)).toBe(false);
-    expect(offerPercentFor("pass_year", "INR", start, start + 10 * min)).toBe(50);
-    expect(offerPercentFor("pass_year", "INR", start, start + 31 * min)).toBe(0);
-    expect(offerPercentFor("pass_year", "INR", null, start)).toBe(0);
+    expect(offerPercentFor("pass_year", "INR", start, start + 10 * min, true)).toBe(50);
+    expect(offerPercentFor("pass_year", "INR", start, start + 31 * min, false)).toBe(0);
+    expect(offerPercentFor("pass_year", "INR", null, start, false)).toBe(0);
+  });
+
+  it("then takes 20% off 6 months and 25% off 12 on a first pass only, with no end date (PAY-27)", () => {
+    const after = start + 30 * min;
+    expect(offerPercentFor("pass_6month", "INR", start, after, true)).toBe(20);
+    expect(offerPercentFor("pass_year", "INR", start, after, true)).toBe(25);
+    expect(offerPercentFor("pass_year", "INR", null, OFFER.endsAt + 90 * 86_400_000, true)).toBe(25);
+    expect(offerPercentFor("pass_year", "INR", start, after, false)).toBe(0);
+    expect(offerPercentFor("pass_month", "INR", start, after, true)).toBe(0);
+    expect(offerPercentFor("pass_year", "USD", start, after, true)).toBe(0);
+    expect(money(discountedPaise(PLANS.pass_6month.paise, 20), "INR")).toBe("₹1,915.20");
+    expect(money(discountedPaise(PLANS.pass_year.paise, 25), "INR")).toBe("₹3,591");
+    expect(FIRST_PASS_LINE).toBe("20% off 6 months and 25% off 12 months");
   });
 
   it("promises the home page offer only to a new device, counts down a running window and then stays quiet (PAY-22)", () => {

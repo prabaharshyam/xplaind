@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isBrowserEvent } from "@/lib/funnel";
 import { ON_SALE_PLAN_IDS, PLANS, perDay } from "./plans";
-import { makeRefCode, normaliseRefCode, referralFor } from "./referral";
+import { hasBought, makeRefCode, normaliseRefCode, referralFor } from "./referral";
 
 describe("referral codes (RF-1)", () => {
   it("normalises what people type and refuses anything else", () => {
@@ -40,6 +40,13 @@ describe("who gets the friend discount (RF-1)", () => {
     expect(await referralFor(admin("friend", 1), "abcd2345", "me")).toBeNull();
     expect(await referralFor(admin(null, 0), "abcd2345", "me")).toBeNull();
     expect(await referralFor(admin("friend", 0), undefined, "me")).toBeNull();
+  });
+});
+
+describe("who gets the first-pass price (PAY-27)", () => {
+  it("only someone with no paid pass", async () => {
+    expect(await hasBought(admin(null, 0), "me")).toBe(false);
+    expect(await hasBought(admin(null, 1), "me")).toBe(true);
   });
 });
 

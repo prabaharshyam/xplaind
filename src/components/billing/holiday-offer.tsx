@@ -11,11 +11,11 @@ import { primaryButton } from "@/components/ui";
 import { useCurrency } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
 import { APP_HINT } from "@/lib/app-frame";
-import { OFFER, countdown, offerCovers } from "@/lib/billing/offer";
+import { FIRST_PASS_LINE, OFFER, countdown, offerPercentFor } from "@/lib/billing/offer";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { discountedPaise } from "@/lib/billing/promo";
 
-export type OfferState = { running: boolean; startedAt: number | null; endsAt: number | null; open: boolean; started?: boolean };
+export type OfferState = { running: boolean; startedAt: number | null; endsAt: number | null; open: boolean; started?: boolean; firstPass?: boolean };
 
 let state: OfferState | null = null;
 let pending: Promise<OfferState | null> | null = null;
@@ -88,12 +88,14 @@ export function useOffer(load: "start" | "read" | "none" = "none"): { offer: Off
 /** Milliseconds left on the visitor's 50% price; 0 once it has ended or before it started. */
 export const msLeft = (offer: OfferState | null, now: number) => (offer?.running && offer.endsAt && now ? Math.max(0, offer.endsAt - now) : 0);
 
-/** The percentage off this pass for this visitor right now (0 when the offer does not apply). */
+/** The percentage off this pass for this visitor right now (0 when no offer applies). `left` is 0 on the first-pass price (PAY-27). */
 export function useOfferPercent(planId: PlanId): { percent: number; left: number } {
   const { offer, now } = useOffer();
   const currency = useCurrency();
   const left = msLeft(offer, now);
-  return { percent: offerCovers(planId, currency) && left > 0 ? OFFER.percentOff : 0, left };
+  // Until the clock has ticked once, a running window cannot be told from an ended one.
+  if (!offer || (offer.endsAt && !now)) return { percent: 0, left };
+  return { percent: offerPercentFor(planId, currency, left ? offer.startedAt : null, now, offer.firstPass === true), left };
 }
 
 /** "₹6.6": the price per day of a discounted pass. */
@@ -106,13 +108,25 @@ const endsClock = (endsAt: number) => new Date(endsAt).toLocaleTimeString(undefi
 
 // ------------------------------------------------------------------------------------------------ pricing page --
 
-/** Above the passes on /pricing: opens the visitor's window and says how long their holiday price lasts. */
+/** Above the passes on /pricing: opens the visitor's window and says how long their holiday price lasts; after that, the first-pass price (PAY-27). */
 export function OfferStrip() {
   const currency = useCurrency();
   const { offer, now } = useOffer(currency === "INR" ? "start" : "none");
   if (currency !== "INR") return null;
-  if (!offer?.running || !offer.endsAt || !now) return null;
+  if (!offer || (offer.endsAt && !now)) return null;
   const left = msLeft(offer, now);
+  if (!left && offer.firstPass) {
+    return (
+      <div className="mb-6 rounded-3xl bg-brass-300 p-5 text-brand-950 md:px-7">
+        <p className="text-2xl leading-8 font-semibold tracking-tight text-balance md:text-3xl">{FIRST_PASS_LINE}</p>
+        <p className="mt-1 leading-6">
+          {offer.endsAt && `Your ${OFFER.percentOff}% price ended at ${endsClock(offer.endsAt)}. `}
+          This price is for your first Pro pass.
+        </p>
+      </div>
+    );
+  }
+  if (!offer.endsAt) return null;
   if (!left) {
     return (
       <p className="mb-6 rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-6 text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800">
@@ -128,7 +142,7 @@ export function OfferStrip() {
           <p className="shrink-0 text-5xl leading-none font-semibold tracking-[-0.05em] md:text-7xl">{OFFER.percentOff}% off</p>
           <div>
             <p className="text-lg leading-7 font-semibold md:text-xl">{last ? "Last few minutes at half price" : "6 and 12 months of Pro, at half price"}</p>
-            <p className="mt-0.5 max-w-md leading-6">You get this price once. When the timer ends, the passes go back to full price.</p>
+            <p className="mt-0.5 max-w-md leading-6">You get this price once. {offer.firstPass ? `When the timer ends, your first pass is ${FIRST_PASS_LINE}.` : "When the timer ends, the passes go back to full price."}</p>
           </div>
         </div>
         <OfferTimer left={left} label="Your price ends in" endsAt={offer.endsAt} />
@@ -153,14 +167,14 @@ export function OfferTimer({ left, label, endsAt }: { left: number; label: strin
   );
 }
 
-/** PAY-22: the lowest price per day for the pricing hero, at half price while the visitor's window is open. */
+/** PAY-22: the lowest price per day for the pricing hero, at the visitor's offer price when they have one. */
 export function LowestPerDay() {
   const p = PLANS.pass_year;
   const { percent } = useOfferPercent("pass_year");
   return percent ? <>{perDayOf(discountedPaise(p.paise, percent), p.days)}</> : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />;
 }
 
-/** A pass's price block on /pricing, with the holiday price while the visitor's window is open. */
+/** A pass's price block on /pricing, with the visitor's offer price when they have one. */
 export function PlanPrice({ planId }: { planId: PlanId }) {
   const p = PLANS[planId];
   const { percent, left } = useOfferPercent(planId);
@@ -174,7 +188,7 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
         {percent > 0 && (
           <p className="text-lg text-zinc-600 dark:text-zinc-400">
             <s>{money(p.paise, "INR")}</s>
-            <span className="sr-only"> before the holiday offer</span>
+            <span className="sr-only"> before the offer</span>
           </p>
         )}
       </div>
@@ -187,10 +201,12 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
       </p>
       {percent > 0 && (
         <p className="mt-3 inline-flex flex-wrap gap-x-1.5 rounded-2xl bg-brass-300 px-3 py-1.5 text-sm font-semibold text-brand-950">
-          <span>{percent}% off: save {money(p.paise - half, "INR")}.</span>
-          <span>
-            Ends in <span className="tabular-nums">{countdown(left)}</span>
-          </span>
+          <span>{percent}% off{left ? "" : " your first pass"}: save {money(p.paise - half, "INR")}.</span>
+          {left > 0 && (
+            <span>
+              Ends in <span className="tabular-nums">{countdown(left)}</span>
+            </span>
+          )}
         </p>
       )}
     </>
@@ -357,7 +373,7 @@ export function OfferPopup() {
             </>
           ) : (
             <p className="rounded-2xl bg-white px-4 py-3 text-sm leading-6 text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800">
-              Your 30-minute holiday price has ended. Pro passes are still here at their full price.
+              Your 30-minute price has ended. Your first pass is still {FIRST_PASS_LINE}.
             </p>
           )}
 

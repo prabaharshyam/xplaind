@@ -18,6 +18,14 @@ export const OFFER = {
   endsLabel: "7 January 2027",
 } as const;
 
+/**
+ * PAY-27 (2026-12-23, owner): once a visitor's 30 minutes are over, their first pass is still 20% off for 6 months and
+ * 25% off for 12. For anyone who has never had a paid pass; it has no end date.
+ */
+export const FIRST_PASS = { id: "firstpass", name: "First pass offer", percentOff: { pass_6month: 20, pass_year: 25 } as Partial<Record<PlanId, number>> } as const;
+/** The same words wherever the offer is named. */
+export const FIRST_PASS_LINE = `${FIRST_PASS.percentOff.pass_6month}% off 6 months and ${FIRST_PASS.percentOff.pass_year}% off 12 months`;
+
 /** The holiday offer as a whole is still running. Pure. */
 export const offerRunning = (nowMs: number): boolean => nowMs < OFFER.endsAt;
 
@@ -31,9 +39,15 @@ export const windowOpen = (startMs: number | null | undefined, nowMs: number): b
 /** The offer covers this pass in this currency. GL-2: dollar prices keep their own price, so rupees only. Pure. */
 export const offerCovers = (planId: PlanId, currency: Currency): boolean => currency === "INR" && OFFER.planIds.includes(planId);
 
-/** The percentage off this pass for a visitor whose window started at `startMs` (0 when it does not apply). Pure. */
-export const offerPercentFor = (planId: PlanId, currency: Currency, startMs: number | null | undefined, nowMs: number): number =>
-  offerCovers(planId, currency) && windowOpen(startMs, nowMs) ? OFFER.percentOff : 0;
+/**
+ * The percentage off this pass: half price while the visitor's window (from `startMs`) is open, then the first-pass
+ * offer if they have never bought (`firstPass`), else 0. Never both. Pure.
+ */
+export const offerPercentFor = (planId: PlanId, currency: Currency, startMs: number | null | undefined, nowMs: number, firstPass: boolean): number => {
+  if (!offerCovers(planId, currency)) return 0;
+  if (windowOpen(startMs, nowMs)) return OFFER.percentOff;
+  return firstPass ? (FIRST_PASS.percentOff[planId] ?? 0) : 0;
+};
 
 /** PAY-22: what the home page may say to this device. "new": never offered, so it can be promised; "live": counting down. */
 export type OfferStage = "new" | "live" | "over";
