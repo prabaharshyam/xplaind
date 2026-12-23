@@ -5,8 +5,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RazorpayConfig } from "./config";
 import type { Confirmed } from "./confirm";
-import { PLANS, isCurrency, isPlanId, priceMinor, type Currency, type PlanId } from "./plans";
-import { discountedPaise } from "./promo";
+import { isCurrency, isPlanId, type Currency, type PlanId } from "./plans";
+import { passMinor } from "./offer";
 
 const API = "https://api.razorpay.com/v1";
 /** Razorpay rejects orders below ₹1 (or $1): 100 of the smallest unit in both currencies we use. */
@@ -104,7 +104,7 @@ export async function confirmRazorpay(
   // The amount must be the plan's price after the order's own discount (PAY-9), and match our row.
   // GL-2: and in the currency the order was made in (rows from before GL-2 have none: rupees).
   const currency: Currency = isCurrency(row.currency) ? row.currency : "INR";
-  const expected = discountedPaise(priceMinor(PLANS[row.plan_id as PlanId], currency), Number(row.discount_percent ?? 0));
+  const expected = passMinor(row.plan_id as PlanId, currency, Number(row.discount_percent ?? 0));
   if (order.data.currency !== currency || order.data.amount !== row.amount_paise || order.data.amount !== expected) return { result: "unknown", orderId: ours };
 
   let payment: RazorpayPayment | undefined;

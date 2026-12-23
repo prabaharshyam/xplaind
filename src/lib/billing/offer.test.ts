@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_PASS_LINE, OFFER, countdown, offerCovers, offerPercentFor, offerRunning, offerStage, windowEndsAt, windowOpen } from "./offer";
+import { FIRST_PASS_LINE, OFFER, countdown, offerCovers, offerPercentFor, offerRunning, offerStage, passMinor, windowEndsAt, windowOpen } from "./offer";
 import { readStart, signStart } from "./offer-cookie";
 import { PLANS, money } from "./plans";
 import { discountedPaise } from "./promo";
@@ -38,8 +38,11 @@ describe("PAY-20 Christmas & New Year offer", () => {
     expect(offerPercentFor("pass_year", "INR", start, after, false)).toBe(0);
     expect(offerPercentFor("pass_month", "INR", start, after, true)).toBe(0);
     expect(offerPercentFor("pass_year", "USD", start, after, true)).toBe(0);
-    expect(money(discountedPaise(PLANS.pass_6month.paise, 20), "INR")).toBe("₹1,915.20");
-    expect(money(discountedPaise(PLANS.pass_year.paise, 25), "INR")).toBe("₹3,591");
+    expect(money(passMinor("pass_6month", "INR", 20), "INR")).toBe("₹1,899");
+    expect(money(passMinor("pass_year", "INR", 25), "INR")).toBe("₹3,591");
+    expect(passMinor("pass_6month", "INR", 50)).toBe(119_700);
+    expect(passMinor("pass_6month", "INR", 0)).toBe(239_400);
+    expect(passMinor("pass_6month", "USD", 20)).toBe(3_920);
     expect(FIRST_PASS_LINE).toBe("20% off 6 months and 25% off 12 months");
   });
 

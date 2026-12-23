@@ -3,7 +3,8 @@
 // timer is real: the server prices every order from the visitor's signed start time (offer-cookie.ts), so the
 // 50% price ends for that visitor when their 30 minutes end, and a reload never restarts it (India's 2023 dark
 // pattern guidelines ban false urgency). Pure, so the pop-up, the pricing page, the order routes and tests share it.
-import type { Currency, PlanId } from "./plans";
+import { type Currency, PLANS, type PlanId, priceMinor } from "./plans";
+import { discountedPaise } from "./promo";
 
 export const OFFER = {
   id: "holiday27",
@@ -23,6 +24,8 @@ export const OFFER = {
  * 25% off for 12. For anyone who has never had a paid pass; it has no end date.
  */
 export const FIRST_PASS = { id: "firstpass", name: "First pass offer", percentOff: { pass_6month: 20, pass_year: 25 } as Partial<Record<PlanId, number>> } as const;
+/** The owner's round price where the exact percentage is not one (23 Dec): ₹1,899, a little more than 20% off. */
+const ROUND_PAISE: Partial<Record<PlanId, number>> = { pass_6month: 189_900 };
 /** The same words wherever the offer is named. */
 export const FIRST_PASS_LINE = `${FIRST_PASS.percentOff.pass_6month}% off 6 months and ${FIRST_PASS.percentOff.pass_year}% off 12 months`;
 
@@ -48,6 +51,11 @@ export const offerPercentFor = (planId: PlanId, currency: Currency, startMs: num
   if (windowOpen(startMs, nowMs)) return OFFER.percentOff;
   return firstPass ? (FIRST_PASS.percentOff[planId] ?? 0) : 0;
 };
+
+/** What a pass costs at this percentage off, in the currency's smallest unit. The page, the orders and the payment check all use this. Pure. */
+export const passMinor = (planId: PlanId, currency: Currency, percentOff: number): number =>
+  (currency === "INR" && percentOff > 0 && percentOff === FIRST_PASS.percentOff[planId] ? ROUND_PAISE[planId] : undefined) ??
+  discountedPaise(priceMinor(PLANS[planId], currency), percentOff);
 
 /** PAY-22: what the home page may say to this device. "new": never offered, so it can be promised; "live": counting down. */
 export type OfferStage = "new" | "live" | "over";

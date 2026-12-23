@@ -46,6 +46,12 @@ describe("confirmOrder (PAY-3)", () => {
     expect(await confirmOrder(b.client, config, "xp_test_0001")).toBe("unknown");
   });
 
+  it("grants the 6-month first pass at its round ₹1,899 (PAY-27)", async () => {
+    cashfree({ order_status: "PAID", order_amount: 1899, order_currency: "INR" });
+    const a = admin({ plan_id: "pass_6month", amount_paise: 189_900, discount_percent: 20, status: "created", environment: "sandbox" });
+    expect(await confirmOrder(a.client, config, "xp_test_0001")).toBe("granted");
+  });
+
   it("grants nothing when the amount or currency is wrong", async () => {
     for (const order of [
       { order_status: "PAID", order_amount: 1, order_currency: "INR" },

@@ -25,7 +25,7 @@ test("once the 30 minutes are over, a first-time buyer sees and gets 20% and 25%
   await startedAgo(page, 31);
   await page.goto("/pricing");
   await expect(passes(page).getByText("20% off 6 months and 25% off 12 months")).toBeVisible();
-  await expect(price(page, "₹1,915.20")).toBeVisible();
+  await expect(price(page, "₹1,899")).toBeVisible();
   await expect(price(page, "₹3,591")).toBeVisible();
   await expect(price(page, "₹399")).toBeVisible();
   await expect(passes(page).getByRole("timer")).toHaveCount(0);
@@ -33,6 +33,7 @@ test("once the 30 minutes are over, a first-time buyer sees and gets 20% and 25%
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
   if (process.env.SHOTS) await passes(page).screenshot({ path: `test-results/shots/first-pass-${page.viewportSize()!.width}.png` });
+  await expect(page.getByRole("button", { name: /^Claim 20% off.*Level Up pass, 6 months, ₹1,899$/ })).toBeVisible();
   await page.getByRole("button", { name: /^Claim 25% off/ }).click();
   const pay = page.getByRole("dialog", { name: "Mastery pass, 12 months" });
   await expect(pay.getByText("First pass offer (25% off)")).toBeVisible();

@@ -6,14 +6,14 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, ON_SALE_PLAN_IDS, newOrderId, priceMinor } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { requestCurrency } from "@/lib/billing/currency";
 import { cookies } from "next/headers";
-import { checkPromo, discountedPaise } from "@/lib/billing/promo";
+import { checkPromo } from "@/lib/billing/promo";
 import { REF_COOKIE, REF_PERCENT, hasBought, referralFor } from "@/lib/billing/referral";
 import { bump } from "@/lib/funnel";
 import { createRazorpayOrder, MIN_PAISE } from "@/lib/billing/razorpay";
-import { FIRST_PASS, OFFER, offerPercentFor, windowOpen } from "@/lib/billing/offer";
+import { FIRST_PASS, OFFER, offerPercentFor, passMinor, windowOpen } from "@/lib/billing/offer";
 import { OFFER_COOKIE, readStart } from "@/lib/billing/offer-cookie";
 
 const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), agree: z.literal(true), promo: z.string().max(40).optional(), offer: z.union([z.number().int(), z.boolean()]).optional() });
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   // the lower price and the learner who shared still gets their days.
   const ref = promo || (offerOff && holiday) ? null : await referralFor(session.admin, jar.get(REF_COOKIE)?.value, session.user.id);
   const percentOff = offerOff || (promo?.percentOff ?? (ref ? REF_PERCENT : 0));
-  const amount = discountedPaise(priceMinor(plan, currency), percentOff);
+  const amount = passMinor(plan.id, currency, percentOff);
   if (amount > 0 && amount < MIN_PAISE) return problem(400, "That amount is too small to pay online.");
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));
   const { error } = await session.admin.from("payments").insert({

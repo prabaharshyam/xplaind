@@ -1502,6 +1502,6 @@ After the files lesson, the owner asked to check the other lessons. A search fou
 - **What the owner asked.** 50% for the first 30 minutes, then 20% off 6 months and 25% off 12 months for first-time Pro buyers.
 - **First-time means no paid pass on the account,** the same rule as a friend's discount (RF-1). A pass started with a 100% promo code counts as bought. The 30-minute half price keeps its own rule (a new window per visitor, PAY-20).
 - **No end date.** The owner gave none, so it does not stop with the holiday offer on 7 January 2027. To end or change it, edit `FIRST_PASS` in `src/lib/billing/offer.ts`.
-- **Exact percentages.** 20% off ₹2,394 is ₹1,915.20. It is not rounded, so the page's "20% off" is true to the paisa.
+- **₹1,899, not ₹1,915.20.** An exact 20% off ₹2,394 is ₹1,915.20; the owner chose a round ₹1,899, a little more than 20% off, so the label stays true. `passMinor` in `offer.ts` is the one place that prices a pass after a discount: the page, both order routes and both payment checks use it, because a check that disagreed would take the money and grant nothing.
 - **Referrals keep paying.** An offer replaces the friend's 10%. With an offer that never ends, dropping the referral as the holiday offer does would have ended the sharer's 7 days on the longer passes, so the referral is still recorded.
 - **"Full price" lines changed.** The strip and the pop-up said passes go back to full price after the timer. For a first-time buyer that is no longer true, so they now name the next price.

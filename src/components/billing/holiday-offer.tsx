@@ -11,7 +11,7 @@ import { primaryButton } from "@/components/ui";
 import { useCurrency } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
 import { APP_HINT } from "@/lib/app-frame";
-import { FIRST_PASS_LINE, OFFER, countdown, offerPercentFor } from "@/lib/billing/offer";
+import { FIRST_PASS_LINE, OFFER, countdown, offerPercentFor, passMinor } from "@/lib/billing/offer";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { discountedPaise } from "@/lib/billing/promo";
 
@@ -171,14 +171,14 @@ export function OfferTimer({ left, label, endsAt }: { left: number; label: strin
 export function LowestPerDay() {
   const p = PLANS.pass_year;
   const { percent } = useOfferPercent("pass_year");
-  return percent ? <>{perDayOf(discountedPaise(p.paise, percent), p.days)}</> : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />;
+  return percent ? <>{perDayOf(passMinor("pass_year", "INR", percent), p.days)}</> : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />;
 }
 
 /** A pass's price block on /pricing, with the visitor's offer price when they have one. */
 export function PlanPrice({ planId }: { planId: PlanId }) {
   const p = PLANS[planId];
   const { percent, left } = useOfferPercent(planId);
-  const half = discountedPaise(p.paise, percent);
+  const half = passMinor(planId, "INR", percent);
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

@@ -10,8 +10,7 @@ import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { useCurrency } from "@/components/billing/currency";
 import { refreshOffer, useOfferPercent } from "@/components/billing/holiday-offer";
-import { FIRST_PASS, OFFER, offerCovers } from "@/lib/billing/offer";
-import { discountedPaise } from "@/lib/billing/promo";
+import { FIRST_PASS, OFFER, offerCovers, passMinor } from "@/lib/billing/offer";
 
 type CashfreeCheckout = { checkout: (o: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
@@ -94,7 +93,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // server prices the order from the same signed start time, and refuses an order whose price has changed.
   const { percent: offerOff, left: offerLeft } = useOfferPercent(planId);
   const base = priceMinor(plan, currency);
-  const full = offerOff ? discountedPaise(base, offerOff) : base;
+  const full = passMinor(planId, currency, offerOff);
   const price = money(full, currency);
   const friendPrice = friendOff && !offerOff ? money(Math.round((full * (100 - friendOff)) / 100), currency) : null;
   const toPay = promo ? (promo.amount === 0 ? "Free" : money(promo.amount, currency)) : (friendPrice ?? price);

@@ -9,9 +9,8 @@ import { paymentsConfig, proOpen } from "@/lib/billing/config";
 import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { siteUrl } from "@/lib/site";
 import { cookies } from "next/headers";
-import { offerPercentFor } from "@/lib/billing/offer";
+import { offerPercentFor, passMinor } from "@/lib/billing/offer";
 import { OFFER_COOKIE, readStart } from "@/lib/billing/offer-cookie";
-import { discountedPaise } from "@/lib/billing/promo";
 import { hasBought } from "@/lib/billing/referral";
 
 const Body = z.strictObject({
@@ -37,7 +36,7 @@ export async function POST(request: Request) {
   const plan = PLANS[parsed.data.planId];
   // PAY-20: the holiday offer from the visitor's signed start time, then PAY-27's first-pass offer (Cashfree sells in rupees only).
   const offerOff = offerPercentFor(plan.id, "INR", readStart((await cookies()).get(OFFER_COOKIE)?.value), Date.now(), !(await hasBought(session.client, session.user.id)));
-  const amount = discountedPaise(plan.paise, offerOff);
+  const amount = passMinor(plan.id, "INR", offerOff);
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));
   const { error } = await session.admin.from("payments").insert({
     order_id: orderId,
