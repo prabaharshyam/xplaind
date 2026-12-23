@@ -42,7 +42,7 @@ import {
 import { tagLabel } from "@/lib/text";
 import { ProTag } from "@/components/pro-tag";
 import { DownloadChecklist } from "./download-checklist";
-import { Branches, Spine } from "./live-map";
+import { Branches, Runner, Spine } from "./live-map";
 import { themeOf } from "@/lib/themes";
 import { RoadmapStart } from "./roadmap-start";
 import { RoadmapGate, useRoadmapLocked } from "./roadmap-gate";
@@ -234,7 +234,7 @@ export function RoadmapView({
         {header}
         <Legend />
         {first && (
-          <ol className="relative flex flex-col gap-12">
+          <ol className={`relative flex flex-col gap-12 ${live ? "max-md:pt-16" : ""}`}>
             {live && <Spine to={null} />}
             <Section
               live={live}
@@ -318,7 +318,7 @@ export function RoadmapView({
             onHideFinished={setHideFinished}
           />
           <Legend />
-          <ol className="relative flex flex-col gap-12">
+          <ol className={`relative flex flex-col gap-12 ${live ? "max-md:pt-16" : ""}`}>
             {live ? (
               <Spine to={reached} />
             ) : (
@@ -701,18 +701,21 @@ function Section({
     <li
       id={sectionAnchor(section.id)}
       aria-labelledby={headingId}
-      className="relative scroll-mt-48 lg:scroll-mt-40"
+      className="group/stage relative scroll-mt-48 lg:scroll-mt-40"
     >
+      {live && <Runner code={section.code} badge={colour.badge} />}
       <div className="relative grid gap-4 pl-12 md:grid-cols-[minmax(0,1fr)_minmax(13rem,16rem)_minmax(0,1fr)] md:items-center md:gap-0 md:pl-0">
         {live && <Branches line={colour.line} trace={colour.trace} finished={finished / written.length} />}
         {/* the milestone on the spine */}
         <div className="relative md:col-start-2 md:row-start-1 md:px-6">
-          <span
-            aria-hidden="true"
-            className={`absolute top-3 -left-12 z-10 grid size-8 place-items-center rounded-full text-xs font-bold text-white ring-4 ring-white md:hidden dark:ring-zinc-950 ${colour.badge}`}
-          >
-            {section.code}
-          </span>
+          {!live && (
+            <span
+              aria-hidden="true"
+              className={`absolute top-3 -left-12 z-10 grid size-8 place-items-center rounded-full text-xs font-bold text-white ring-4 ring-white md:hidden dark:ring-zinc-950 ${colour.badge}`}
+            >
+              {section.code}
+            </span>
+          )}
           <div
             data-hub={live ? "" : undefined}
             className={`relative z-10 rounded-2xl px-4 py-3 text-center ring-2 ${colour.node}`}

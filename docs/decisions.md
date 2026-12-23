@@ -1472,3 +1472,4 @@ The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson a
 - **Motion is tied to the reader.** The light on the spine is a sticky element, so scrolling moves it. Pulses play once per arrival; nothing loops.
 - **No new dependency and no 3D.** The branches are one SVG per stage, measured after layout.
 - **Sample only.** `LIVE_SAMPLE` in `roadmap-view.tsx` limits it to AI Engineer until the owner decides.
+- **The phone relay (owner, 23 Dec: "like a relay race").** Each number is a sticky element whose track ends just above the next number, on the same line as the ring. The browser moves them, so they follow the finger with no script and run backwards on the way up. A small dot keeps a number's place while it is away.

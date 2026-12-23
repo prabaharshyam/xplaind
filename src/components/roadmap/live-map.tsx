@@ -114,7 +114,8 @@ export function Branches({ line, trace, finished }: { line: string; trace: strin
 
 /**
  * The spine: dashes for the way ahead, a solid line as far as the learner has come (`to`, a stage's element id), and a
- * light that follows the scroll. The light is a sticky element, so it needs no script.
+ * light that follows the scroll. The light is a sticky element, so it needs no script. On a phone the light is a ring, and
+ * the stage numbers run a relay with it (`Runner`).
  */
 export function Spine({ to }: { to: string | null }) {
   const [height, setHeight] = useState(0);
@@ -131,13 +132,28 @@ export function Spine({ to }: { to: string | null }) {
     return () => ro.disconnect();
   }, [to]);
   return (
-    <span aria-hidden="true" className="absolute top-2 bottom-2 left-4 w-0 md:left-1/2">
+    <span aria-hidden="true" className="absolute top-2 bottom-2 left-4 w-0 max-md:bottom-4 max-md:[clip-path:inset(-22px_-40px)] md:left-1/2">
       <span className="absolute inset-y-0 -left-px border-l-2 border-dashed border-brand-300 dark:border-brand-800" />
       <span className="absolute top-0 -left-[1.5px] w-[3px] rounded-full bg-brand-700 transition-[height] duration-1000 ease-out motion-reduce:transition-none dark:bg-brand-400" style={{ height: to ? height : 0 }} />
-      <span className="rm-light sticky top-[calc(55vh-9rem)] block h-36 w-0 motion-reduce:hidden print:hidden">
-        <span className="absolute inset-y-0 -left-[2px] w-1 rounded-full bg-linear-to-b from-transparent to-brand-400 dark:to-brand-300" />
-        <span className="absolute -bottom-1.5 -left-1.5 size-3 rounded-full bg-white ring-[3px] ring-brand-500 dark:bg-brand-950 dark:ring-brand-300" />
+      <span className="rm-light sticky top-[55vh] block h-0 w-0 motion-reduce:hidden md:top-[calc(55vh-9rem)] md:h-36 print:hidden">
+        <span className="absolute bottom-0 -left-[2px] h-36 w-1 rounded-full bg-linear-to-b from-transparent to-brand-400 dark:to-brand-300" />
+        <span className="absolute -bottom-[22px] -left-[22px] size-11 rounded-full border-[2.5px] border-brand-500 bg-background md:-bottom-1.5 md:-left-1.5 md:size-3 md:border-0 md:bg-white md:ring-[3px] md:ring-brand-500 dark:border-brand-300 dark:md:bg-brand-950 dark:md:ring-brand-300" />
       </span>
+    </span>
+  );
+}
+
+/**
+ * A stage's number on a phone. It waits beside its stage until the ring on the spine reaches it, rides down with the ring,
+ * and stops just above the next number, which the ring then picks up. Its track runs from its own place to there: 12 px
+ * into this stage, and 56 px past its end (the 48 px gap between stages, 12 px in, less a 4 px space). Sticky, so it
+ * follows the finger exactly and runs backwards on the way up. Under reduced motion it stays in its place.
+ */
+export function Runner({ code, badge }: { code: string; badge: string }) {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute top-3 -bottom-14 left-0 z-10 w-8 group-last/stage:bottom-0 md:hidden">
+      <span className={`absolute top-2.5 left-2.5 size-3 rounded-full ring-4 ring-background ${badge}`} />
+      <span data-runner className={`top-[calc(55vh-1rem)] grid size-8 place-items-center rounded-full text-xs font-bold text-white ring-4 ring-background motion-safe:sticky ${badge}`}>{code}</span>
     </span>
   );
 }
