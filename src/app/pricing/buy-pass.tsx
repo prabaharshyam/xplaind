@@ -10,8 +10,7 @@ import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { useCurrency } from "@/components/billing/currency";
 import { refreshOffer, useOfferPercent } from "@/components/billing/holiday-offer";
-import { OFFER, offerCovers } from "@/lib/billing/offer";
-import { discountedPaise } from "@/lib/billing/promo";
+import { FIRST_PASS, OFFER, offerCovers, passMinor } from "@/lib/billing/offer";
 
 type CashfreeCheckout = { checkout: (o: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
@@ -90,11 +89,11 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
   const currency = useCurrency();
   const plan = PLANS[planId];
-  // PAY-20: during the visitor's 30-minute holiday window the 6-month and 12-month passes are half price. The
+  // PAY-20: during the visitor's 30-minute holiday window the 6-month and 12-month passes are half price; PAY-27: then 20% and 25% off a first pass. The
   // server prices the order from the same signed start time, and refuses an order whose price has changed.
-  const { percent: offerOff } = useOfferPercent(planId);
+  const { percent: offerOff, left: offerLeft } = useOfferPercent(planId);
   const base = priceMinor(plan, currency);
-  const full = offerOff ? discountedPaise(base, offerOff) : base;
+  const full = passMinor(planId, currency, offerOff);
   const price = money(full, currency);
   const friendPrice = friendOff && !offerOff ? money(Math.round((full * (100 - friendOff)) / 100), currency) : null;
   const toPay = promo ? (promo.amount === 0 ? "Free" : money(promo.amount, currency)) : (friendPrice ?? price);
@@ -157,7 +156,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   };
 
   const payRazorpay = async () => {
-    const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}), ...(offerCovers(planId, currency) ? { offer: offerOff > 0 } : {}) }) });
+    const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}), ...(offerCovers(planId, currency) ? { offer: offerOff } : {}) }) });
     // PAY-20: the holiday price changed between showing it and paying (the 30 minutes ran out): show the new price.
     if (res.status === 409) {
       await refreshOffer();
@@ -306,7 +305,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
                   <span className="tabular-nums">{money(offerOff ? base : full, currency)}</span>
                 </p>
                 <p className="flex justify-between gap-4 text-teal-800 dark:text-teal-300">
-                  <span>{offerOff ? `${OFFER.name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
+                  <span>{offerOff ? `${(offerLeft ? OFFER : FIRST_PASS).name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
                   <span className="tabular-nums">−{money(savedPaise, currency)}</span>
                 </p>
               </>

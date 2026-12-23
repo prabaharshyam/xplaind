@@ -129,6 +129,15 @@ describe("confirmRazorpay (RZ-1)", () => {
     expect(wrong.rpc).not.toHaveBeenCalled();
   });
 
+  it("grants the 6-month first pass at its round ₹1,899, and not at the exact 20% (PAY-27)", async () => {
+    const paid = async (amount: number) => {
+      razorpay({ ...order, amount }, { ...captured, amount });
+      return (await confirmRazorpay(admin({ ...row, plan_id: "pass_6month", amount_paise: amount, discount_percent: 20 }).client, config, "order_ABC123", "pay_XYZ789")).result;
+    };
+    expect(await paid(189_900)).toBe("granted");
+    expect(await paid(191_520)).toBe("unknown");
+  });
+
   it("reports failed payments, and does not grant twice", async () => {
     razorpay(order, { ...captured, status: "failed" });
     expect((await confirmRazorpay(admin(row).client, config, "order_ABC123", "pay_XYZ789")).result).toBe("failed");

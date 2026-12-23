@@ -1,10 +1,14 @@
 // PAY-20: the visitor's 30-minute window on the Christmas & New Year offer. GET only reads it; POST starts it the
 // first time the offer is shown (the pop-up or the pricing page) and never moves a start that already exists, so a
 // reload, a second tab or a new pop-up keeps the same end time. The order routes price from the same cookie.
+// PAY-27: `firstPass` says whether the first-pass price applies once the window is over; signed out counts as yes, and
+// the order checks again after sign-in.
 import { cookies } from "next/headers";
-import { json } from "@/lib/account/http";
+import { json, requireSession } from "@/lib/account/http";
+import { proOpen } from "@/lib/billing/config";
 import { OFFER, offerRunning, windowEndsAt, windowOpen } from "@/lib/billing/offer";
 import { OFFER_COOKIE, offerSignable, readStart, signStart } from "@/lib/billing/offer-cookie";
+import { hasBought } from "@/lib/billing/referral";
 
 type State = { running: boolean; startedAt: number | null; endsAt: number | null; open: boolean; started?: boolean };
 
@@ -13,8 +17,14 @@ function state(start: number | null, now: number): State {
   return { running: true, startedAt: start, endsAt: start === null ? null : windowEndsAt(start), open: windowOpen(start, now) };
 }
 
-function reply(body: State) {
-  const res = json(body);
+async function firstPass(): Promise<boolean> {
+  if (!proOpen()) return false;
+  const session = await requireSession();
+  return session instanceof Response || !(await hasBought(session.client, session.user.id));
+}
+
+async function reply(body: State) {
+  const res = json({ ...body, firstPass: await firstPass() });
   res.headers.set("Cache-Control", "private, no-store");
   return res;
 }

@@ -34,6 +34,13 @@ export async function ownRefCode(admin: SupabaseClient, userId: string, random: 
   return null;
 }
 
+/** Whether this learner has ever had a paid pass; a first-pass price is only for those who have not (RF-1, PAY-27).
+ *  With the learner's own session or the service role. */
+export async function hasBought(db: SupabaseClient, userId: string): Promise<boolean> {
+  const { count } = await db.from("payments").select("order_id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "paid");
+  return (count ?? 0) > 0;
+}
+
 /**
  * Whether this buyer gets the friend discount, and whose code it was: the code must exist, belong to
  * someone else, and the buyer must never have paid for a pass before. Service role.
@@ -43,7 +50,6 @@ export async function referralFor(admin: SupabaseClient, rawCode: unknown, buyer
   if (!code) return null;
   const { data: owner } = await admin.from("referral_codes").select("user_id").eq("code", code).maybeSingle();
   if (!owner || owner.user_id === buyerId) return null;
-  const { count } = await admin.from("payments").select("order_id", { count: "exact", head: true }).eq("user_id", buyerId).eq("status", "paid");
-  if ((count ?? 0) > 0) return null;
+  if (await hasBought(admin, buyerId)) return null;
   return { referrer: owner.user_id };
 }

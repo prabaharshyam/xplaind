@@ -42,7 +42,11 @@ createServer((req, res) => {
   if (p.startsWith("/auth/v1/")) return send(200, {});
   if (p.startsWith("/rest/v1/rpc/")) return send(200, null);
   if (p.startsWith("/rest/v1/")) {
+    // PAY-27: a learner with a pass, running or ended, has bought before.
+    if (req.method === "HEAD" && p === "/rest/v1/payments") return send(200, undefined, { "content-range": `*/${passRow(req).length ? 1 : 0}` });
     if (req.method === "HEAD") return send(200, undefined, { "content-range": "*/0" });
+    // The server's own key asks whether the learner has a profile, before an order.
+    if (req.method === "GET" && p === "/rest/v1/profiles" && req.headers.authorization === "Bearer test") return send(200, [{ id: USER.id }]);
     if (req.method === "GET" && p === "/rest/v1/entitlements") {
       const rows = passRow(req);
       return rows === "broken" ? send(500, { message: "down", code: "XX000", details: "", hint: null }) : send(200, rows);

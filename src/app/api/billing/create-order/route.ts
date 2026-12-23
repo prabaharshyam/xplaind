@@ -6,17 +6,17 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, ON_SALE_PLAN_IDS, newOrderId, priceMinor } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { requestCurrency } from "@/lib/billing/currency";
 import { cookies } from "next/headers";
-import { checkPromo, discountedPaise } from "@/lib/billing/promo";
-import { REF_COOKIE, REF_PERCENT, referralFor } from "@/lib/billing/referral";
+import { checkPromo } from "@/lib/billing/promo";
+import { REF_COOKIE, REF_PERCENT, hasBought, referralFor } from "@/lib/billing/referral";
 import { bump } from "@/lib/funnel";
 import { createRazorpayOrder, MIN_PAISE } from "@/lib/billing/razorpay";
-import { OFFER, offerCovers, offerPercentFor } from "@/lib/billing/offer";
+import { FIRST_PASS, OFFER, offerPercentFor, passMinor, windowOpen } from "@/lib/billing/offer";
 import { OFFER_COOKIE, readStart } from "@/lib/billing/offer-cookie";
 
-const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), agree: z.literal(true), promo: z.string().max(40).optional(), offer: z.boolean().optional() });
+const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), agree: z.literal(true), promo: z.string().max(40).optional(), offer: z.union([z.number().int(), z.boolean()]).optional() });
 
 export async function POST(request: Request) {
   const config = razorpayConfig();
@@ -36,13 +36,19 @@ export async function POST(request: Request) {
   const jar = await cookies();
   // GL-2: the currency comes from the visitor's country on the server, never from the browser.
   const currency = await requestCurrency();
-  // PAY-20: the holiday offer, priced from the visitor's signed start time. If the price the learner saw no longer
-  // holds (their 30 minutes ran out while the window was open), say so before any order exists.
-  const offerOff = offerPercentFor(plan.id, currency, readStart(jar.get(OFFER_COOKIE)?.value), Date.now());
-  if (parsed.data.offer !== undefined && offerCovers(plan.id, currency) && parsed.data.offer !== offerOff > 0) {
+  // PAY-20: the holiday offer, priced from the visitor's signed start time; PAY-27: after it, the first-pass offer. If
+  // the price the learner saw no longer holds (their 30 minutes ran out, or they have bought before), say so before any
+  // order exists.
+  const start = readStart(jar.get(OFFER_COOKIE)?.value);
+  const now = Date.now();
+  const holiday = windowOpen(start, now);
+  const offerOff = offerPercentFor(plan.id, currency, start, now, !holiday && !(await hasBought(session.client, session.user.id)));
+  // `offer` is the percentage the page showed. A page opened before PAY-27 sends true for half price, false for none.
+  const shown = parsed.data.offer === true ? OFFER.percentOff : parsed.data.offer;
+  if (typeof shown === "number" && shown !== offerOff) {
     return problem(409, offerOff
-      ? `Good news: your ${OFFER.percentOff}% holiday price still applies. Please check the price and try again.`
-      : `Your ${OFFER.percentOff}% holiday price has ended, so this pass is now its full price. Please check the price before you buy.`);
+      ? `Your price for this pass is now ${offerOff}% off. Please check the price before you buy.`
+      : "That offer no longer applies to your account, so this pass is at its full price. Please check the price before you buy.");
   }
   // PAY-9: a promo code, checked on the server; the discounted amount is priced here, never by the browser.
   let promo: { code: string; percentOff: number } | null = null;
@@ -51,11 +57,12 @@ export async function POST(request: Request) {
     if (!check.ok) return problem(400, check.reason);
     promo = check;
   }
-  // RF-1: without a promo code, a friend's link takes 10% off the first pass (never both). PAY-20: the holiday offer
-  // replaces both on the passes it covers, so discounts never stack.
-  const ref = promo || offerOff ? null : await referralFor(session.admin, jar.get(REF_COOKIE)?.value, session.user.id);
+  // RF-1: without a promo code, a friend's link takes 10% off the first pass (never both). PAY-20: an offer
+  // replaces both on the passes it covers, so discounts never stack. PAY-27: with the first-pass offer the friend pays
+  // the lower price and the learner who shared still gets their days.
+  const ref = promo || (offerOff && holiday) ? null : await referralFor(session.admin, jar.get(REF_COOKIE)?.value, session.user.id);
   const percentOff = offerOff || (promo?.percentOff ?? (ref ? REF_PERCENT : 0));
-  const amount = discountedPaise(priceMinor(plan, currency), percentOff);
+  const amount = passMinor(plan.id, currency, percentOff);
   if (amount > 0 && amount < MIN_PAISE) return problem(400, "That amount is too small to pay online.");
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));
   const { error } = await session.admin.from("payments").insert({
@@ -66,7 +73,7 @@ export async function POST(request: Request) {
     currency,
     environment: config.mode,
     ...(promo ? { promo_code: promo.code, discount_percent: promo.percentOff } : {}),
-    ...(ref ? { referrer: ref.referrer, discount_percent: REF_PERCENT } : {}),
+    ...(ref ? { referrer: ref.referrer, discount_percent: percentOff } : {}),
     // PAY-20: confirmRazorpay checks the paid amount against the plan price after this percentage.
     ...(offerOff ? { discount_percent: offerOff } : {}),
   });
@@ -81,7 +88,7 @@ export async function POST(request: Request) {
     return json({ free: true, receipt: orderId });
   }
 
-  const created = await createRazorpayOrder(config, { amountPaise: amount, currency, receipt: orderId, notes: { plan: plan.id, ...(promo ? { promo: promo.code } : {}), ...(offerOff ? { offer: OFFER.id } : {}) } });
+  const created = await createRazorpayOrder(config, { amountPaise: amount, currency, receipt: orderId, notes: { plan: plan.id, ...(promo ? { promo: promo.code } : {}), ...(offerOff ? { offer: holiday ? OFFER.id : FIRST_PASS.id } : {}) } });
   if (!created.ok) {
     await session.admin.from("payments").update({ status: "failed" }).eq("order_id", orderId);
     // A 401 from Razorpay means our keys are wrong: a problem on our side, so the learner is not sent to sign in.
