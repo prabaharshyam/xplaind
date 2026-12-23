@@ -1,0 +1,107 @@
+id: hospital-documents
+title: "Hospital files: can AI read the paperwork?"
+summary: "Doctors lose hours to scanned forms. Design a system that reads them, decide what a person must check, and choose where patient data may go."
+paths: [ai-system-architect]
+minutes: 45
+lessons: [cost-of-errors-and-thresholds, confidence-and-review-queues, deployment-models, ai-compliance]
+hints:
+  - "Which field on the page could hurt someone if it is read wrongly?"
+  - "A person can only check a value quickly if they can see where on the page it came from."
+  - "Checking everything by hand meets the quality target. Look at what it costs."
+debrief: |
+  **Speed was never the hard part.** A slow answer wastes a few minutes. A wrong dose can harm a patient. So the design spends money on checking the few fields that matter, and saves it everywhere else.
+
+  **What strong designs share:** unreadable pages are sent back at the start, each value is linked to its place on the page, a person checks every dose, allergy and unsure field, and nothing enters the patient's record until a clinician confirms it.
+
+  **What an expert takes away:**
+  - Not every error costs the same. Sort the fields by the harm a mistake could do, then decide what a person checks.
+  - Where patient data may go is a design decision, not a form to fill in at the end. Ask the privacy lead early; the rules depend on the country.
+  - One average score can hide one bad source. Measure each clinic and each form separately.
+brief: |
+  The medical director of a hospital group says: **"Doctors lose hours to paperwork. Can AI read the files?"**
+
+  The files are referral letters, lab reports and medicine lists that arrive as scans from 40 clinics.
+
+  The targets you agree on:
+  - **Quality:** at least 86% of pages handled right (93% for two stars). Right means read correctly, checked where a mistake is dangerous, and kept where patient data is allowed.
+  - **Speed:** under 6 seconds of computer time per page.
+  - **Cost:** under $110 per 1,000 pages, including the people who check ($80 for three stars).
+
+  The hospital and its figures are made up for this case. This is design practice, not medical or legal advice.
+base: { quality: 29, latency_ms: 500, cost: 0.5 }
+limits: { quality: 86, latency_ms: 6000, cost: 110 }
+better: { quality: 93, cost: 80 }
+unit: pages
+slots:
+  - id: scans
+    title: Incoming scans
+    help: "What happens to a page before anything reads it."
+    options:
+      - { id: scans-as-is, label: "Use them as they are", note: "Tilted, faint and cut-off pages go straight in.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: scans-cleaned, label: "Clean them, send back unreadable ones", note: "Pages are straightened. If a page cannot be read, the clinic is asked for a new scan.", quality: 6, latency_ms: 300, cost: 0.3 }
+  - id: reader
+    title: Reading the page
+    help: "Turns the picture into text."
+    options:
+      - { id: plain-ocr, label: "Plain text reading (OCR)", note: "Reads words, but loses which number belongs to which medicine in a table.", quality: 0, latency_ms: 400, cost: 1.5 }
+      - { id: layout-reader, label: "Document reader that keeps tables", note: "Knows rows, columns and boxes, so a dose stays with its medicine.", quality: 9, latency_ms: 900, cost: 8, boosts: [{ with: scans-cleaned, quality: 3 }] }
+      - { id: large-vision, label: "Largest vision model", note: "Good on messy pages; slow, and it can fill a gap with a likely guess.", quality: 11, latency_ms: 4500, cost: 30 }
+  - id: output
+    title: What it writes
+    help: "The form of the result."
+    options:
+      - { id: free-summary, label: "A short summary", note: "Pleasant to read, hard to check.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: linked-fields, label: "Fixed fields, linked to the page", note: "Each value shows its place on the scan and how sure the system is.", quality: 10, latency_ms: 100, cost: 0.5 }
+  - id: person
+    title: What a person checks
+    help: "The cost of people's time is included. Their time is not part of the speed number."
+    options:
+      - { id: nobody-checks, label: "Nothing", note: "Fastest, and a wrong dose goes unseen.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: sample-check, label: "One page in twenty", note: "Good for measuring quality. It does not protect the patients on the other nineteen.", quality: 2, latency_ms: 0, cost: 5 }
+      - { id: risky-fields, label: "Every dose, allergy and unsure field", note: "People look only where a mistake is dangerous or likely.", quality: 16, latency_ms: 0, cost: 60, needs: [linked-fields] }
+      - { id: check-everything, label: "Every field on every page", note: "Safe, and close to the cost of typing it by hand.", quality: 17, latency_ms: 0, cost: 100 }
+  - id: place
+    title: Where the data goes
+    help: "Which computers see patient files."
+    options:
+      - { id: public-service, label: "Any public AI service", note: "Default terms. You do not know where files are kept or who may use them.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: approved-region, label: "A contracted service in an approved region", note: "The contract says where files stay, when they are deleted, and that nobody trains on them.", quality: 12, latency_ms: 200, cost: 1 }
+      - { id: own-servers, label: "The hospital's own servers", note: "Files never leave. The hospital must run and update the system itself.", quality: 12, latency_ms: 900, cost: 8 }
+  - id: record
+    title: Into the patient record
+    help: "The last step, and the hardest to undo."
+    options:
+      - { id: write-directly, label: "Write it straight in", note: "A wrong value looks as official as a right one.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: draft-first, label: "Save a draft until a clinician confirms", note: "The record says who confirmed each value and when.", quality: 11, latency_ms: 50, cost: 0 }
+case:
+  client: "the medical director"
+  questions:
+    - { id: worst-mistake, question: "Which mistake would hurt a patient?", answer: "A wrong dose or a missed allergy. If the clinic's address is wrong, someone sighs and fixes it.", changes_design: true, why: "Fields differ in danger. A person should check the dangerous ones, not all of them." }
+    - { id: app-colours, question: "Should the screen match the hospital's colours?", answer: "That would be nice.", changes_design: false, why: "Easy to change at any time. It tells you nothing about the system." }
+    - { id: what-pages-look-like, question: "Can I see 50 real pages, including the bad ones?", answer: "Yes, with names removed. Be warned: some are photos of a fax, and the medicine lists are tables.", changes_design: true, why: "Bad scans and tables decide how you clean and read the pages. Examples tell you more than any description." }
+    - { id: how-long-stored, question: "How many years of old files do you have?", answer: "About twelve years, in a storage building.", changes_design: false, why: "Old files are a separate project. New pages come first." }
+    - { id: where-data-may-go, question: "Where are patient files allowed to go?", answer: "Only to companies we have a contract with, and they must stay in our region. Our privacy lead signs off every new one.", changes_design: true, why: "This rules out many services before you compare quality. Ask it in week one." }
+    - { id: ai-experience, question: "Has your team used AI before?", answer: "A few doctors use a chat assistant at home.", changes_design: false, why: "Good to know for training. It does not change the parts you build." }
+    - { id: who-confirms, question: "Who may add something to a patient's record today?", answer: "Only a nurse or a doctor. Their name is on every entry.", changes_design: true, why: "The AI must not write to the record by itself. It prepares a draft, and a named person confirms it." }
+    - { id: launch-date, question: "Could we announce it at your conference in May?", answer: "The board would love that.", changes_design: false, why: "A date to plan around, not a reason to build it differently." }
+    - { id: time-lost, question: "Which part of the paperwork takes the most time?", answer: "Typing medicine lists into the record. Around six minutes a patient. Reading the letters is quick.", changes_design: true, why: "Doctors do not need a summary. They need fixed fields ready to go into the record." }
+  twist:
+    title: "one clinic is quietly wrong"
+    story: |
+      After two months the average looks excellent: 97% of fields are right. Then a nurse notices that patients from one small clinic often have the wrong dose.
+
+      That clinic changed its form. "Morning" and "evening" swapped places. The system is confident, so few of its pages reach a person, and 39 good clinics hide one bad one in the average.
+    options:
+      - { id: raise-average, text: "Raise the target for the average from 97% to 99%.", effect: "One small clinic barely moves the average. You would miss the next one too." }
+      - { id: per-clinic, text: "Measure every clinic and form separately, and send a new or changed form to a person until it is proven.", effect: "The changed form is noticed on its first day, and people check it until its own numbers are good.", right: true }
+      - { id: bigger-reader, text: "Use a larger model to read the pages.", effect: "It may guess this form better. Nobody will know when the next form changes." }
+      - { id: drop-clinic, text: "Tell the clinic to go back to the old form.", effect: "It solves this case for now. Forms will change again, and you will find out the same way: from a patient." }
+  expert:
+    what: "A system that turns scanned pages into fixed fields linked to the page. People check doses, allergies and unsure values, and a clinician confirms the draft before it enters the record."
+    why: "A wrong dose is far worse than a slow page, and most of the lost time is typing medicine lists."
+    rejected: "Checking every field by hand. It is slightly safer but costs about what typing costs now, so doctors would gain nothing."
+    risk: "The system is wrong and sure of itself, for example after a form changes. We measure each clinic separately and treat a changed form as new."
+    signal: "Wrong doses found after confirmation, per clinic, each week. The target is zero, and a single one stops automatic reading for that form."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

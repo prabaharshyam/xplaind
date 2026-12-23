@@ -11,6 +11,7 @@ import { AnswerReviewBlock, InterviewReviewPanel, useInterviewReview } from "@/c
 import { card, goButtonLg, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS } from "@/lib/ai/voice-interview";
 import { DemoCall, VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
+import { DesignReview } from "./design-review";
 import { ProjectDefence } from "./project-defence";
 import { Stages, room } from "./room";
 import { ZarinaOrb } from "@/components/interview/zarina";
@@ -69,6 +70,7 @@ export function Simulator({
   paths,
   aiOn = false,
   projectTitles = {},
+  reviewProjects = [],
   demoQuestion = null,
 }: {
   questions: Pickable[];
@@ -78,6 +80,8 @@ export function Simulator({
   aiOn?: boolean;
   /** SP-6: guided project titles by id, for the sprint project defence. */
   projectTitles?: Record<string, string>;
+  /** SA-4: guided projects that end in a design review. */
+  reviewProjects?: { id: string; title: string }[];
 }) {
   // VI-27: each question's lesson, for "Learn what you missed" in the report.
   const lessons = useMemo(() => Object.fromEntries(questions.map((q) => [q.id, { id: q.stop.id, title: q.stop.title }])), [questions]);
@@ -88,6 +92,9 @@ export function Simulator({
   const drill = !!fixedQuestion && params.get("drill") === "1";
   // SP-6: opened from the sprint page to defend the learner's own shipped project.
   const projectMode = params.get("mode") === "project";
+  // SA-4: or opened from a guided project, to review the design the learner made.
+  const reviewProject = projectMode ? reviewProjects.find((p) => p.id === params.get("project")) : undefined;
+  const [designSummary, setDesignSummary] = useState("");
   const urlPath = paths.some((p) => p.id === params.get("path")) ? params.get("path") : null;
   const speechSupported = useSpeechSupported();
 
@@ -239,10 +246,10 @@ export function Simulator({
       const res = await fetch("/api/ai/voice/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // SP-6: the server reads the project from the learner's account; nothing about it is sent from here.
+        // SP-6: the server reads a sprint project from the learner's account; SA-4: a design summary is sent as typed.
         body: JSON.stringify(
           projectMode
-            ? { mode: "project" }
+            ? { mode: "project", ...(reviewProject ? { review: { projectId: reviewProject.id, summary: designSummary } } : {}) }
             : {
                 [source === "resume" ? "resume" : "jd"]: jd,
                 count: voiceCount,
@@ -355,6 +362,8 @@ export function Simulator({
     );
   }
 
+  if (reviewProject)
+    return <DesignReview project={reviewProject} pro={pro} hydrated={hydrated} planning={planning} error={planError} summary={designSummary} onSummary={setDesignSummary} onStart={() => void startVoice()} />;
   if (projectMode) {
     return <ProjectDefence titles={projectTitles} pro={pro} hydrated={hydrated} planning={planning} error={planError} onStart={() => void startVoice()} />;
   }

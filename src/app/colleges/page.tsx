@@ -18,7 +18,7 @@ const A = "font-medium text-brand-800 underline underline-offset-2 dark:text-bra
 
 // UX-22 (2026-11-27, owner: "don't have sections with so much text"): one short line per card and per step.
 const GETS: { icon: "book" | "mic" | "check" | "target" | "cert" | "chat" | "map"; t: string; d: string }[] = [
-  { icon: "map", t: "A roadmap for each role", d: "Ten AI roles, after a 2-minute level check" },
+  { icon: "map", t: "A roadmap for each role", d: "Eleven AI roles, after a 2-minute level check" },
   { icon: "book", t: "Every lesson, basics to expert", d: "Short lessons with practice and a check" },
   { icon: "mic", t: "Mock interviews", d: "Spoken or typed, with a readiness score out of 100" },
   { icon: "target", t: "Resume and job match", d: "Line-by-line fixes and a match score" },

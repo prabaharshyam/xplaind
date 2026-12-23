@@ -6,7 +6,7 @@ import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
 import { routeDeadline } from "@/lib/ai/budget";
 import { proAccess } from "@/lib/billing/pro-access";
-import { isBasicsLevel } from "@/lib/lesson-access";
+import { isFreeLesson } from "@/lib/lesson-access";
 import { siteGuideText } from "@/lib/ai/site-guide";
 
 export const maxDuration = 60;
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (req instanceof Response) return req;
   let lesson = req.lessonId ? lessonForTutor(req.lessonId) : null;
   if (req.lessonId && !lesson) return problem(400, "Unknown lesson.");
-  if (lesson && !isBasicsLevel(lesson.level) && (await proAccess()) !== "open") lesson = lessonForTutor(req.lessonId!, true); // PAY-23
+  if (lesson && !isFreeLesson({ id: req.lessonId!, level: lesson.level }) && (await proAccess()) !== "open") lesson = lessonForTutor(req.lessonId!, true); // PAY-23
   const out = await runAi({ deadline, kind: "tutor", ...tutorPrompt(lesson, req, aiCatalog(), lesson ? "" : siteGuideText()), maxTokens: 4_000, effort: "low" });
   if (out instanceof Response) return out;
   return json(withTitles(cleanChat(out.data, lessonIds())));

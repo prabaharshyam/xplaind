@@ -127,7 +127,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                   <span>{themeOf(lesson.theme ?? "ai-basics").label}</span>
                   <span aria-hidden="true">·</span>
                   <span>Level {lesson.level}</span>
-                  <ProTag level={lesson.level} />
+                  <ProTag id={lesson.id} level={lesson.level} />
                   <span aria-hidden="true">·</span>
                   {parts ? (
                     <span className="inline-flex items-center gap-2">
@@ -183,7 +183,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                 <Link href={`/stop/${l.id}`} className="group flex min-h-12 items-center gap-3 py-2 text-sm text-zinc-800 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
                   <span aria-hidden="true" className="w-5 shrink-0 font-mono text-xs text-zinc-500 tabular-nums dark:text-zinc-400">{String(i + 2).padStart(2, "0")}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{l.title}</span>
-                  <ProTag level={l.level} />
+                  <ProTag id={l.id} level={l.level} />
                   <span className="hidden shrink-0 text-xs text-zinc-500 sm:inline dark:text-zinc-400">
                     Level {l.level} · {l.hours} h
                   </span>

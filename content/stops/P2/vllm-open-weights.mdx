@@ -40,14 +40,14 @@ flashcards:
     a: "Memory for all its parameters, because every expert is loaded. Speed follows the active parameters, so a 30B model with 3B active fits like a 30B model but generates nearly as fast as a small one."
 exercise:
   title: "Plan the self-hosting"
-  setup: "A hospital must keep patient discharge summaries on its own servers. It wants a model to draft summaries in English and Malayalam, about 8,000 requests a day, peaking at 25 concurrent requests with 6,000-token contexts. It has two 48 GB GPUs and a Kubernetes cluster. An engineer suggests taking the top model on a public leaderboard and serving it at its full context length."
+  setup: "A hospital must keep patient discharge summaries on its own servers. It wants a model to draft summaries in English and Amharic, about 8,000 requests a day, peaking at 25 concurrent requests with 6,000-token contexts. It has two 48 GB GPUs and a Kubernetes cluster. An engineer suggests taking the top model on a public leaderboard and serving it at its full context length."
   questions:
     - q: "How should the model be chosen?"
-      a: "Shortlist models whose licence allows this use, measure Malayalam tokens per word, then score each on the hospital's own English and Malayalam golden set, reviewed by clinicians who read Malayalam."
+      a: "Shortlist models whose licence allows this use, measure Amharic tokens per word, then score each on the hospital's own English and Amharic golden set, reviewed by clinicians who read Amharic."
     - q: "What memory factors must sizing include?"
       a: "Weights at the chosen precision, runtime overhead, and KV cache for 25 × 6,000 = 150,000 tokens at the model's bytes per token, with headroom. Set --max-model-len near 8,000, not the model's maximum."
     - q: "When is quantization acceptable?"
-      a: "When the evals, especially in Malayalam, show the quality loss is small enough for clinicians to accept. Quantization often hurts low-resource languages more than English."
+      a: "When the evals, especially in Amharic, show the quality loss is small enough for clinicians to accept. Quantization often hurts low-resource languages more than English."
     - q: "How should it run in production?"
       a: "vLLM in a pinned container on each GPU behind the gateway, with an API key, a network policy, health checks, queue and cache alerts, and upgrades only after the evals pass."
 code_task:
@@ -103,7 +103,7 @@ code_task:
             print(f"{size}B at {bits}-bit: {need:.1f} GB -> {pick_gpu(need)}")
 ask:
   - "What is vLLM and why is it fast?"
-  - "Which open-weight model should I self-host for Hindi or Tamil?"
+  - "Which open-weight model should I self-host for Hindi or Amharic?"
   - "How much GPU memory does a 27B model need?"
 explain_in_interview:
   answer: "vLLM is an open-source engine that serves open-weight models, such as Qwen, Gemma or Sarvam, on your own GPUs behind an OpenAI-compatible API. Its two key ideas are PagedAttention, which stores each request's KV cache in small pages so many more requests fit on one GPU, and continuous batching, which adds new requests as soon as others finish. For example, an insurer that must keep claim documents on its own servers can serve a quantized 27B model on one 48 GB GPU. The trade-off is cost at low use: you pay for the GPUs all month, busy or idle."
@@ -152,7 +152,7 @@ As of November 2026, common starting points include Qwen3.5 (sizes from 0.8B to 
 
 Three checks tell you more than any benchmark.
 
-1. **Tokens per word (fertility).** A tokenizer built mostly on English text splits Malayalam or Odia words into many small pieces. If a model needs three times as many tokens per word, every request costs three times as much compute, takes longer, and fits less text in the same context. Measure it on 200 real sentences from your users:
+1. **Tokens per word (fertility).** A tokenizer built mostly on English text splits Amharic or Odia words into many small pieces. If a model needs three times as many tokens per word, every request costs three times as much compute, takes longer, and fits less text in the same context. Measure it on 200 real sentences from your users:
 
 ```python
 from transformers import AutoTokenizer
@@ -165,7 +165,7 @@ for name in ["Qwen/Qwen3.5-9B", "google/gemma-4-E4B-it"]:   # add every candidat
     print(f"{name}: {tokens / words:.2f} tokens per word")
 ```
 
-2. **A golden set reviewed by native speakers.** Include native script, romanised text (Manglish, Hinglish) and code-mixed messages, because real users mix them. Machine-translated test sets make weak models look better than they are.
+2. **A golden set reviewed by native speakers.** Include native script, romanised text (romanised Amharic, Hinglish) and code-mixed messages, because real users mix them. Machine-translated test sets make weak models look better than they are.
 3. **Quantized quality, per language.** Quantization often costs more quality in lower-resource languages than in English. Run the evals for each language on the quantized checkpoint you will actually serve.
 
 Candidates to include in the test:
@@ -317,7 +317,7 @@ vLLM exposes Prometheus metrics on `/metrics`. Alert and scale on `vllm:num_requ
 
 An insurance company must keep claim documents on its own servers. It wants 20 fields extracted from claim forms and short grounded answers for its claims staff, about 30,000 requests a day. All numbers below are illustrative, to show the method.
 
-**Model.** Evals on 300 real forms, including Tamil ones, compare three open-weight models against a frontier API. The best is a 27B dense model: 95% field accuracy against the API's 97%. The company accepts the gap to keep data on its premises.
+**Model.** Evals on 300 real forms, including Amharic ones, compare three open-weight models against a frontier API. The best is a 27B dense model: 95% field accuracy against the API's 97%. The company accepts the gap to keep data on its premises.
 
 **Memory.** At 16-bit the weights need 54 GB, too much for a 48 GB L40S. The maker's 4-bit AWQ checkpoint needs about 15 GB, and the evals drop only to 94.5%. Suppose runtime overhead takes about 7 GB, leaving about 26 GB for the cache. The model's config gives 64 layers, 8 KV heads and head size 128, so each token needs 2 × 64 × 8 × 128 × 2 bytes, about 0.26 MB. That is room for about 99,000 tokens, or about 33 requests of the average 3,000 tokens.
 

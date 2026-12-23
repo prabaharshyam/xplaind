@@ -56,14 +56,14 @@ Model call की कोई memory नहीं होती। हर call स�
 - **Short-term memory**: मौजूदा conversation और task state, जैसे अब तक के messages, tool results और plan। ये एक thread या session तक चलती है।
 - **Long-term memory**: sessions के पार रखी जाने वाली जानकारी, जैसे user की preferences, पिछली conversations की summaries और पिछले tasks से मिली सीख।
 
-Researchers अक्सर long-term memory को और बाँटते हैं: **semantic** (facts, जैसे "Bengali पसंद है"), **episodic** (पिछले episodes में क्या हुआ, जैसे "पिछले महीने की delivery देर से आई") और **procedural** (काम कैसे करने हैं, आम तौर पर instructions के रूप में store होता है)।
+Researchers अक्सर long-term memory को और बाँटते हैं: **semantic** (facts, जैसे "Spanish पसंद है"), **episodic** (पिछले episodes में क्या हुआ, जैसे "पिछले महीने की delivery देर से आई") और **procedural** (काम कैसे करने हैं, आम तौर पर instructions के रूप में store होता है)।
 
 Knowledge तीन जगह रह सकती है: model की training (fixed, शायद पुरानी), context window (तेज़, limited, call के बाद गायब) और आपका अपना storage (unlimited, पर हर बार fetch करना पड़ता है और tokens लगते हैं)। Memory design का मतलब है ये तय करना कि क्या storage में जाएगा, क्या वापस आएगा, और क्या कभी store नहीं होगा क्योंकि उसका मालिक पहले से कोई दूसरा system है।
 
 ```flow
 title: Thread 5521 में एक model call के अंदर क्या जाता है
 Thread store | turns 1-24 की summary और आखिरी 6 turns -> इस turn का prompt
-Memory store | delivery 5-9 pm और Bengali, user id से filter -[recall]-> इस turn का prompt
+Memory store | delivery 5-9 pm और Spanish, user id से filter -[recall]-> इस turn का prompt
 Pharmacy systems | allergies, पिछले orders और prescriptions -[tool call]-> इस turn का prompt
 इस turn का prompt -> Model call
 Model call -> खत्म हुई chat -[after-chat job allowed facts save करती है]-> Memory store
@@ -125,7 +125,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS episodes USING fts5(
 DAY = 86400
 RULES = {   # key: (allowed values, lifetime in days; None means until replaced)
     "delivery_window": ({"7-9 am", "9 am-1 pm", "1-5 pm", "5-9 pm"}, 365),
-    "language":        ({"English", "Bengali", "Hindi"}, None),
+    "language":        ({"English", "Spanish", "Hindi"}, None),
     "payment":         ({"wallet", "card", "cash on delivery"}, 365),
 }
 TRUSTED = ("chat:", "order:")    # the user's own chat or your order system, never email or web
@@ -230,13 +230,13 @@ Memory में tokens लगते हैं और गलत होने क
 
 ```text
 user 88213 | delivery_window = 5-9 pm  | chat:2026-11-20 (replaced 7-9 am from chat:2026-10-02)
-user 88213 | language = Bengali        | chat:2026-09-14
+user 88213 | language = Spanish        | chat:2026-09-14
 user 88213 | past chat: asked to switch metformin brand; needs doctor approval | chat:2026-11-05
 ```
 
 एक chat में customer sulfa drugs से allergy का ज़िक्र करता है। Job इसे memory में save नहीं करती। वो pharmacist के लिए एक task खोलती है, जो customer से confirm करके इसे patient record में जोड़ता है। फिर agents इसे एक tool से पढ़ते हैं।
 
-**अगले महीने** customer लिखता है "पिछली बार जैसा ही"। Agent आखिरी order के लिए order-history tool call करता है, memory से 5-9 pm slot और Bengali recall करता है, और Bengali में जवाब देता है। Cart में आया एक नया item patient record के सामने allergy check से गुज़रता है, और agent उसे pharmacist review के लिए flag करता है।
+**अगले महीने** customer लिखता है "पिछली बार जैसा ही"। Agent आखिरी order के लिए order-history tool call करता है, memory से 5-9 pm slot और Spanish recall करता है, और Spanish में जवाब देता है। Cart में आया एक नया item patient record के सामने allergy check से गुज़रता है, और agent उसे pharmacist review के लिए flag करता है।
 
 **Poisoning की कोशिश।** एक forwarded email assistant से कहता है कि एक नए address पर "always send invoices to"। Job को कोई allowed key नहीं मिलती और source एक email है, इसलिए कुछ save नहीं होता।
 
@@ -244,7 +244,7 @@ user 88213 | past chat: asked to switch metformin brand; needs doctor approval |
 
 | Request | Memory के बिना | Scoped memory के साथ |
 | --- | --- | --- |
-| "पिछली बार जैसा ही" | "आपको कौन-सी medicines चाहिए?" | आखिरी order और 5-9 pm slot propose करता है, Bengali में |
+| "पिछली बार जैसा ही" | "आपको कौन-सी medicines चाहिए?" | आखिरी order और 5-9 pm slot propose करता है, Spanish में |
 | Cart में एक नया item | बिना check के जुड़ जाता है | Patient record के सामने check होकर review के लिए flag होता है |
 | "मेरा delivery time भूल जाओ" | करने का कोई तरीका नहीं | Memory page से delete हो जाता है |
 
@@ -259,7 +259,7 @@ panels:
     messages:
       - { from: user, text: "Please deliver between 5 and 9 pm from now on." }
       - { from: user, text: "Same as last time." }
-      - { from: model, text: "(in Bengali) Your last order again, delivered 5-9 pm?", mark: "5-9 pm" }
+      - { from: model, text: "(in Spanish) Your last order again, delivered 5-9 pm?", mark: "5-9 pm" }
   - id: rules
     kind: code
     lang: python
@@ -267,7 +267,7 @@ panels:
       RULES = {  # key: (allowed values, lifetime in days)
           "delivery_window": (
               {"7-9 am", "9 am-1 pm", "1-5 pm", "5-9 pm"}, 365),
-          "language": ({"English", "Bengali", "Hindi"}, None),
+          "language": ({"English", "Spanish", "Hindi"}, None),
           "payment": ({"wallet", "card", "cash on delivery"}, 365),
       }
       TRUSTED = ("chat:", "order:")  # never email or web
@@ -284,7 +284,7 @@ panels:
     label: Memory store, user 88213
     lines:
       - "delivery_window = 5-9 pm  | chat:2026-11-20 (replaced 7-9 am)"
-      - "language = Bengali        | chat:2026-09-14"
+      - "language = Spanish        | chat:2026-09-14"
       - "past chat: asked to switch metformin brand; needs doctor approval"
 steps:
   - caption: The customer asks for evening delivery.

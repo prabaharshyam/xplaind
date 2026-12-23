@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-// RM-17: the living map, a sample on the AI Engineer roadmap: the live layout, with a branch to every lesson.
+// RM-17: the living map: the roadmap's layout, with a branch to every lesson.
 const PAGE = "/roadmap/ai-engineer";
 
 test("every lesson has a branch from its stage, and the pointer picks one out", async ({ page }) => {
@@ -34,10 +34,12 @@ test("on a phone nothing pushes the page sideways, and reduced motion holds stil
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test("the other roadmaps keep the design they had", async ({ page }) => {
-  await page.goto("/roadmap/genai-engineer");
-  await expect(page.locator("[id^=section-][aria-labelledby]").first()).toBeVisible();
-  await expect(page.locator("[data-hub], [data-branch]")).toHaveCount(0);
+test("every roadmap has the living map", async ({ page }) => {
+  for (const id of ["genai-engineer", "ai-system-architect"]) {
+    await page.goto(`/roadmap/${id}`);
+    await expect(page.locator("[data-hub]").first()).toBeVisible();
+    await expect(page.locator("[data-branch]").first()).toBeAttached();
+  }
 });
 
 test("on a phone the stage numbers run a relay down the spine", async ({ page }) => {

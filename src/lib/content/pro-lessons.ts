@@ -1,6 +1,6 @@
 // PAY-24 (2026-12-22, owner: "in the pricing page, mention all the intermediate to expert lessons covered in Pro"): the
 // Pro lessons by role, straight from the roadmaps, so the pricing page never goes stale. Node only.
-import { isBasicsLevel } from "@/lib/lesson-access";
+import { isFreeLesson } from "@/lib/lesson-access";
 import { getPaths, getStop, getStops, pathStages } from "./index";
 import type { Stop } from "./schema";
 
@@ -12,7 +12,7 @@ const row = (s: Stop) => ({ id: s.id, title: s.title });
 
 export function proCatalog(): ProCatalog {
   const stops = getStops();
-  const pro = stops.filter((s) => !isBasicsLevel(s.level));
+  const pro = stops.filter((s) => !isFreeLesson(s));
   const listed = new Set<string>();
   const roles = getPaths().map((p): ProRole => {
     // A lesson counts once per role, in the first stage or module that has it, as the role's lesson count does (CQ-10).
@@ -24,7 +24,7 @@ export function proCatalog(): ProCatalog {
         const s = getStop(id);
         if (!s || seen.has(id)) return [];
         seen.add(id);
-        if (isBasicsLevel(s.level)) {
+        if (isFreeLesson(s)) {
           free += 1;
           return [];
         }

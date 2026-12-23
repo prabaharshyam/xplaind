@@ -69,7 +69,7 @@ export function StopList({
                 </span>
                 <span className="flex flex-col">
                   <span className="font-medium">
-                    {s.title} <ProTag level={s.level} />
+                    {s.title} <ProTag id={s.id} level={s.level} />
                   </span>
                   {showOutcome && (
                     <span className={`text-sm leading-6 ${muted}`}>

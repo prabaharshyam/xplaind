@@ -85,7 +85,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
                 <span className="font-semibold">{p.title}</span>
                 <span className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">
                   {p.difficulty[0].toUpperCase() + p.difficulty.slice(1)} · about {p.hours} hours · {p.lessons.length} lessons
-                  {p.lessons.some((l) => showsPro(l.level)) && `, ${p.lessons.filter((l) => showsPro(l.level)).length} with Pro`}
+                  {p.lessons.some((l) => showsPro(l.id, l.level)) && `, ${p.lessons.filter((l) => showsPro(l.id, l.level)).length} with Pro`}
                 </span>
               </button>
             ))}

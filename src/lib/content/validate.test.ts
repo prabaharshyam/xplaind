@@ -348,4 +348,18 @@ describe("papers and builder missions (EX-7, EX-8)", () => {
     const slots = mission().slots.map((s, i) => (i === 0 ? { ...s, options: [s.options[0], option("a-1", 8, { needs: ["ghost"] })] } : s));
     expect(errorsOf(withMission(mission({ slots }))).map((e) => e.message)).toContain('option "a-1" refers to "ghost", which is no option here');
   });
+
+  it("refuses a case with the wrong number of useful questions or right changes (SA-2)", () => {
+    const line = "L.";
+    const arch = (useful: number, right: number) => ({
+      client: "the client",
+      questions: Array.from({ length: 9 }, (_, i) => ({ id: `q-${i}`, question: "Q?", answer: "A.", changes_design: i < useful, why: "W." })),
+      twist: { title: "T", story: "S.", options: Array.from({ length: 3 }, (_, i) => ({ id: `o-${i}`, text: "T.", effect: "E.", right: i < right })) },
+      expert: { what: line, why: line, rejected: line, risk: line, signal: line },
+    });
+    expect(errorsOf(withMission(mission({ case: arch(5, 1) })))).toEqual([]);
+    const bad = errorsOf(withMission(mission({ case: arch(4, 2) }))).map((e) => e.message);
+    expect(bad).toContain("exactly 5 of a case's questions must change the design");
+    expect(bad).toContain("exactly one of a case's twist options must be right");
+  });
 });

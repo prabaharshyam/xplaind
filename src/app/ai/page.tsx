@@ -157,7 +157,7 @@ export default function AiToolsPage() {
                       leading={<IconTile icon={gi.icon} tone={gi.tone} />}
                       title={
                         <>
-                          {l.title} <ProTag level={l.level} />
+                          {l.title} <ProTag id={l.id} level={l.level} />
                         </>
                       }
                       meta={`${levelText(l.level)} · about ${l.hours} h · ${l.outcome}`}

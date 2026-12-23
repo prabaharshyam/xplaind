@@ -98,6 +98,17 @@ test.describe("a Pro lesson (PAY-23)", () => {
     await expect(body(page)).toBeVisible();
     await expect(page.getByText("pro lesson")).toHaveCount(0);
   });
+
+  test("the architect path's first three lessons open with an account, in every language, and the fourth needs a pass (SA-5)", async ({ page, request }) => {
+    for (const id of ["client-discovery", "kpi-that-matters", "scope-of-work"]) expect(await (await request.get(`/stop/${id}`)).text(), id).not.toContain('"isAccessibleForFree":false');
+    await as(page);
+    await page.goto("/stop/client-discovery/ta");
+    await expect(body(page)).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+    await page.goto("/stop/process-mining-for-discovery");
+    await expect(card(page)).toBeVisible();
+    await expect(body(page)).toHaveCount(0);
+  });
 });
 
 test.describe("Pro across the site (PAY-23, PAY-24)", () => {

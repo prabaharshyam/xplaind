@@ -1465,11 +1465,34 @@ The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson a
 - **Smaller swaps.** Cooperative bank → credit union, "1,25,000" → "125,000", PIN codes → postcodes, "Malayalam pack" → "the right language pack".
 - **Translations follow.** The Hindi, Tamil, Hinglish and Tanglish copies got the same changes (GL-1 sync rule) and pass `translations:status --check`. The check questions and the encoding glossary entry changed too. The explainer video never mentioned these scripts, so it stays.
 
-## 2026-12-22: The living roadmap map, as a sample (RM-17)
+## 2026-12-22: The living roadmap map (RM-17)
 
 - **Same layout.** The owner turned down a winding road (twice) and a 3D instrument, and asked for the live layout with small additions. So every tile, colour and position stays, and the map gains connections and motion.
 - **Branches, not a new picture.** The live map had one dotted stub per group of lessons. A curve to each lesson shows what belongs to which stage, and it reads like a network, which is what the roadmap teaches.
 - **Motion is tied to the reader.** The light on the spine is a sticky element, so scrolling moves it. Pulses play once per arrival; nothing loops.
 - **No new dependency and no 3D.** The branches are one SVG per stage, measured after layout.
-- **Sample only.** `LIVE_SAMPLE` in `roadmap-view.tsx` limits it to AI Engineer until the owner decides.
+- **Sample first, then every roadmap.** It was tried on AI Engineer; the owner approved it for all of them on 23 Dec.
 - **The phone relay (owner, 23 Dec: "like a relay race").** Each number is a sticky element whose track ends just above the next number, on the same line as the ring. The browser moves them, so they follow the finger with no script and run backwards on the way up. A small dot keeps a number's place while it is away.
+
+## 2026-12-22: AI System Architect path (SA-1 to SA-6)
+
+The owner asked whether "AI system engineer" should be a course. We agreed on a career path for people with some experience, built mostly from lessons we have. The full plan is docs/plans/ai-system-architect.md.
+
+- **No new lessons.** All 55 stage lessons existed. What was missing was practice in deciding, so the work went into three cases and one final project.
+- **The free lessons break the level rule on purpose.** PAY-23 makes the level decide. This path has no basics lesson, so without an exception a visitor could open nothing. Three lessons are named in `FREE_LESSONS`. They are also free on the Forward Deployed Engineer and AI Product Manager roadmaps. `ProTag` now needs the lesson's id, so a list cannot forget the exception.
+- **Cases extend the builder.** The `case` part of a mission is optional, so the first mission did not change and there is no second engine.
+- **The design is strict, the learner is not stuck.** Few designs win three stars, because each block guards against a real failure. "Go on with this design" opens the next step without a star.
+- **The design review takes text from the browser.** The sprint defence reads the project from the account (SP-6). This project has no account record of the design, so the learner pastes a summary. It is wrapped as data like every write-up, has a length limit, and works only for a project marked `design_review`. It adds no new kind of AI call and no new cost limit.
+- **Salaries.** India's band is a middle reading of ALP Consulting (15 to 28 lakh at 3 to 6 years, 25 to 50 at 6 to 15) and Futurense (37 to 55 at 6 to 10), with AmbitionBox's range of 13 to 73 as a check. AmbitionBox was read from a search result, because its page did not load here. ITJobsWatch gives one UK median (GBP 100,000, six months to 22 Dec), so no UK band is shown.
+- **Interview foundations left off.** That block says coding interviews add DSA rounds, which is not true enough for this role.
+- **Eight months, not three.** The plan said 3 months at 5 hours a week. The hours shown on the 55 lessons, courses included, add up to about 168, so the path file says 8. The three-month figure came from reading time alone.
+- **Lists in practice files.** Every drill, lab, paper and mission writes a list right under its lead-in line, and `Prose` drew it as one run-on paragraph. `Prose` now starts the list.
+
+## 2026-12-22: India-only examples, the worst 20 lessons (GL-1, batch 2)
+
+After the files lesson, the owner asked to check the other lessons. A search found about 620 India-only lines in 120 English lessons (Indian languages as the only non-English example, Indian settings, rupees, Aadhaar and GST, Indian cities, Indian law outside a mixed list). The owner chose "worst 20 first" and a "global mix" for languages: Indian languages stay as one example among several, not the only one.
+
+- **Swapped where the example is made up.** Scenario languages moved around the world, a different one per lesson, chosen so the lesson's claim stays true: Thai (more tokens), Arabic (harder OCR, mixed script), Spanish, Korean, Portuguese, Amharic (low-resource) and Greek. Tesseract codes changed with them (`ara`, `ell`, `tha`). Lines stating real facts (Tesseract's language list, Sarvam, IndicTrans2, Indian GPU clouds) were skipped.
+- **ai-for-research rewritten.** The Tamil Nadu shop and India's GST composition limit became a UK shop and the VAT registration threshold: £90,000 since 1 April 2024 (old figure £85,000, from the 2018 blog), checked on GOV.UK on 22 Dec 2026. All amounts recomputed (net sales £87,200, the assistant's £90,800 double-counted returns, £2,800 headroom). The case against uses two real rules: turnover over any rolling 12 months, and register within 30 days of going over, then charge VAT, usually 20%.
+- **Left on purpose (9).** Lessons that teach regulation (GL-1 rule 4) or rest on real Indian measurements, laws or data: rewriting them means new facts for another country, which needs research and the owner's yes. Listed in HANDOVER section 12.
+- **"Doubt" became "question"** in a quiz stem (Indian English).

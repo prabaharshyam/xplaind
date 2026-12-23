@@ -261,6 +261,7 @@ export const guidedProject = (o: Partial<GuidedProject> = {}): GuidedProject => 
   summary: "Build a small thing.",
   difficulty: "starter",
   hours: 4,
+  design_review: false,
   lessons: ["stop-one"],
   you_will_need: ["A laptop"],
   steps: [1, 2, 3, 4].map((n) => ({ title: `Step ${n}`, body: "Do it.", done_when: "It works." })),

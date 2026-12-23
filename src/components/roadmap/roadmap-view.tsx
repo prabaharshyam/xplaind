@@ -105,9 +105,6 @@ const SECTION_COLOURS = [
   },
 ] as const;
 
-/** RM-17: the living map is a sample on this one roadmap until the owner settles it. */
-const LIVE_SAMPLE = "ai-engineer";
-
 type Filter = "all" | TopicState;
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -195,7 +192,6 @@ export function RoadmapView({
   const projects = model.sections.filter((s) => s.project);
   const locked = useRoadmapLocked();
 
-  const live = model.pathId === LIVE_SAMPLE;
   // The stage the learner is in: the first with something left, once anything is started.
   const at = model.sections.find((s) =>
     s.topics.some((t) => t.stopId && !["done", "skipped"].includes(topicStateOf(progress.stops, t.stopId))),
@@ -234,10 +230,9 @@ export function RoadmapView({
         {header}
         <Legend />
         {first && (
-          <ol className={`relative flex flex-col gap-12 ${live ? "max-md:pt-16" : ""}`}>
-            {live && <Spine to={null} />}
+          <ol className="relative flex flex-col gap-12 max-md:pt-16">
+            <Spine to={null} />
             <Section
-              live={live}
               section={first}
               index={0}
               progress={progress.stops}
@@ -269,7 +264,7 @@ export function RoadmapView({
               : "Lessons you finish on any path count here too."
           }
         />
-        <StageNav sections={model.sections} progress={progress.stops} live={live} />
+        <StageNav sections={model.sections} progress={progress.stops} />
       </div>
 
       <div
@@ -318,19 +313,11 @@ export function RoadmapView({
             onHideFinished={setHideFinished}
           />
           <Legend />
-          <ol className={`relative flex flex-col gap-12 ${live ? "max-md:pt-16" : ""}`}>
-            {live ? (
-              <Spine to={reached} />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="absolute top-2 bottom-2 left-4 w-0 -translate-x-1/2 border-l-2 border-dashed border-brand-300 md:left-1/2 dark:border-brand-800"
-              />
-            )}
+          <ol className="relative flex flex-col gap-12 max-md:pt-16">
+            <Spine to={reached} />
             {model.sections.map((s, i) => (
               <Section
                 key={s.id}
-                live={live}
                 section={s}
                 index={i}
                 progress={progress.stops}
@@ -415,13 +402,13 @@ function NextFive({
                     aria-hidden="true"
                     className={`relative grid size-10 shrink-0 place-items-center rounded-full ${n === 0 ? "bg-brand-700 text-white dark:bg-brand-300 dark:text-brand-950" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}
                   >
-                    {n === 0 && pathId === LIVE_SAMPLE && <span className="rm-ping absolute inset-0 rounded-full border-2 border-brand-500 opacity-0" />}
+                    {n === 0 && <span className="rm-ping absolute inset-0 rounded-full border-2 border-brand-500 opacity-0" />}
                     <Icon name={n === 0 ? "play" : "book"} size={16} />
                   </span>
                 }
                 title={
                   <>
-                    {s.title} <ProTag level={s.level} />
+                    {s.title} <ProTag id={s.id} level={s.level} />
                   </>
                 }
                 meta={`${step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}about ${s.hours} ${s.hours === 1 ? "hour" : "hours"}`}
@@ -455,11 +442,9 @@ function NextFive({
 function StageNav({
   sections,
   progress,
-  live = false,
 }: {
   sections: RoadmapSection[];
   progress: ProgressMap;
-  live?: boolean;
 }) {
   return (
     <nav aria-label="Sections" className="flex min-w-0 flex-col gap-3">
@@ -475,13 +460,11 @@ function StageNav({
                 href={`#${sectionAnchor(s.id)}`}
                 className="relative flex min-h-12 items-center gap-3 px-4 py-2 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:px-5 dark:hover:bg-white/5"
               >
-                {live && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-0 -bottom-px h-0.5 origin-left transition-transform duration-1000 ease-out motion-reduce:transition-none ${finished === c.total && c.total > 0 ? "bg-brass-300" : SECTION_COLOURS[i % SECTION_COLOURS.length].badge}`}
-                    style={{ transform: `scaleX(${c.total ? finished / c.total : 0})` }}
-                  />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 -bottom-px h-0.5 origin-left transition-transform duration-1000 ease-out motion-reduce:transition-none ${finished === c.total && c.total > 0 ? "bg-brass-300" : SECTION_COLOURS[i % SECTION_COLOURS.length].badge}`}
+                  style={{ transform: `scaleX(${c.total ? finished / c.total : 0})` }}
+                />
                 <span
                   aria-hidden="true"
                   className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${finished === c.total && c.total > 0 ? "bg-brass-700" : SECTION_COLOURS[i % SECTION_COLOURS.length].badge}`}
@@ -645,7 +628,6 @@ function Legend() {
 }
 
 function Section({
-  live = false,
   section,
   index,
   progress,
@@ -654,8 +636,6 @@ function Section({
   question,
   onProject,
 }: {
-  /** RM-17: branches to every lesson, and a box that traces its own progress. */
-  live?: boolean;
   section: RoadmapSection;
   index: number;
   progress: ProgressMap;
@@ -680,12 +660,12 @@ function Section({
   const tile = (t: RoadmapTopic, i: number, side: number) => (
     <li
       key={t.key}
-      data-tile={live ? t.key : undefined}
-      data-state={live && t.stopId ? topicStateOf(progress, t.stopId) : undefined}
-      style={live ? ({ "--i": i, "--from": side === 0 ? "22px" : "-22px" } as CSSProperties) : undefined}
+      data-tile={t.key}
+      data-state={t.stopId ? topicStateOf(progress, t.stopId) : undefined}
+      style={{ "--i": i, "--from": side === 0 ? "22px" : "-22px" } as CSSProperties}
     >
       <TopicCard
-        hover={live ? colour.hover : undefined}
+        hover={colour.hover}
         topic={t}
         state={t.stopId ? topicStateOf(progress, t.stopId) : null}
         below={
@@ -703,29 +683,21 @@ function Section({
       aria-labelledby={headingId}
       className="group/stage relative scroll-mt-48 lg:scroll-mt-40"
     >
-      {live && <Runner code={section.code} badge={colour.badge} />}
+      <Runner code={section.code} badge={colour.badge} />
       <div className="relative grid gap-4 pl-12 md:grid-cols-[minmax(0,1fr)_minmax(13rem,16rem)_minmax(0,1fr)] md:items-center md:gap-0 md:pl-0">
-        {live && <Branches line={colour.line} trace={colour.trace} finished={finished / written.length} />}
+        <Branches line={colour.line} trace={colour.trace} finished={finished / written.length} />
         {/* the milestone on the spine */}
         <div className="relative md:col-start-2 md:row-start-1 md:px-6">
-          {!live && (
-            <span
-              aria-hidden="true"
-              className={`absolute top-3 -left-12 z-10 grid size-8 place-items-center rounded-full text-xs font-bold text-white ring-4 ring-white md:hidden dark:ring-zinc-950 ${colour.badge}`}
-            >
-              {section.code}
-            </span>
-          )}
           <div
-            data-hub={live ? "" : undefined}
+            data-hub
             className={`relative z-10 rounded-2xl px-4 py-3 text-center ring-2 ${colour.node}`}
           >
             <p className="flex items-center justify-center gap-2 font-mono text-xs text-zinc-700 lowercase dark:text-zinc-300">
               <span
                 aria-hidden="true"
-                className={`hidden size-6 place-items-center rounded-full text-xs font-bold text-white md:grid ${live && finished === written.length ? "bg-brass-700" : colour.badge}`}
+                className={`hidden size-6 place-items-center rounded-full text-xs font-bold text-white md:grid ${written.length > 0 && finished === written.length ? "bg-brass-700" : colour.badge}`}
               >
-                {live && finished === written.length ? <Icon name="tick" size={12} /> : section.code}
+                {written.length > 0 && finished === written.length ? <Icon name="tick" size={12} /> : section.code}
               </span>
               {finished} of {written.length} finished
             </p>
@@ -749,7 +721,7 @@ function Section({
               </p>
             )}
           </div>
-          <p className={`text-center text-xs leading-5 ${live ? "relative bg-background pt-2 pb-1" : "mt-2"} ${muted}`}>
+          <p className={`relative bg-background pt-2 pb-1 text-center text-xs leading-5 ${muted}`}>
             {section.summary}
           </p>
         </div>
@@ -764,13 +736,6 @@ function Section({
               key={ci}
               className={`relative md:row-start-1 ${ci === 0 ? "md:col-start-1 md:pr-10" : "md:col-start-3 md:pl-10"}`}
             >
-              {/* dotted branch from the cluster to the milestone */}
-              {!live && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-1/2 hidden w-10 border-t-2 border-dotted border-brand-300 md:block dark:border-brand-800 ${ci === 0 ? "right-0" : "left-0"}`}
-                />
-              )}
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-1">
                 {c.map((t, i) => tile(t, i, ci))}
               </ul>
@@ -802,7 +767,7 @@ function Section({
 
       {/* PS-2: after each stage, one of its interview questions to answer out loud. */}
       {question && (
-        <p className={`mt-3 pl-12 text-sm md:text-center ${live ? "md:relative md:z-10 md:mx-auto md:w-fit md:bg-background md:px-4" : "md:pl-0"}`}>
+        <p className="mt-3 pl-12 text-sm md:relative md:z-10 md:mx-auto md:w-fit md:bg-background md:px-4 md:text-center">
           Finished this stage? Answer one of its interview questions out loud
           and get it scored.{" "}
           <Link
@@ -829,7 +794,7 @@ function TopicCard({
   state: TopicState | null;
   below: boolean;
   /** RM-17: the stage's ring colour under the pointer; the tile then also lifts and shows its topic's icon. */
-  hover?: string;
+  hover: string;
 }) {
   const [marking, setMarking] = useState(false);
   // AQ-7: the model holds only written topics (liveSections); a topic without a lesson is never drawn.
@@ -837,10 +802,10 @@ function TopicCard({
   const style = STATE_STYLE[state];
   return (
     <div
-      className={`h-full rounded-2xl transition-[transform,background-color,border-color] duration-100 has-[a:active]:scale-[0.99] has-[a:active]:bg-zinc-50 dark:has-[a:active]:bg-white/5 ${hover ? `duration-200 hover:ring-2 motion-safe:hover:-translate-y-0.5 ${hover}` : ""} ${TOPIC_CARD[state]} ${below && state === "todo" ? "opacity-80" : ""}`}
+      className={`h-full rounded-2xl transition-[transform,background-color,border-color] duration-200 has-[a:active]:scale-[0.99] has-[a:active]:bg-zinc-50 dark:has-[a:active]:bg-white/5 hover:ring-2 motion-safe:hover:-translate-y-0.5 ${hover} ${TOPIC_CARD[state]} ${below && state === "todo" ? "opacity-80" : ""}`}
     >
       <div className="flex min-h-12 items-center gap-2 py-0.5 pr-0.5 pl-3">
-        {hover && topic.theme && (
+        {topic.theme && (
           <Icon name={themeOf(topic.theme).icon} size={16} className="mr-0.5 shrink-0 text-zinc-500 md:max-lg:hidden dark:text-zinc-400" />
         )}
         <TopicLink
@@ -855,7 +820,7 @@ function TopicCard({
             </span>
           )}
         </TopicLink>
-        <ProTag level={topic.level} />
+        <ProTag id={topic.stopId} level={topic.level} />
         <button
           type="button"
           aria-expanded={marking}
@@ -867,7 +832,7 @@ function TopicCard({
           {marking ? (
             <Icon name="close" size={14} />
           ) : state === "done" ? (
-            <span className={`grid size-5 place-items-center rounded-full bg-emerald-600 text-white ${hover ? "rm-tick" : ""}`}>
+            <span className="rm-tick grid size-5 place-items-center rounded-full bg-emerald-600 text-white">
               <Icon name="tick" size={12} />
             </span>
           ) : (

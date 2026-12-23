@@ -8,11 +8,12 @@ import type { ThemeId } from "@/lib/themes";
 import { ProTag } from "@/components/pro-tag";
 import { EmptyState, fieldControl } from "@/components/app";
 import { secondaryButtonSm } from "@/components/ui";
-import { isBasicsLevel, proOnSale } from "@/lib/lesson-access";
+import { isFreeLesson, proOnSale } from "@/lib/lesson-access";
 import { levelText } from "@/lib/levels";
 
 const LEVELS = ["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"] as const;
 const PAGE = 30;
+const lessonId = (i: LibraryItem) => i.key.replace(/^lesson:/, "");
 
 const field = `${fieldControl} sm:text-sm`;
 
@@ -26,7 +27,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
   const pathname = usePathname();
   const topic = params.get("topic") as ThemeId | null;
   const level = params.get("level");
-  // PAY-23: the free basics or the Pro lessons, only while passes are on sale.
+  // PAY-23: the free lessons or the Pro lessons, only while passes are on sale.
   const sale = proOnSale();
   const plan = sale ? params.get("plan") : null;
   const q = params.get("q") ?? "";
@@ -46,7 +47,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
     return items.filter((i) => {
       if (topic && !i.topics.includes(topic)) return false;
       if (level && i.level !== level) return false;
-      if (plan && i.level && isBasicsLevel(i.level) !== (plan === "free")) return false;
+      if (plan && i.level && isFreeLesson({ id: lessonId(i), level: i.level }) !== (plan === "free")) return false;
       if (words.length) {
         const hay = `${i.title} ${i.summary} ${i.tags.join(" ")}`.toLowerCase();
         if (!words.every((w) => hay.includes(w))) return false;
@@ -89,7 +90,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
             <span className="sr-only">Free or Pro</span>
             <select aria-label="Free or Pro" value={plan ?? ""} onChange={(e) => set("plan", e.target.value || null)} className={field}>
               <option value="">Free and Pro</option>
-              <option value="free">Free basics</option>
+              <option value="free">Free lessons</option>
               <option value="pro">Pro lessons</option>
             </select>
           </label>
@@ -116,7 +117,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
                 <Link href={i.href} className="block text-card leading-6 font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700">
                   {i.title}
                 </Link>
-                <ProTag level={i.level} className="mt-0.5 mb-1" />
+                <ProTag id={lessonId(i)} level={i.level} className="mt-0.5 mb-1" />
                 <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">
                   {[
                     i.level ? levelText(i.level) : null,
