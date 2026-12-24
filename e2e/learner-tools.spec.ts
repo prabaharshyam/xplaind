@@ -95,7 +95,7 @@ test("Stay on track lists this week's lessons, follows the hours and offers a re
   await page.getByLabel("Hours a week").selectOption("15");
   await expect.poll(() => lessons.count()).toBeGreaterThan(at6);
   await expect(page.getByRole("link", { name: "Practice interview flashcards" })).toHaveAttribute("href", "/practice");
-  await expect(page.getByRole("link", { name: "Add to Google Calendar" })).toHaveAttribute("href", /calendar\.google\.com.*ctz=Asia%2FKolkata.*BYDAY%3DMO/);
+  await expect(page.getByRole("link", { name: "Add to Google Calendar" })).toHaveAttribute("href", /calendar\.google\.com.*dates=\d{8}T090000%2F(?!.*ctz=).*BYDAY%3DMO/); // VC-1: 9 am on the learner's own clock
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Add to iPhone or Outlook/ }).click()]);
   expect(file.suggestedFilename()).toBe("xplaind-weekly-plan.ics");
   expect(await overflow(page)).toBe(false);

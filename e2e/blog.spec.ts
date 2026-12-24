@@ -9,8 +9,8 @@ test.use({ viewport: { width: 360, height: 740 } });
 test("the blog lists posts and a post renders with its FAQ and structured data", async ({ page }) => {
   await page.goto("/blog");
   await expect(page.getByRole("heading", { level: 1, name: "Blog" })).toBeVisible();
-  await page.getByRole("link", { name: /How to learn AI in 2026/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /How to learn AI in 2026/ })).toBeVisible();
+  await page.getByRole("link", { name: /How to learn AI in 2027/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /How to learn AI in 2027/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Questions people ask" })).toBeVisible();
   await expect(page.getByRole("table")).toBeVisible(); // GFM tables render as tables
   expect(await page.locator('script[type="application/ld+json"]').count()).toBe(2);
