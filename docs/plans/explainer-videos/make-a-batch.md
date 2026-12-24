@@ -61,3 +61,13 @@ Watch each video once at normal speed, sound on, before saying it is ready: the 
 - The quantisation-in-depth number rows (parts 2 to 4) must line up column by column.
 
 Two lessons need a small correction beside their videos. **serving-capacity-planning** says 22 GPUs all day average 30% use and cost about $1.38 a million tokens; from its own figures (240 requests in flight on 22 x 48 places) it is 23% and $1.82, which is what the video says. **self-hosting-economics** says break-even is at about half the volume; with whole GPUs the API is cheaper again between about 75% and 81% of today's volume, which the video shows.
+
+**Batch 3.** Ids: `preference-tuning fine-tuning-data-quality distillation-in-depth reasoning-model-training attention-mechanics transformer-block-in-depth tokenisation-in-depth long-context-in-depth`
+
+- Two charts laid over each other on purpose, one line each: preference-tuning part 8 and long-context-in-depth part 4. Their baselines and end labels must not clash.
+- Tall code blocks close to the title: fine-tuning-data-quality part 3, attention-mechanics part 4, tokenisation-in-depth part 4.
+- attention-mechanics part 6: the two turned arrows and the angle between them on a small plane.
+- long-context-in-depth part 5: the two rulers, and the "never seen" label under the empty part of the first.
+- Letters are written apart in the narration so they are read as letters: R L H F, D P O, G R P O, K V, A P I, e s t.
+
+Three lessons need a small correction beside their videos. **distillation-in-depth** leaves out the student's cost on the 10% it passes on: it reads every email to know its own confidence, so the bill is $5,400 a month, not $5,220. **reasoning-model-training** counts 7 more errors caught per 100 invoices, but its test measured 7 more per 100 *errors*; the saving of $28,000 holds only if every invoice has an error, and the reasoning model pays for itself above about 11% of invoices, which is what the video says. **fine-tuning-data-quality** ends at "about 30,000 examples" after adding 15% general data; its own steps give about 30,000 chats before that is added, and about 35,000 with it.

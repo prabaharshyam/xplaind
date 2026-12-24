@@ -10,7 +10,8 @@ One session writes the scripts in the plan's order and another voices, renders a
 | --- | --- |
 | 1 | ready, being made |
 | 2 | ready to voice (24 Dec) |
-| 3 | being written |
+| 3 | ready to voice (24 Dec) |
+| 4 | not started |
 
 ## How the batches are sized
 
