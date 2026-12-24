@@ -1536,3 +1536,7 @@ The owner said "Do this once again" and then "Fix all 20".
 - **The bar waits for a scroll.** It covered the lesson's first lines before anyone had read them. Keyboard focus, focus mode and a running timer still show it at once.
 - **The video's start card is drawn on the page.** The 238 poster pictures carry "level B1". Drawing the card costs nothing, saves a picture download, and avoids rendering every video again; the videos' own first seconds keep the old label.
 - **The two guides say 2027 after a recheck.** Course pages were read again on 24 December. Anthropic's course on the Claude API is being retired, so the free courses guide now leads with Claude Platform 101.
+
+## 2026-12-24: Seven Anthropic course links (VC-3)
+
+The owner said "Fix the seven links". Only the addresses changed. Anthropic's new course list also shows other lengths for six of the seven courses, and no badge for "Introduction to agent skills". Course hours feed the roadmap time estimates, so those facts wait for the owner.
