@@ -16,6 +16,7 @@ test("focus mode leaves only the lesson, survives a reload, ends with Esc and ne
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
 
+  await page.evaluate(() => window.scrollTo(0, 300)); // VC-2: the bar comes with the first scroll
   // The switch sits in the lesson bar, which stays put, so it does not move when it is turned on (owner).
   const before = await toggle.boundingBox();
   await turnOn(toggle);
@@ -74,6 +75,7 @@ test("focus mode still works for the page when the browser blocks storage (FM-1)
   await page.goto("/stop/rag-app");
   const toggle = page.getByRole("switch", { name: "Focus mode" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.evaluate(() => window.scrollTo(0, 300)); // VC-2: the bar comes with the first scroll
   await turnOn(toggle);
   await expect(page.locator(".site-header")).toBeHidden();
 });

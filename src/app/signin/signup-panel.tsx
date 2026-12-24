@@ -1,19 +1,9 @@
 import { Icon } from "@/components/art/icons";
 import { Shot } from "@/components/home/shot";
 import { Figure } from "@/components/notebook";
-import { TRIAL_QUESTIONS } from "@/lib/ai/voice-interview";
+import { ACCOUNT_OPENS } from "@/lib/account-opens";
 
-/**
- * AQ-11: what a free account opens. The promises match the lesson gate (CG-1) and the sign-up form's own list: every
- * roadmap and the full basics lessons (PAY-23: the rest come with Pro), one short practice interview with a full report, and progress saved across devices.
- */
-export const ACCOUNT_OPENS = [
-  "Every roadmap, and the basics lessons in full",
-  `A free ${TRIAL_QUESTIONS}-question AI mock interview and a full report`,
-  "Your progress and streak, saved on your phone and laptop",
-];
-
-/** The three rows, as a plain list: under the form on phones and tablets. */
+/** The rows, as a plain list: under the form on phones and tablets. */
 export function AccountOpensList() {
   return (
     <section aria-labelledby="opens-h" className="mt-10 border-t border-zinc-200 pt-6 lg:hidden dark:border-zinc-800">
@@ -34,7 +24,7 @@ export function AccountOpensList() {
   );
 }
 
-/** AQ-11: the product panel beside the form from 1024 px: the promise, three rows and a sample report. */
+/** AQ-11: the product panel beside the form from 1024 px: the promise, what it opens and a sample report. */
 export function SignupPanel() {
   return (
     // HD-7: the notebook's dark grid page, as the interview is on the home page.

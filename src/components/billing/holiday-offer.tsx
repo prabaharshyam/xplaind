@@ -11,7 +11,7 @@ import { primaryButton } from "@/components/ui";
 import { useCurrency } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
 import { APP_HINT } from "@/lib/app-frame";
-import { FIRST_PASS_LINE, OFFER, countdown, offerPercentFor, passMinor } from "@/lib/billing/offer";
+import { FIRST_PASS_LINE, OFFER, countdown, offerCovers, offerPercentFor, passMinor } from "@/lib/billing/offer";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { discountedPaise } from "@/lib/billing/promo";
 
@@ -101,6 +101,24 @@ export function useOfferPercent(planId: PlanId): { percent: number; left: number
   return { percent: offerPercentFor(planId, currency, left ? offer.startedAt : null, now, offer.firstPass === true), left };
 }
 
+/**
+ * VC-2: true while this visitor's own price for the pass is still being asked for, so the page never shows a full price
+ * and swaps it a second later. It gives up after three seconds, and without scripts the full price shows (AWAIT).
+ */
+function usePriceWaiting(planId: PlanId): boolean {
+  const { offer, now } = useOffer();
+  const currency = useCurrency();
+  const answered = useSyncExternalStore(subscribe, () => settled, () => false);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  return offerCovers(planId, currency) && !late && (!answered || Boolean(offer?.endsAt && !now));
+}
+/** Keeps a waiting price's place without showing it. */
+const AWAIT = "invisible noscript:visible";
+
 /** "₹6.6": the price per day of a discounted pass. */
 const perDayOf = (paise: number, days: number) => {
   const r = paise / 100 / days;
@@ -116,6 +134,9 @@ const endedWhen = (endsAt: number, now: number) => {
 
 // ------------------------------------------------------------------------------------------------ pricing page --
 
+/** The strip's one size while it loads and on the first-pass price, so the passes below stay where they are. */
+const STRIP = "mb-6 flex min-h-60 flex-col justify-center rounded-3xl bg-brass-300 p-5 text-brand-950 sm:min-h-36 md:px-7";
+
 /** Above the passes on /pricing: opens the visitor's window and says how long their holiday price lasts; after that, the first-pass price (PAY-27). */
 export function OfferStrip() {
   const currency = useCurrency();
@@ -124,11 +145,14 @@ export function OfferStrip() {
   if (currency !== "INR") return null;
   // The strip's place is held while it loads, so the passes below do not jump when it arrives.
   if (answered && !offer) return null;
-  if (!offer || (offer.endsAt && !now)) return <div aria-hidden="true" className="cur-inr mb-6 h-60 rounded-3xl bg-zinc-100 sm:h-36 dark:bg-zinc-900" />;
+  if (!offer || (offer.endsAt && !now))
+    return (
+      <p className={`cur-inr noscript:hidden ${STRIP} text-2xl leading-8 font-semibold tracking-tight md:text-3xl`}>Checking your price…</p>
+    );
   const left = msLeft(offer, now);
   if (!left && offer.firstPass) {
     return (
-      <div className="mb-6 rounded-3xl bg-brass-300 p-5 text-brand-950 md:px-7">
+      <div className={STRIP}>
         <p className="text-2xl leading-8 font-semibold tracking-tight text-balance md:text-3xl">{FIRST_PASS_LINE}</p>
         <p className="mt-1 leading-6">
           {offer.endsAt && `Your ${OFFER.percentOff}% price ended ${endedWhen(offer.endsAt, now)}. `}
@@ -182,7 +206,8 @@ export function OfferTimer({ left, label, endsAt }: { left: number; label: strin
 export function LowestPerDay() {
   const p = PLANS.pass_year;
   const { percent } = useOfferPercent("pass_year");
-  return percent ? <>{perDayOf(passMinor("pass_year", "INR", percent), p.days)}</> : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />;
+  const waiting = usePriceWaiting("pass_year");
+  return <span className={waiting ? AWAIT : undefined}>{percent ? perDayOf(passMinor("pass_year", "INR", percent), p.days) : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />}</span>;
 }
 
 /** A pass's price block on /pricing, with the visitor's offer price when they have one. */
@@ -190,10 +215,11 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
   const p = PLANS[planId];
   const { percent, left } = useOfferPercent(planId);
   const half = passMinor(planId, "INR", percent);
+  const waiting = usePriceWaiting(planId);
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums">
+        <p className={`text-5xl font-semibold tracking-[-0.04em] tabular-nums ${waiting ? AWAIT : ""}`}>
           {percent ? money(half, "INR") : <DualPrice inr={money(p.paise, "INR")} usd={money(priceMinor(p, "USD"), "USD")} />}
         </p>
         {percent > 0 && (
@@ -208,8 +234,10 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
         for {p.months > 1 ? `${p.months} months` : `${p.days} days`} · <DualPrice inr="includes GST" usd="in US dollars" />
       </p>
       <p className="mt-1">
-        <span className="font-semibold">{percent ? perDayOf(half, p.days) : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />} a day</span>
+        <span className={`font-semibold ${waiting ? AWAIT : ""}`}>{percent ? perDayOf(half, p.days) : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />} a day</span>
       </p>
+      {/* VC-2: the saving line's place is held while the price is asked for. */}
+      {waiting && <p aria-hidden="true" className="mt-3 h-8 noscript:hidden" />}
       {percent > 0 && (
         <p className="mt-3 inline-flex flex-wrap gap-x-1.5 rounded-2xl bg-brass-300 px-3 py-1.5 text-sm font-semibold text-brand-950">
           <span>{percent}% off{left ? "" : " your first pass"}: save {money(p.paise - half, "INR")}.</span>

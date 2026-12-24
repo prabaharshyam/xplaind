@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { ACCOUNT_OPENS } from "@/lib/account-opens";
 import type { SignUpReason } from "@/lib/browser/account-sync";
 import { primaryButton, textLink } from "@/components/ui";
 
@@ -18,22 +19,21 @@ const ERRORS: Record<string, string> = {
   off: "Accounts are not switched on yet.",
 };
 
-export const REASONS: Record<SignUpReason, string> = {
-  pdf: "Sign in or sign up to download your roadmap.",
-  interview: "Sign in or sign up to take the mock interview.",
-  progress: "Sign in or sign up to save your progress and streak.",
-  practice: "Sign in or sign up to save your practice and see missed questions again.",
-  tools: "Sign in or sign up to use the AI tools.",
-  library: "Sign in or sign up to download research papers and open-access AI books.",
-  ai: "Sign in or sign up to use the AI tutor, interview feedback, resume review and the other AI tools.",
-  roadmap: "Sign in or sign up to see the full roadmap and track your progress on it.",
-  lesson: "Sign in or sign up, free, to read the whole lesson.",
-  videos: "Sign in or sign up, free, to see every video lesson and video course.",
-  courses: "Sign in or sign up, free, to see every course and certification.",
-  project: "Sign in or sign up, free, to see every step of the project.",
+/** VC-2: why the window opened, without repeating its "Sign in or sign up" heading. */
+const REASONS: Record<SignUpReason, string> = {
+  pdf: "A free account lets you download your roadmap.",
+  interview: "The AI mock interview starts with a free account.",
+  progress: "A free account saves your progress and streak.",
+  practice: "A free account saves your practice and shows missed questions again.",
+  tools: "The AI tools open with an account.",
+  library: "Research papers and open-access AI books download with a free account.",
+  ai: "The AI tutor, interview feedback, resume review and the other AI tools open with an account.",
+  roadmap: "A free account opens the full roadmap and tracks your progress on it.",
+  lesson: "A free account opens the whole lesson.",
+  videos: "A free account opens every video lesson and video course.",
+  courses: "A free account opens every course and certification.",
+  project: "A free account opens every step of the project.",
 };
-
-const PERKS = ["Download roadmap PDFs and research papers", "Take an AI mock interview and use the AI tools", "Save your progress and streak on every device"];
 
 function GoogleMark() {
   return (
@@ -100,9 +100,9 @@ export function SignInForm({
     <form action="/auth/password" method="post" className="flex flex-col gap-4">
       {reason && !modeHref && <p className="text-lg leading-7 font-semibold">{REASONS[reason]}</p>}
       {mode === "signup" && !modeHref && (
-        <ul className="grid gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-          {PERKS.map((p) => (
-            <li key={p} className="flex items-center gap-2">
+        <ul aria-label="What a free account opens" className="grid gap-1 text-sm text-zinc-700 dark:text-zinc-300">
+          {ACCOUNT_OPENS.map((p) => (
+            <li key={p} className="flex items-start gap-2">
               <span aria-hidden="true" className="text-emerald-600">
                 ✓
               </span>

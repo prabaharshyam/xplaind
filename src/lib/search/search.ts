@@ -21,10 +21,17 @@ const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g
 /** Small words people type in a question ("how to start with no coding") that would rule out every result. */
 const SMALL = new Set(["a", "an", "the", "how", "what", "which", "where", "do", "does", "can", "i", "is", "are", "to", "with", "for", "in", "of", "my", "me"]);
 
+/** VC-2: words that say how someone wants to learn, not what. They lift a match but never rule one out ("python basics"). */
+const SOFT = new Set(["learn", "basic", "basics", "beginner", "beginners", "course", "courses", "tutorial", "tutorials", "lesson", "lessons"]);
+
 export function search(items: readonly SearchItem[], query: string, limit = 12): SearchItem[] {
   const typed = norm(query).split(" ").filter(Boolean);
   const meant = typed.filter((w) => !SMALL.has(w));
-  const words = meant.length ? meant : typed;
+  const needed = meant.filter((w) => !SOFT.has(w));
+  const words = needed.length ? needed : meant.length ? meant : typed;
+  const soft = needed.length ? meant.filter((w) => SOFT.has(w)) : [];
+  // VC-2: Xplaind's own pages and lessons come before other sites' courses, unless the search asks for a course.
+  const coursesLast = !typed.some((w) => w === "course" || w === "courses");
   if (words.length === 0) return [];
   const scored: { item: SearchItem; score: number }[] = [];
   for (const item of items) {
@@ -43,11 +50,12 @@ export function search(items: readonly SearchItem[], query: string, limit = 12):
       }
     }
     if (!all) continue;
+    for (const w of soft) score += title.includes(` ${w}`) ? 3 : sub.includes(` ${w}`) ? 1 : 0;
     if (title.trim() === typed.join(" ")) score += 6;
     scored.push({ item, score });
   }
   return scored
-    .sort((a, b) => b.score - a.score || KIND_ORDER.indexOf(a.item.k) - KIND_ORDER.indexOf(b.item.k) || a.item.t.length - b.item.t.length)
+    .sort((a, b) => (coursesLast ? Number(a.item.k === "course") - Number(b.item.k === "course") : 0) || b.score - a.score || KIND_ORDER.indexOf(a.item.k) - KIND_ORDER.indexOf(b.item.k) || a.item.t.length - b.item.t.length)
     .slice(0, limit)
     .map((x) => x.item);
 }

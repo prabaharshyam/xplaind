@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Icon } from "@/components/art/icons";
-import { LowestPerDay } from "@/components/billing/holiday-offer";
+import { DualPrice } from "@/components/billing/dual-price";
 import { textLink } from "@/components/ui";
+import { PLANS, money, priceMinor } from "@/lib/billing/plans";
 import { getStops } from "@/lib/content";
 import { isFreeLesson } from "@/lib/lesson-access";
 import { levelWords } from "@/lib/levels";
@@ -60,7 +61,8 @@ export function ProCard({ data, path }: { data: ReturnType<typeof lessonData>; p
       <div className="mt-2 flex flex-col items-center text-center">
         <ProCardActions path={path} />
         <p className="mt-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-          From <LowestPerDay /> a day · No auto-renewal · Full refund within 7 days
+          {/* VC-2: the smallest pass, a price no offer changes, so this card and /pricing always agree. */}
+          From <DualPrice inr={money(PLANS.pass_month.paise, "INR")} usd={money(priceMinor(PLANS.pass_month, "USD"), "USD")} /> · No auto-renewal · Full refund within 7 days
         </p>
         <p className="mt-3 max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">
           Starting out? The{" "}

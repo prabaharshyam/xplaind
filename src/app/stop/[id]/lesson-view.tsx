@@ -19,6 +19,7 @@ import { StickyFit } from "@/components/sticky-fit";
 import { LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
 import { levelWords } from "@/lib/levels";
 import { studyTime } from "@/lib/text";
+import { clip } from "@/lib/seo";
 import { proOpen } from "@/lib/billing/config";
 import { isFreeLesson } from "@/lib/lesson-access";
 import { ProTag } from "@/components/pro-tag";
@@ -117,7 +118,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
                 {explainerVideo.title}
               </h2>
               {/* AQ-10: a branded start screen; the player loads on the first tap. */}
-              <LessonVideo url={explainerVideo.url} poster={explainerVideo.poster} title={explainerVideo.title} minutes={explainerVideo.seconds ? Math.max(1, Math.round(explainerVideo.seconds / 60)) : 4} />
+              <LessonVideo url={explainerVideo.url} poster={explainerVideo.poster} title={explainerVideo.title} level={stop.tier === "expert" ? "expert" : levelWords(stop.level)} minutes={explainerVideo.seconds ? Math.max(1, Math.round(explainerVideo.seconds / 60)) : 4} />
             </section>
           )}
 
@@ -216,7 +217,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
                       <Link href={`/glossary#${t.id}`} className="text-card font-medium text-brand-800 underline-offset-2 hover:underline dark:text-brand-300">
                         {t.term}
                       </Link>
-                      <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-zinc-600 dark:text-zinc-400">{t.definition}</p>
+                      <p className="mt-0.5 text-sm leading-5 text-zinc-600 dark:text-zinc-400">{clip(t.definition, 90)}</p>
                     </li>
                   ))}
                 </ul>

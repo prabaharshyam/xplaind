@@ -14,7 +14,6 @@ export type RolePlan = {
   weeks: number;
 };
 
-export const HOURS_CHOICES = [3, 5, 7, 10, 15] as const;
 /** The hours a week every time on the site is for, until the learner picks their own. */
 export const SWITCH_HOURS = 5;
 

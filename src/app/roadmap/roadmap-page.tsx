@@ -27,6 +27,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
   const model = roadmapModel(path);
   const lessons = view.stages.flatMap((st) => st.lessons);
   const sections = model.sections.length;
+  const pythonFirst = view.coding === "yes" && !lessons.some((l) => l.id === "python-basics");
   // PS-2: each stage offers one of its own interview questions to answer out loud.
   const interview = getInterviewViews();
   const stageQuestions: Record<string, string> = {};
@@ -61,6 +62,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
               {/* Item 5 (owner, 2026-12-20): a roadmap's steps are "stages" and its count is "lessons", everywhere. */}
               {[CODING_LABEL[view.coding], lessonCountLabel(view.counts), `${sections} ${sections === 1 ? "stage" : "stages"}`].join(" · ")}
             </p>
+            {view.needs && <p className="mt-2 text-sm leading-6 font-medium text-zinc-900 dark:text-zinc-100">{view.needs}</p>}
           </>
         }
         body={
@@ -73,6 +75,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
                 decisions you make on the job.
               </p>
             )}
+            {pythonFirst && <PythonFirst />}
             {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
             <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
               <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-800 dark:text-brand-300" /> Ends with an AI mock interview for this role, scored like a hiring panel.
@@ -104,6 +107,34 @@ export function RoadmapPage({ path }: { path: Goal }) {
       {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
       <ProveIt pathId={path.id} />
     </main>
+  );
+}
+
+/** The free Python lessons, in order, for the coding roadmaps that start after them. */
+const PYTHON_LESSONS = ["python-setup", "python-basics", "python-functions", "python-data-structures", "python-files-errors"];
+
+/** VC-2: "learn Python from zero" is true on every coding roadmap: this one says which lessons to take before stage 1. */
+function PythonFirst() {
+  const lessons = PYTHON_LESSONS.flatMap((id) => getStops().find((s) => s.id === id) ?? []);
+  return (
+    <section aria-labelledby="python-first-h" className="mt-3 mb-1 max-w-2xl rounded-2xl p-4 ring-1 ring-zinc-900/15 dark:ring-white/15">
+      <h2 id="python-first-h" className="text-card font-semibold">
+        New to Python? Start here
+      </h2>
+      <p className="mt-0.5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{lessons.length} free short lessons to take before stage 1.</p>
+      <ol className="mt-1 flex flex-wrap gap-x-5 text-sm">
+        {lessons.map((s, i) => (
+          <li key={s.id} className="flex min-h-11 items-center gap-1.5">
+            <span aria-hidden="true" className="font-mono text-xs text-zinc-600 dark:text-zinc-400">
+              {i + 1}
+            </span>
+            <Link href={`/stop/${s.id}`} className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+              {s.title}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

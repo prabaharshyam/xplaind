@@ -57,6 +57,7 @@ export default function PathsPage() {
                       <YourPathTag pathId={p.id} />
                     </div>
                     <p className="mt-1 text-card leading-6 text-zinc-700 dark:text-zinc-300">{p.tagline}</p>
+                    {p.needs && <p className="mt-2 text-sm leading-6 font-medium text-zinc-900 dark:text-zinc-100">{p.needs}</p>}
                     {/* HD-4 follow-up (17 Dec): where the road starts and ends, as on the home cards. */}
                     <p className="mt-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
                       From {liveStages(p.stages)[0].title} to {liveStages(p.stages).at(-1)!.title}.

@@ -81,7 +81,8 @@ export function LessonNav({ stopId, sections, course }: { stopId: string; sectio
           <span
             className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-brand-700 text-white dark:bg-brand-300 dark:text-brand-950" : next ? "ring-[1.5px] ring-brand-700 ring-inset text-brand-800 dark:ring-brand-300 dark:text-brand-300" : "border border-zinc-300 text-zinc-600 dark:text-zinc-400 dark:border-zinc-600"}`}
           >
-            {done ? <Icon name="check" size={11} strokeWidth={2.5} /> : <Icon name={s.icon} size={11} />}
+            {/* VC-2: the lesson's parts are numbered, so "0 of 5 parts done" above counts rows the reader can see. */}
+            {done ? <Icon name="check" size={11} strokeWidth={2.5} /> : s.part !== undefined ? <span aria-hidden="true" className="font-mono text-[0.6875rem] leading-none">{s.part + 1}</span> : <Icon name={s.icon} size={11} />}
           </span>
           {s.title}
           {done && <span className="sr-only">{s.part !== undefined ? " (done)" : " (read)"}</span>}

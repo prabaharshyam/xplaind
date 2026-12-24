@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
 import { goButtonLg } from "@/components/ui";
 import { setPath } from "@/lib/browser/progress-store";
-import { HOURS_CHOICES, SWITCH_HOURS, roughly, switchPlan, type RoleLessons } from "@/lib/switch";
+import { WEEKLY_HOUR_CHOICES } from "@/lib/placement/estimate";
+import { SWITCH_HOURS, roughly, switchPlan, type RoleLessons } from "@/lib/switch";
 
 type Role = { pathId: string; name: string; why: string; coding: string; tone: string };
 
@@ -41,11 +42,11 @@ export function SwitchPlanner({ roles, lessons, known }: { roles: Role[]; lesson
         </div>
         <fieldset>
           <legend className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Hours a week I can give:</legend>
-          <div className="mt-2 flex gap-1 rounded-full bg-white p-1 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-            {HOURS_CHOICES.map((h) => (
+          <div className="mt-2 flex gap-1 rounded-full bg-white p-1 max-[359px]:gap-0 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+            {WEEKLY_HOUR_CHOICES.map((h) => (
               <label key={h} className="relative">
                 <input type="radio" name="hours" value={h} checked={hours === h} onChange={() => setHours(h)} className="peer sr-only" />
-                <span className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-medium text-zinc-700 transition-colors peer-checked:bg-zinc-950 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 hover:text-zinc-950 dark:text-zinc-300 dark:peer-checked:bg-white dark:peer-checked:text-zinc-950 dark:hover:text-white">
+                <span className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-sm max-[359px]:px-2 font-medium text-zinc-700 transition-colors peer-checked:bg-zinc-950 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 hover:text-zinc-950 dark:text-zinc-300 dark:peer-checked:bg-white dark:peer-checked:text-zinc-950 dark:hover:text-white">
                   {h}
                   <span className="sr-only"> hours</span>
                   <span aria-hidden="true" className="ml-0.5 text-xs opacity-70">

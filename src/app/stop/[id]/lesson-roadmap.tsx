@@ -3,7 +3,7 @@
 import { FocusTimer } from "@/components/focus-timer";
 import { FocusMode } from "./focus-mode";
 import Link from "next/link";
-import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
+import { type ReactNode, createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { muted, pressCard } from "@/components/ui";
 import { lastRoadmap, markReturn } from "@/lib/browser/roadmap-return";
 import { useContentLocked } from "@/components/account/content-gate";
@@ -107,6 +107,8 @@ export function RoadmapPrevNext() {
  * RS-3 (2026-12-09, owner: "Something is not feeling we are a great platform"; after the Fanout comparison): the
  * lesson bar, on every screen. Previous and next lesson on the roadmap, where this lesson sits, and Learning, Done
  * and Skip, so the next step is always one tap away. Glass, floating at the bottom.
+ * VC-2: it stays out of the way until the reader starts to scroll, so the first screen shows the lesson and not a bar
+ * over its first lines. Keyboard focus inside it, focus mode and a running focus timer show it straight away.
  * A visitor who cannot read the lesson yet has nothing to mark, so they get where they are and the way on instead.
  */
 export function LessonBar({ stopId, title }: { stopId: string; title: string }) {
@@ -115,9 +117,10 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
   const at = roadmap ? roadmap.lessons.indexOf(current) : -1;
   const prev = roadmap && at > 0 ? roadmap.lessons[at - 1] : null;
   const next = roadmap && at >= 0 && at < roadmap.lessons.length - 1 ? roadmap.lessons[at + 1] : null;
+  const started = useStartedReading();
   const step = "grid size-11 shrink-0 place-items-center rounded-full transition-[background-color,transform] duration-100 hover:bg-zinc-900/5 active:scale-95 active:bg-zinc-900/10 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10 dark:active:bg-white/15";
   return (
-    <div className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-3xl px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
+    <div data-idle={!started || undefined} className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-3xl px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
       <div className="flex items-center justify-between sm:justify-start sm:gap-2 [&_[role=group]]:flex-nowrap [&_[role=group]]:gap-1 max-sm:[&_[role=group]_button]:gap-1 max-sm:[&_[role=group]_button]:px-1.5 max-[359px]:[&_[role=group]_svg]:hidden">
         {prev ? (
           <Link href={`/stop/${prev}`} aria-label={`Previous topic: ${titles[prev] ?? prev}`} className={step}>
@@ -147,6 +150,23 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
       </div>
     </div>
   );
+}
+
+/** True once the reader has scrolled, and for good: also when a reload opens part-way down, or the page is too short to scroll. */
+function useStartedReading(): boolean {
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      if (window.scrollY > 40 || document.documentElement.scrollHeight <= window.innerHeight + 40) setStarted(true);
+    };
+    const frame = requestAnimationFrame(check);
+    window.addEventListener("scroll", check, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", check);
+    };
+  }, []);
+  return started;
 }
 
 const Chevron = ({ back = false }: { back?: boolean }) => (

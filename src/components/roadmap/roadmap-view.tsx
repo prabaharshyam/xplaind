@@ -233,7 +233,7 @@ export function RoadmapView({
         {header}
         <Legend />
         {first && (
-          <ol className="relative flex flex-col gap-12 max-md:pt-16">
+          <ol className="relative flex flex-col gap-12 max-md:pt-6">
             <Spine to={null} />
             <Section
               section={first}
@@ -317,7 +317,7 @@ export function RoadmapView({
             onHideFinished={setHideFinished}
           />
           <Legend />
-          <ol className="relative flex flex-col gap-12 max-md:pt-16">
+          <ol className="relative flex flex-col gap-12 max-md:pt-6">
             <Spine to={reached} />
             {model.sections.map((s, i) => (
               <Section

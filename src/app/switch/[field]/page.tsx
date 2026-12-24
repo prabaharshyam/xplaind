@@ -52,6 +52,8 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
     const [, label, text] = m.match(/^(Week \d+):\s*(.*)$/) ?? [null, null, m];
     return { label, text };
   });
+  // VC-2: a student has studies, not a job: the shared lines say so on that page.
+  const student = w.id === "student";
   const others = getSwitches().filter((x) => x.id !== w.id);
 
   return (
@@ -76,7 +78,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
             <NbLabel className="mb-3">Switch to AI</NbLabel>
             <h1 className="text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance text-zinc-950 md:text-5xl dark:text-white">{w.question}</h1>
             <p className="mt-6 text-lg leading-8 text-zinc-800 dark:text-zinc-200">{w.answer}</p>
-            <p className="mt-6 text-sm font-medium text-zinc-600 dark:text-zinc-400">{w.id === "student" ? "Who this is for" : "For people working as"}</p>
+            <p className="mt-6 text-sm font-medium text-zinc-600 dark:text-zinc-400">{student ? "Who this is for" : "For people working as"}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {w.titles.map((t) => (
                 <li key={t} className="rounded-full bg-white px-3 py-1 text-sm text-zinc-800 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-800">
@@ -90,7 +92,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
             <aside aria-labelledby="glance-h" style={{ "--tone": roles[0].tone } as CSSProperties} className="self-start rounded-3xl bg-zinc-100 p-2 md:col-span-5 dark:bg-zinc-900">
               <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5 md:p-6 dark:bg-zinc-800 dark:ring-white/10">
                 <h2 id="glance-h" className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-                  Your switch at a glance
+                  {student ? "Your start at a glance" : "Your switch at a glance"}
                 </h2>
                 <p className="mt-3 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
                   <span aria-hidden="true" className="size-2.5 rounded-full bg-[var(--tone)]" />
@@ -126,7 +128,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
             <h2 id="carry-h" className={H2}>
               What you already have
             </h2>
-            <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">The work you do today, and where it shows up in AI.</p>
+            <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">{student ? "What you bring from your studies, and where it helps in AI." : "The work you do today, and where it shows up in AI."}</p>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 md:col-span-8">
             {w.carry_over.map((c) => (
@@ -184,7 +186,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
           <Link href="/sprint" className={textLink}>
             Join the Proof Sprint
           </Link>{" "}
-          and ship one AI project that fits your work, in four weeks.
+          and ship one AI project {student ? "to show at placements" : "that fits your work"}, in four weeks.
         </p>
       </section>
 
@@ -200,7 +202,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
       <section aria-labelledby="faq-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <div className="grid gap-6 md:grid-cols-12 md:gap-12">
           <h2 id="faq-h" className={`${H2} md:col-span-4`}>
-            Questions people in your role ask
+            {student ? "Questions students and freshers ask" : "Questions people in your role ask"}
           </h2>
           <div className="border-t border-zinc-200 md:col-span-8 dark:border-zinc-800">
             {w.faqs.map((f) => (

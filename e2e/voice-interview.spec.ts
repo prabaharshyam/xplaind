@@ -690,7 +690,7 @@ test("signed out, the page offers the free AI interview, which starts with an ac
   await expect(startButton(page)).toHaveCount(0);
   await signUp.click();
   await expect(page.getByRole("dialog", { name: "Sign in or sign up" })).toBeVisible();
-  await expect(page.getByText("Sign in or sign up to take the mock interview.")).toBeVisible();
+  await expect(page.getByText("The AI mock interview starts with a free account.")).toBeVisible();
 });
 
 test("asked to explain her question, she explains it and asks again, without using up a follow-up (VI-14)", async ({ page }) => {

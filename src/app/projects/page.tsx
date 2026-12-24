@@ -40,7 +40,7 @@ export default function ProjectsPage() {
         icon="trophy"
         eyebrow="Build your portfolio"
         title="Guided projects"
-        lead="Each roadmap stage ends in a project you can talk about with confidence in an interview. Follow the steps, check yourself against the rubric, and share the link."
+        lead="Projects you can talk about with confidence in an interview, for every AI role. Follow the steps, check yourself against the rubric, and share the link."
       />
       <div className="mx-auto max-w-page px-4 pt-6 pb-10 md:px-6">
         <ProjectList projects={projects} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />
