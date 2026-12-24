@@ -7,7 +7,7 @@ import { goButtonLg, textLink } from "@/components/ui";
 import { getPaths, getStop, getSwitch, getSwitches } from "@/lib/content";
 import { lessonsByPath } from "@/lib/content/paths";
 import { CODING_LABEL } from "@/lib/paths";
-import { roughly, switchPlan } from "@/lib/switch";
+import { SWITCH_HOURS, roughly, switchPlan } from "@/lib/switch";
 import { THEMES } from "@/lib/themes";
 import { SwitchPlanner } from "./switch-planner";
 import { NbLabel } from "@/components/notebook";
@@ -46,8 +46,8 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
   });
   const lessons = Object.fromEntries(w.roles.map((r) => [r.path, (byPath[r.path] ?? []).map((l) => ({ id: l.id, hours: l.hours }))]));
   const known = w.known_lessons.map((id) => ({ id, title: getStop(id)?.title ?? id }));
-  // The opening summary uses the planner's own numbers at its starting 5 hours a week.
-  const first = switchPlan([{ pathId: roles[0].pathId, why: roles[0].why }], w.known_lessons, lessons, 5)[0];
+  // The opening summary uses the planner's own numbers at its starting hours a week.
+  const first = switchPlan([{ pathId: roles[0].pathId, why: roles[0].why }], w.known_lessons, lessons, SWITCH_HOURS)[0];
   const weeks = w.first_month.map((m) => {
     const [, label, text] = m.match(/^(Week \d+):\s*(.*)$/) ?? [null, null, m];
     return { label, text };
@@ -76,7 +76,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
             <NbLabel className="mb-3">Switch to AI</NbLabel>
             <h1 className="text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance text-zinc-950 md:text-5xl dark:text-white">{w.question}</h1>
             <p className="mt-6 text-lg leading-8 text-zinc-800 dark:text-zinc-200">{w.answer}</p>
-            <p className="mt-6 text-sm font-medium text-zinc-600 dark:text-zinc-400">For people working as</p>
+            <p className="mt-6 text-sm font-medium text-zinc-600 dark:text-zinc-400">{w.id === "student" ? "Who this is for" : "For people working as"}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {w.titles.map((t) => (
                 <li key={t} className="rounded-full bg-white px-3 py-1 text-sm text-zinc-800 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-800">
@@ -99,12 +99,12 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
                 <p className="mt-1 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">{roles[0].name}</p>
                 <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-zinc-200 dark:bg-zinc-700">
                   {[
-                    { k: "At 5 hours a week", v: roughly(first.weeks) },
+                    { k: `At ${SWITCH_HOURS} hours a week`, v: roughly(first.weeks) },
                     { k: "Coding", v: roles[0].coding },
                     { k: "Lessons to job-ready", v: String(first.lessons) },
-                    { k: "You can skip", v: first.skipped > 0 ? `${first.skipped} lessons` : "None yet" },
+                    ...(first.skipped > 0 ? [{ k: "You can skip", v: `${first.skipped} ${first.skipped === 1 ? "lesson" : "lessons"}` }] : []),
                   ].map((d) => (
-                    <div key={d.k} className="bg-white p-4 dark:bg-zinc-800">
+                    <div key={d.k} className="bg-white p-4 last:odd:col-span-2 dark:bg-zinc-800">
                       <dt className="text-xs text-zinc-600 dark:text-zinc-400">{d.k}</dt>
                       <dd className="mt-1 font-semibold text-zinc-950 dark:text-white">{d.v}</dd>
                     </div>
@@ -184,7 +184,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
           <Link href="/sprint" className={textLink}>
             Join the Proof Sprint
           </Link>{" "}
-          and ship one AI project that fits your work, in 30 days.
+          and ship one AI project that fits your work, in four weeks.
         </p>
       </section>
 

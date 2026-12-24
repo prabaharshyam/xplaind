@@ -124,7 +124,7 @@ export function QuestionsApp({ questions, roles }: { questions: InterviewView[];
           <option value="all">All levels</option>
           {LEVEL_IDS.map((l) => (
             <option key={l} value={l}>
-              {l}
+              {levelText(l)}
             </option>
           ))}
         </select>

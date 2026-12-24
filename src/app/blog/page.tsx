@@ -29,7 +29,7 @@ export default function BlogIndex() {
               href={`/blog/${p.id}`}
               className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-800 dark:bg-zinc-900"
             >
-              <GuideCover cover={p.cover} theme={BLOG_THEMES[i % BLOG_THEMES.length]} seed={p.id} />
+              <GuideCover cover={p.cover} theme={BLOG_THEMES[i % BLOG_THEMES.length]} seed={p.id} className="aspect-[2/1] w-full" />
               <span className="flex flex-1 flex-col p-5">
                 <h2 className="text-lg leading-7 font-semibold group-hover:underline">{p.title}</h2>
                 <span className={`mt-1 text-card ${muted}`}>

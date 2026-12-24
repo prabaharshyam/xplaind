@@ -56,7 +56,7 @@ test("the home page says what to do and leads to roadmaps, topics, courses and i
   expect(await page.evaluate(() => (document.documentElement.scrollHeight - document.querySelector("footer")!.offsetHeight) / innerHeight)).toBeLessThan(10.5);
   const nav = page.getByRole("banner");
   await nav.locator(".site-menu > summary").click(); // phone width: the links sit in the menu
-  for (const [name, href] of [["Library", "/library"], ["Question bank", "/interview"], ["Mock interview with Zarina", "/interview/simulator"], ["Resume review", "/ai/resume"], ["All roadmaps", "/paths"]]) {
+  for (const [name, href] of [["Library", "/library"], ["Question bank", "/interview"], ["AI mock interview", "/interview/simulator"], ["Resume review", "/ai/resume"], ["All roadmaps", "/paths"]]) {
     await expect(nav.getByRole("link", { name, exact: true, includeHidden: true }).first()).toHaveAttribute("href", href); // NV-5: inside folded groups
   }
 });

@@ -15,6 +15,8 @@ export type RolePlan = {
 };
 
 export const HOURS_CHOICES = [3, 5, 7, 10, 15] as const;
+/** The hours a week every time on the site is for, until the learner picks their own. */
+export const SWITCH_HOURS = 5;
 
 /**
  * Each fitting role with how much of its roadmap is left once the field's known lessons are skipped, and

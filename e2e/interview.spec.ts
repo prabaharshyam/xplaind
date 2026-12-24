@@ -102,7 +102,7 @@ test.describe("practice (IQ-4, IQ-5)", () => {
     page,
   }) => {
     await page.goto("/practice/rag");
-    await page.getByRole("button", { name: "Start practicing" }).click();
+    await page.getByRole("button", { name: "Start practising" }).click();
     const first = (await page.locator("#card-question").textContent())!.trim();
     await page.getByRole("button", { name: "Show the short answer" }).click();
     await page.getByRole("button", { name: "Show the deeper answer" }).click();
@@ -127,7 +127,7 @@ test.describe("practice (IQ-4, IQ-5)", () => {
 
     // next round: unrated questions first, the missed one after them
     await page.goto("/practice/rag");
-    await page.getByRole("button", { name: "Continue practicing" }).click();
+    await page.getByRole("button", { name: "Continue practising" }).click();
     await expect(page.locator("#card-question")).not.toHaveText(first);
   });
 

@@ -16,7 +16,7 @@ test("an interview date, role and daily time make a day-by-day question plan wit
   await page.getByLabel("Role").selectOption("ai-engineer");
   await page.getByLabel("Your experience").selectOption("mid");
   await page.getByLabel("Time you can give each day").selectOption("60");
-  await expect(page.getByText(/\d+ questions for a AI Engineer interview: \d+ on the role and \d+ behavioural/)).toBeVisible();
+  await expect(page.getByText(/\d+ questions for an AI Engineer interview: \d+ on the role and \d+ behavioural/)).toBeVisible();
   await expect(page.getByText(/In 10 days at 60 minutes a day, you cover/)).toBeVisible();
   await page.getByRole("button", { name: "Make my plan" }).click();
 

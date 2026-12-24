@@ -21,7 +21,7 @@ export type RoadmapProject = { title: string; brief: string; deliverables: strin
 
 export type RoadmapSection = {
   id: string;
-  /** Short marker on the spine: a level id such as "B2", or the stage number. */
+  /** Short marker on the spine: the stage number. */
   code: string;
   title: string;
   summary: string;
@@ -43,7 +43,7 @@ export type ExpertChecklistModule = { title: string; lessons: { id: string; titl
 
 /**
  * AQ-7: what the roadmap shows. Topics with no lesson yet are left out, a section left with no topics is
- * hidden, and numbered stages are renumbered so the visible ones run 1, 2, 3. Level codes (B1, B2) stay.
+ * hidden, and numbered stages are renumbered so the visible ones run 1, 2, 3.
  */
 export function liveSections(sections: readonly RoadmapSection[]): RoadmapSection[] {
   return sections

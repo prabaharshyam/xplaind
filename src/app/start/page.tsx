@@ -1,7 +1,5 @@
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
-import { DEFAULT_PATH_ID } from "@/lib/paths";
-import { getPath } from "@/lib/content";
 import { TestPage } from "./test-page";
 
 export const metadata: Metadata = pageMeta({
@@ -13,5 +11,5 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function StartPage() {
-  return <TestPage goal={getPath(DEFAULT_PATH_ID)!} />;
+  return <TestPage />;
 }

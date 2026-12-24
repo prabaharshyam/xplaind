@@ -21,8 +21,8 @@ export function startFor(path: Pick<PathRef, "placement">, tested: LevelId | nul
   return path.placement === "ladder" && tested ? tested : LOWEST_LEVEL;
 }
 
-/** Where "Find my level" goes for a path. */
-export const testHref = (pathId: string): string => (pathId === DEFAULT_PATH_ID ? "/start" : `/start/${pathId}`);
+/** Where "Find my level" goes for a path. /start itself asks for the role (PL-9). */
+export const testHref = (pathId: string): string => `/start/${pathId}`;
 export const roadmapHref = (pathId: string): string => `/roadmap/${pathId}`;
 
 /** A lesson as a path's map shows it. */
@@ -51,7 +51,6 @@ export type PathView = PathRef & {
   description: string;
   who_for: string;
   coding: "none" | "some" | "yes";
-  months: number;
   layout: "levels" | "stages";
   theme?: ThemeId;
   stages: StageView[];

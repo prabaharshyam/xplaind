@@ -24,8 +24,8 @@ describe("startFor", () => {
 });
 
 describe("testHref", () => {
-  it("keeps /start for the default path", () => {
-    expect(testHref("genai-engineer")).toBe("/start");
+  it("is the role's own page, for every role (PL-9)", () => {
+    expect(testHref("genai-engineer")).toBe("/start/genai-engineer");
     expect(testHref("forward-deployed-engineer")).toBe("/start/forward-deployed-engineer");
   });
 });

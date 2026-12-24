@@ -19,11 +19,14 @@ export type OfferState = { running: boolean; startedAt: number | null; endsAt: n
 
 let state: OfferState | null = null;
 let pending: Promise<OfferState | null> | null = null;
+/** True once the server has answered, or failed to: with no offer then, there is none to wait for. */
+let settled = false;
 const listeners = new Set<() => void>();
 /** PAY-22: when this device's window ends, so the home page can count it down (or stay quiet) without asking the server. */
 export const ENDS_KEY = "xp-offer-ends";
 const publish = (s: OfferState | null) => {
   state = s;
+  settled = true;
   try {
     if (s?.running && s.endsAt) localStorage.setItem(ENDS_KEY, String(s.endsAt));
   } catch {}
@@ -105,6 +108,11 @@ const perDayOf = (paise: number, days: number) => {
 };
 
 const endsClock = (endsAt: number) => new Date(endsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+/** When a price ended, with the day once it is no longer today: "at 3:40 PM", then "on 23 December at 3:40 PM". */
+const endedWhen = (endsAt: number, now: number) => {
+  const day = new Date(endsAt);
+  return day.toDateString() === new Date(now).toDateString() ? `at ${endsClock(endsAt)}` : `on ${day.toLocaleDateString(undefined, { day: "numeric", month: "long" })} at ${endsClock(endsAt)}`;
+};
 
 // ------------------------------------------------------------------------------------------------ pricing page --
 
@@ -112,15 +120,18 @@ const endsClock = (endsAt: number) => new Date(endsAt).toLocaleTimeString(undefi
 export function OfferStrip() {
   const currency = useCurrency();
   const { offer, now } = useOffer(currency === "INR" ? "start" : "none");
+  const answered = useSyncExternalStore(subscribe, () => settled, () => false);
   if (currency !== "INR") return null;
-  if (!offer || (offer.endsAt && !now)) return null;
+  // The strip's place is held while it loads, so the passes below do not jump when it arrives.
+  if (answered && !offer) return null;
+  if (!offer || (offer.endsAt && !now)) return <div aria-hidden="true" className="cur-inr mb-6 h-60 rounded-3xl bg-zinc-100 sm:h-36 dark:bg-zinc-900" />;
   const left = msLeft(offer, now);
   if (!left && offer.firstPass) {
     return (
       <div className="mb-6 rounded-3xl bg-brass-300 p-5 text-brand-950 md:px-7">
         <p className="text-2xl leading-8 font-semibold tracking-tight text-balance md:text-3xl">{FIRST_PASS_LINE}</p>
         <p className="mt-1 leading-6">
-          {offer.endsAt && `Your ${OFFER.percentOff}% price ended at ${endsClock(offer.endsAt)}. `}
+          {offer.endsAt && `Your ${OFFER.percentOff}% price ended ${endedWhen(offer.endsAt, now)}. `}
           This price is for your first Pro pass.
         </p>
       </div>
@@ -130,7 +141,7 @@ export function OfferStrip() {
   if (!left) {
     return (
       <p className="mb-6 rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-6 text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800">
-        Your 30-minute holiday price ended at {endsClock(offer.endsAt)}, so the passes below are at their full price.
+        Your 30-minute holiday price ended {endedWhen(offer.endsAt, now)}, so the passes below are at their full price.
       </p>
     );
   }

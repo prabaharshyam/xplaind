@@ -51,7 +51,7 @@ export function ShareCard({ role, on, card }: Shared) {
         </section>
       )}
       <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-        A practice interview with an AI interviewer that asks questions out loud, follows up on the answers and scores them. It is practice, not a hiring decision.
+        An AI mock interview: the interviewer asks questions out loud, follows up on the answers and scores them. It is practice, not a hiring decision.
       </p>
       <Link href="/interview/simulator" className={`self-start ${primaryButton}`}>
         Try a mock interview yourself

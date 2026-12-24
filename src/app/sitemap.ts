@@ -33,7 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...getSwitches().map((w) => `/switch/${w.id}`),
     ...getPaths().map((p) => `/roadmap/${p.id}`),
     ...getPaths()
-      .filter((p) => p.placement === "ladder" && p.id !== "genai-engineer")
+      .filter((p) => p.placement === "ladder")
       .map((p) => `/start/${p.id}`),
     ...LEVEL_IDS.map((l) => `/roadmap/genai-engineer/${l.toLowerCase()}`),
     ...getStops().map((s) => `/stop/${s.id}`),

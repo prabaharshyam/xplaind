@@ -43,7 +43,7 @@ export function PathLessons({
         <span>
           Lessons on {pathName}
           <span className="mt-0.5 block text-xs font-normal text-zinc-600 dark:text-zinc-400">
-            {done} of {all.length} done
+            {done} of {all.length} done. The expert track comes after these.
           </span>
         </span>
         <span aria-hidden="true" className="transition group-open:rotate-180">

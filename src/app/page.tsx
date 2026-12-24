@@ -20,7 +20,7 @@ import { JsonLd } from "@/components/json-ld";
 import { getContent, getPaths, getProjects, getStops, getTestimonials, getSwitches } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
-import { pathView } from "@/lib/content/paths";
+import { pathView, switchTimes } from "@/lib/content/paths";
 import { CODING_LABEL, ROLES_YEAR, lessonCountLabel, liveStages } from "@/lib/paths";
 import { arrowLink, goButtonLg, secondaryButtonLg } from "@/components/ui";
 
@@ -59,36 +59,7 @@ const FAQ = [
     q: "Can I learn this while working full time?",
     a: "Yes, that is who Xplaind is built for. Lessons are short and each one shows its real time, the weekly plan fits lessons around the hours you have, and your path shows an estimate of how long a role takes at, say, 5 hours a week. Everything works on a phone.",
   },
-  {
-    q: "Will my years in IT count when I move into AI?",
-    a: "They help, especially for roles close to your work: infrastructure fits MLOps, testing fits AI evaluation, support fits AI automation and client-facing roles, and developers fit GenAI engineering. Show it with projects that use your experience; that is stronger proof than a certificate.",
-  },
-  {
-    q: "What is Xplaind?",
-    a: "Xplaind is an AI learning platform for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short lesson in simple English for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
-  },
-  {
-    q: "What will I be able to do at the end?",
-    a: `Each roadmap ends with what the job asks for: you can build and explain the projects a hiring manager looks for, answer the interview questions for your role out loud, and show a resume that passes the filters. Along the way, every topic has a short lesson, a quick check and the course or video that teaches it best, so you always know your next step.${
-      proOpen() ? " The basics lessons are free. The intermediate to expert lessons and the AI tools (tutor, interview feedback, resume review and the rest) come with a Pro pass; a free account lets you try each AI tool once or twice." : ""
-    } Some outside courses we recommend charge for a certificate or the course itself; we always show the price and the date we checked it.`,
-  },
-  {
-    q: "How is this different from YouTube and online courses?",
-    a: "YouTube and course sites are great at teaching single topics, but they leave you to decide what to learn, in what order, and when you are ready for a job. Xplaind does that part. Each roadmap puts every topic a role needs in order, explains each one in a short lesson in simple English, points you to the one course or video that teaches it best, checks that you understood it, gives you a project to build at each stage and ends with interview practice. You still learn from the best courses out there; we tell you which one to take next.",
-  },
-  {
-    q: "Can I learn in Tamil or Hindi?",
-    a: "Yes. Every lesson is also written in everyday spoken Tamil and Hindi, the way you would explain it to a friend, and in Tanglish and Hinglish, which are the same Tamil and Hindi written in English letters. Technical terms, code and numbers stay in English, as they do at work. Open any lesson and use the Read in switch at the top. Videos, courses and the quick check are still in English.",
-  },
-  {
-    q: "Which AI role should I choose?",
-    a: "Start from what you do today and what you enjoy. If you can code, or want to, AI Engineer is the broadest start. Generative AI & LLM Engineer, Agentic AI Engineer, Machine Learning Engineer and MLOps Engineer go deeper into one area, and Forward Deployed Engineer adds working directly with clients. If you would rather not code, AI Product Manager, AI Automation Specialist and AI Governance & Compliance Specialist fit people from business, operations, law or policy. Still unsure? The 10-minute level test suggests a role and where to begin.",
-  },
-  {
-    q: "Will this get me a job?",
-    a: "No website can promise you a job, and we won't. What Xplaind gives you is what hiring managers look for: the skills each role needs in the right order, projects you can show, practice answering real interview questions out loud, a resume review, and an honest view of salaries and live openings. The learning and the applying are yours; we make sure you spend your time on the right things.",
-  },
+  // One of the five that show without a tap: what is free is the first thing a new visitor checks.
   ...(proOpen()
     ? [
         {
@@ -98,9 +69,39 @@ const FAQ = [
       ]
     : []),
   {
+    q: "Will my years in IT count when I move into AI?",
+    a: "They help, especially for roles close to your work: infrastructure fits MLOps, testing fits AI evaluation, support fits AI automation and client-facing roles, and developers fit GenAI engineering. Show it with projects that use your experience; that says more than a certificate.",
+  },
+  {
+    q: "What is Xplaind?",
+    a: "Xplaind is an AI learning platform for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short lesson in simple English for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
+  },
+  {
+    q: "What will I be able to do at the end?",
+    a: `Each roadmap ends with what the job asks for: you can build and explain the projects a hiring manager looks for, answer the interview questions for your role out loud, and show a resume that passes the filters. Along the way, every topic has a short lesson, a quick check and the course or video that teaches it best, so you always know your next step.${
+      proOpen() ? " The basics lessons are free. The intermediate to expert lessons and the AI tools (tutor, interview feedback, resume review and the rest) come with a Pro pass; a free account includes 5 AI tutor questions a day, three resume reviews, one 2-question AI mock interview and two tries of each other AI tool." : ""
+    } Some outside courses we recommend charge for a certificate or the course itself; we always show the price and the date we checked it.`,
+  },
+  {
+    q: "How is this different from YouTube and online courses?",
+    a: "YouTube and course sites are great at teaching single topics, but they leave you to decide what to learn, in what order, and when you are ready for a job. Xplaind does that part. Each roadmap puts every topic a role needs in order, explains each one in a short lesson in simple English, points you to the one course or video that teaches it best, checks that you understood it, gives you a project to build at each stage and ends with interview practice. You still learn from the best courses out there; we tell you which one to take next.",
+  },
+  {
+    q: "Can I learn in Tamil or Hindi?",
+    a: "Yes. Every basics and intermediate lesson, and many advanced ones, are also written in everyday spoken Tamil and Hindi, the way you would explain it to a friend, and in Tanglish and Hinglish, which are the same Tamil and Hindi written in English letters. Technical terms, code and numbers stay in English, as they do at work. Open one of these lessons and use the Read in switch at the top. The expert lessons, videos, courses and the quick check are in English for now.",
+  },
+  {
+    q: "Which AI role should I choose?",
+    a: "Start from what you do today and what you enjoy. If you can code, or want to, AI Engineer is the broadest start. Generative AI & LLM Engineer, Agentic AI Engineer, Machine Learning Engineer, MLOps Engineer and AI Security Engineer go deeper into one area, AI System Architect designs whole systems, and Forward Deployed Engineer adds working directly with clients. If you would rather not code, AI Product Manager, AI Automation Specialist and AI Governance & Compliance Specialist fit people from business, operations, law or policy. Still unsure? Pick the work you do today on the Switch to AI page and it shows the roles that fit you, best first.",
+  },
+  {
+    q: "Will this get me a job?",
+    a: "No website can promise you a job, and we won't. What Xplaind gives you is what hiring managers look for: the skills each role needs in the right order, projects you can show, practice answering real interview questions out loud, a resume review, and an honest view of salaries and live openings. The learning and the applying are yours; we make sure you spend your time on the right things.",
+  },
+  {
     q: "Do I need an account?",
     a: accountsEnabled()
-      ? "For the full basics lessons, yes, a free one. Anyone can read the quick answer and the first part of every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account lets you try each AI tool a few times. Accounts are for learners aged 18 and over."
+      ? "For the full basics lessons, yes, a free one. Anyone can read the quick answer and why it matters on every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account includes 5 AI tutor questions a day, three resume reviews, one 2-question AI mock interview and two tries of each other AI tool. Accounts are for learners aged 18 and over."
       : "Not to start. You can read every lesson, follow any roadmap and practice with the cards and interview questions without signing up, and your progress is saved in your browser. An account keeps your progress in sync across your phone and laptop, and unlocks the mock interview, the PDF roadmaps and the library of research papers and books. Accounts are for learners aged 18 and over.",
   },
 ];
@@ -243,9 +244,9 @@ export default function Home() {
             id: w.id,
             field: w.field,
             titles: w.titles,
-            roles: w.roles.flatMap((r) => {
-              const p = paths.find((x) => x.id === r.path);
-              return p ? [{ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], months: p.months }] : [];
+            roles: switchTimes(w).flatMap((r) => {
+              const p = paths.find((x) => x.id === r.pathId);
+              return p ? [{ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], time: r.time }] : [];
             }),
             weeks: w.first_month.map((m) => m.replace(/^Week \d+:\s*/, "")),
           }))}
@@ -350,7 +351,7 @@ export default function Home() {
         </div>
         {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
         <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
-          Mock interviews and resume reviews are in an optional pass, with no auto-renewal.{" "}
+          The basics lessons are free. Intermediate to expert lessons, AI mock interviews and resume reviews are in an optional pass, with no auto-renewal.{" "}
           <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
             See passes
           </Link>

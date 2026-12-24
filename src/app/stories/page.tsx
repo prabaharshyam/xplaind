@@ -25,11 +25,22 @@ export default function StoriesPage() {
     <main>
       <PageHero theme="career" shape="icon:star" icon="star" eyebrow="Learner stories" title="What learners say" lead="Real learners, their words, with permission." />
       <div className="mx-auto max-w-4xl px-4 pt-4 pb-16 md:px-6">
-        <section aria-labelledby="outcomes-h">
-          <h2 id="outcomes-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Outcomes
-          </h2>
-          {outcomes.length ? (
+        {all.length > 0 && (
+          <section aria-labelledby="words-h">
+            <h2 id="words-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+              In their own words
+            </h2>
+            {/* UX-22 (2026-11-27, owner: "don't have sections with so much text"): the home page's sideways row of short
+                excerpts; "Read more" opens each whole quote. */}
+            <Testimonials items={all} />
+          </section>
+        )}
+
+        {outcomes.length > 0 && (
+          <section aria-labelledby="outcomes-h" className="mt-14">
+            <h2 id="outcomes-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+              Outcomes
+            </h2>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2">
               {outcomes.map((t) => (
                 <li key={t.name} className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/30">
@@ -44,21 +55,6 @@ export default function StoriesPage() {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="mt-4 rounded-2xl bg-zinc-50 p-5 leading-7 dark:bg-zinc-900">
-              No outcomes yet. Confirmed ones appear here with their month.
-            </p>
-          )}
-        </section>
-
-        {all.length > 0 && (
-          <section aria-labelledby="words-h" className="mt-14">
-            <h2 id="words-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
-              In their own words
-            </h2>
-            {/* UX-22 (2026-11-27, owner: "don't have sections with so much text"): the home page's sideways row of short
-                excerpts; "Read more" opens each whole quote. */}
-            <Testimonials items={all} />
           </section>
         )}
 

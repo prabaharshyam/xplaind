@@ -4,16 +4,23 @@ import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import { clearAttempt, parseAttempt, rawAttempt, serverSnapshot, subscribe } from "@/lib/browser/attempt-store";
 import { NextStepsCard } from "@/components/next-steps-card";
-import { type LevelId, levelIndex, levelText } from "@/lib/levels";
-import { DEFAULT_PATH_ID, type PathRef, currentPathId } from "@/lib/paths";
-import { hoursFromLevel, weeksAtPace } from "@/lib/placement/estimate";
+import { LOWEST_LEVEL, type LevelId, levelIndex, levelText } from "@/lib/levels";
+import { useContentLocked } from "@/components/account/content-gate";
+import { ProTag } from "@/components/pro-tag";
+import { isFreeLesson } from "@/lib/lesson-access";
+import { DEFAULT_PATH_ID, type PathRef, currentPathId, testHref } from "@/lib/paths";
+import { weeksAtPace } from "@/lib/placement/estimate";
+import { roughly } from "@/lib/switch";
+import { useProgress } from "@/lib/browser/hooks";
+import { completedIds } from "@/lib/roadmap/progress";
+import { formatDay } from "@/lib/roadmap/cost";
 import { scoreAnswers } from "@/lib/placement/score";
-import { reviewStopFor } from "@/lib/roadmap/next-steps";
+import { nextSteps, reviewStopFor } from "@/lib/roadmap/next-steps";
 import type { PublicQuestion } from "@/lib/placement/types";
 import { splitStem, tagLabel } from "@/lib/text";
-import { primaryButton, secondaryButton } from "@/components/ui";
+import { goButtonLg, primaryButton, secondaryButton } from "@/components/ui";
 
-type LevelInfo = { id: LevelId; name: string; can_do: string; draft_hours: number; exit_check: string };
+type LevelInfo = { id: LevelId; name: string; can_do: string };
 type StopInfo = { id: string; title: string; level: LevelId; hours: number; gap_tags: string[] };
 
 export function ResultView({
@@ -31,6 +38,8 @@ export function ResultView({
   const raw = useSyncExternalStore(subscribe, rawAttempt, serverSnapshot);
   const attempt = useMemo(() => parseAttempt(raw), [raw]);
   const result = useMemo(() => (attempt ? scoreAnswers(attempt.answers) : null), [attempt]);
+  const progress = useProgress();
+  const signedOut = useContentLocked();
 
   if (raw === null && attempt === null) {
     // Nothing saved, or still reading the browser's storage on first paint.
@@ -62,13 +71,10 @@ export function ResultView({
   const pathId = currentPathId(paths.map((p) => p.id), null, attempt.goal);
   const path = paths.find((p) => p.id === pathId);
   const stops = stopsByPath[pathId] ?? [];
-  const onDefault = pathId === DEFAULT_PATH_ID;
   const byId = new Map(levels.map((l) => [l.id, l]));
   const start = byId.get(result.startLevel);
   const passed = result.passedLevel ? byId.get(result.passedLevel) : null;
-  const hours = onDefault
-    ? hoursFromLevel(levels, result.startLevel)
-    : stops.filter((s) => levelIndex(s.level) >= levelIndex(result.startLevel)).reduce((n, s) => n + s.hours, 0);
+  const hours = Math.round(stops.filter((s) => levelIndex(s.level) >= levelIndex(result.startLevel)).reduce((n, s) => n + s.hours, 0));
   const weeks = weeksAtPace(hours, attempt.weeklyHours);
   const questions = new Map(bank.map((q) => [q.id, q]));
   const missed = attempt.answers.filter((a) => !a.correct && questions.has(a.questionId));
@@ -76,31 +82,54 @@ export function ResultView({
   /** The first stop at or below the start level that covers a gap tag: on this path, else on the default path. */
   const stopFor = (tag: string) =>
     reviewStopFor(stops, result.startLevel, tag) ?? reviewStopFor(stopsByPath[DEFAULT_PATH_ID] ?? [], result.startLevel, tag);
+  // Each lesson once, with every topic it covers (PL-9): two gaps often point to the same lesson.
+  const reviews = new Map<string, { stop: StopInfo; tags: string[] }>();
+  const fromTheStart = result.startLevel === LOWEST_LEVEL;
+  for (const tag of fromTheStart ? [] : result.gaps) {
+    const stop = stopFor(tag);
+    if (stop) reviews.set(stop.id, { stop, tags: [...(reviews.get(stop.id)?.tags ?? []), tag] });
+  }
+  // The same first step as the list below, as the page's one main button.
+  const step = nextSteps({ stops, startLevel: result.startLevel, gapTags: result.gaps, completed: completedIds(progress.stops) })[0];
+  const first = step && stops.find((s) => s.id === step.stopId);
 
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="result-heading" className="flex flex-col gap-3">
         <p className="flex items-center gap-3 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">
           <span aria-hidden="true" className="nb-rule" />
-          Your result{path && !onDefault ? ` for the ${path.name} path` : ""}
+          Your result{path ? ` for the ${path.name} path` : ""}
         </p>
         <h1 id="result-heading" className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">
           {result.topOfLadder
             ? `You are at the top of the ladder: ${start?.name}`
-            : `Start at ${levelText(result.startLevel)}: ${start?.name}`}
+            : `Start at ${levelText(result.startLevel).replace(" ", "\u00a0")}: ${start?.name}`}
         </h1>
         <p className="leading-7 text-zinc-700 dark:text-zinc-300">
           {passed
-            ? `You passed ${passed.id} (${passed.name}). `
-            : "You did not pass a level yet, which is a fine place to start. "}
+            ? `You already know ${levelText(passed.id)}: ${passed.name}. `
+            : "Your roadmap begins with the basics, in plain words. "}
           {result.topOfLadder
-            ? "There is no level above P3, so use this path to sharpen what you know and practice for interviews."
-            : `That puts your first step at ${result.startLevel}.`}
+            ? "There is no level above it, so use this path to sharpen what you know and practise for interviews."
+            : passed
+              ? "Your roadmap skips what comes before."
+              : ""}
         </p>
+        {first && (
+          <div className="flex flex-col items-start gap-2">
+            <Link href={`/stop/${first.id}`} className={goButtonLg}>
+              {first.id === stops[0]?.id ? "Start lesson 1" : "Start your first lesson"}
+            </Link>
+            <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+              {first.title} <ProTag id={first.id} level={first.level} />
+              {signedOut && isFreeLesson(first) && " · Free with an account, no card needed."}
+            </p>
+          </div>
+        )}
         {attempt.quick && (
           <p className="rounded-2xl border border-brand-200 bg-brand-50 p-4 leading-7 dark:border-brand-900 dark:bg-brand-950/30">
             This comes from the 2-minute check, so it is a first guess.{" "}
-            <Link href="/start" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+            <Link href={testHref(pathId)} className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
               Take the full test
             </Link>{" "}
             any time for a sharper start point.
@@ -108,7 +137,7 @@ export function ResultView({
         )}
         {start && (
           <p className="rounded-2xl bg-zinc-100 p-4 leading-7 dark:bg-zinc-900">
-            <span className="font-medium">At {start.id} you work towards:</span> {start.can_do}.
+            <span className="font-medium">At {levelText(start.id)} you work towards:</span> {start.can_do}.
           </p>
         )}
       </section>
@@ -118,44 +147,35 @@ export function ResultView({
           How long it takes
         </h2>
         <p className="leading-7">
-          About <strong>{hours} hours</strong> of {onDefault ? "material" : "written lessons"} from {result.startLevel}{" "}
-          {onDefault ? "to P3" : `to the end of the ${path?.name ?? ""} path`}. At{" "}
-          {attempt.weeklyHours} hours a week that is about <strong>{weeks} weeks</strong>.
+          About <strong>{hours} hours</strong> from here to the end of the {path?.name ?? ""} roadmap. At {attempt.weeklyHours} hours a week, that is{" "}
+          <strong>{roughly(weeks)}</strong>.
         </p>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          These hours are early estimates. We will replace them with real numbers after the first learners finish.
+          Hours count each lesson, its best course or video, and the practice. People learn at different speeds, so take it as a guide.
         </p>
       </section>
 
-      <section aria-labelledby="gaps-heading" className="flex flex-col gap-3">
-        <h2 id="gaps-heading" className="text-xl font-semibold">
-          What to review first
-        </h2>
-        {result.gaps.length === 0 ? (
-          <p className="leading-7">No gaps stood out. Go straight to your first step.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {result.gaps.map((tag) => {
-              const stop = stopFor(tag);
-              return (
-                <li key={tag} className="rounded-2xl border border-zinc-200 p-3 dark:border-zinc-800">
-                  <p className="font-medium">{tagLabel(tag)}</p>
-                  {stop ? (
-                    <Link
-                      href={`/stop/${stop.id}`}
-                      className="text-brand-800 underline underline-offset-2 dark:text-brand-300"
-                    >
-                      Review: {stop.title}
-                    </Link>
-                  ) : (
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">A review step for this topic is coming.</p>
-                  )}
+      {!fromTheStart && (
+        <section aria-labelledby="gaps-heading" className="flex flex-col gap-3">
+          <h2 id="gaps-heading" className="text-xl font-semibold">
+            What to review first
+          </h2>
+          {reviews.size === 0 ? (
+            <p className="leading-7">No gaps stood out. Go straight to your first step.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {[...reviews.values()].map(({ stop, tags }) => (
+                <li key={stop.id} className="rounded-2xl border border-zinc-200 p-3 dark:border-zinc-800">
+                  <p className="font-medium">{tags.map((t, i) => (i ? tagLabel(t).toLowerCase() : tagLabel(t))).join(", ")}</p>
+                  <Link href={`/stop/${stop.id}`} className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                    Review: {stop.title}
+                  </Link>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <NextStepsCard stops={stops} startLevel={result.startLevel} gapTags={result.gaps} pathId={pathId} />
 
@@ -183,7 +203,7 @@ export function ResultView({
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link
-          href="/start"
+          href={testHref(pathId)}
           onClick={() => clearAttempt()}
           className={secondaryButton}
         >
@@ -191,7 +211,7 @@ export function ResultView({
         </Link>
       </div>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Taken on {attempt.completedOn}. This result is saved on this device only.
+        Taken on {formatDay(attempt.completedOn)}. This result is saved on this device only.
       </p>
     </div>
   );

@@ -11,13 +11,14 @@ import { PartDots } from "@/components/lesson-parts";
 import { partsOf, weekRhythm } from "@/lib/roadmap/parts";
 import { useDrills } from "@/lib/browser/use-drills";
 import { drillStreak } from "@/lib/interview/drill";
-import { levelIndex } from "@/lib/levels";
+import { levelIndex, levelText } from "@/lib/levels";
 import { type LessonSummary, type PathRef, roadmapHref, startFor } from "@/lib/paths";
 import { weekOf } from "@/lib/plan/weekly";
 import { coverage } from "@/lib/roadmap/progress";
 import { sprintEnd, sprintLabel, sprintPhase } from "@/lib/sprint/dates";
 import { themeOf, type IconName } from "@/lib/themes";
 import type { Tone } from "@/lib/tones";
+import { studyTime } from "@/lib/text";
 import { Stamps, Stats } from "./progress-overview";
 import { ProTag } from "@/components/pro-tag";
 
@@ -126,16 +127,16 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                   <Icon name={themeOf(lesson.theme ?? "ai-basics").icon} size={14} />
                   <span>{themeOf(lesson.theme ?? "ai-basics").label}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Level {lesson.level}</span>
+                  <span>{levelText(lesson.level)}</span>
                   <ProTag id={lesson.id} level={lesson.level} />
-                  <span aria-hidden="true">·</span>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
                   {parts ? (
                     <span className="inline-flex items-center gap-2">
                       {parts.current === null ? `All ${partRecord!.of} parts done` : `Part ${parts.current + 1} of ${partRecord!.of}`}
                       <PartDots of={partRecord!.of} done={parts.done} current={parts.current} />
                     </span>
                   ) : (
-                    <span>About {lesson.hours} h</span>
+                    <span>{studyTime(lesson.hours)}</span>
                   )}
                 </p>
               )}
@@ -185,7 +186,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                   <span className="min-w-0 flex-1 truncate font-medium">{l.title}</span>
                   <ProTag id={l.id} level={l.level} />
                   <span className="hidden shrink-0 text-xs text-zinc-500 sm:inline dark:text-zinc-400">
-                    Level {l.level} · {l.hours} h
+                    {levelText(l.level)}
                   </span>
                   <span aria-hidden="true" className="text-zinc-500 transition-transform group-hover:translate-x-0.5 dark:text-zinc-400">›</span>
                 </Link>

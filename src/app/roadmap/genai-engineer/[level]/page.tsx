@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: PageProps<"/roadmap/genai-eng
   const level = id && roadmapData().levels.find((l) => l.id === id);
   return level
     ? pageMeta({
-        title: [`Generative AI Roadmap, ${level.id}: ${titleCase(level.name)}`, `${titleCase(level.name)} (${level.id})`],
-        description: `Stage ${level.id} of the generative AI roadmap. At the end you can: ${level.can_do}. About ${level.draft_hours} hours, with the best course for each step.`,
+        title: [`Generative AI Roadmap, ${levelWords(level.id)}: ${titleCase(level.name)}`, `Generative AI: ${titleCase(level.name)}`],
+        description: `Stage ${LEVEL_IDS.indexOf(level.id) + 1} of the generative AI roadmap. At the end you can: ${level.can_do}. About ${level.draft_hours} hours, with the best course for each step.`,
         path: `/roadmap/genai-engineer/${level.id.toLowerCase()}`,
       })
     : {};
@@ -58,7 +58,7 @@ export default async function LevelPage({ params }: PageProps<"/roadmap/genai-en
       </p>
       <p className={`mt-2 text-sm ${muted}`}>
         {/* AQ-7: the hours of the lessons a visitor can open, not a total that counts unwritten steps. */}
-        About {levelStops.length > 0 ? written : level.draft_hours} hours in all.
+        About {levelStops.length > 0 ? written : level.draft_hours} hours in all, with the courses and practice.
       </p>
 
       <h2 className="mt-8 mb-3 text-xl font-semibold">Steps</h2>

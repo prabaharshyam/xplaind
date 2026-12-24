@@ -20,7 +20,7 @@ export const PRODUCT_SHOTS: Record<ShotName, ProductShot> = {
   roadmap: {
     ...files("roadmap"),
     width: 1400,
-    height: 775,
+    height: 837,
     alt: "The Generative AI & LLM Engineer roadmap, with its first two stages and topics in order",
     path: "xplaind.app/roadmap/genai-engineer",
   },
@@ -56,7 +56,7 @@ export const PRODUCT_SHOTS: Record<ShotName, ProductShot> = {
     ...files("call"),
     width: 780,
     height: 1688,
-    alt: "A practice interview on a phone, with Zarina asking the first question",
+    alt: "An AI mock interview on a phone, with Zarina asking the first question",
     path: "xplaind.app/interview/simulator",
   },
 };

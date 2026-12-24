@@ -28,7 +28,7 @@ const BANDS = [
   { id: ALL, label: "Any level" },
   { id: "B", label: "Beginner" },
   { id: "I", label: "Intermediate" },
-  { id: "P", label: "Professional" },
+  { id: "P", label: "Advanced" },
 ];
 
 const TYPE_LABEL: Record<string, string> = {

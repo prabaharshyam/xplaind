@@ -15,7 +15,7 @@ test("the laptop top bar shows Roadmaps, Interview and Pricing, and no focus tim
   const trigger = nav.locator("summary", { hasText: "Interview" });
   await trigger.click();
   await page.keyboard.press("ArrowDown");
-  await expect(nav.getByRole("link", { name: "Mock interview with Zarina" })).toBeFocused();
+  await expect(nav.getByRole("link", { name: "AI mock interview" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(nav.getByRole("link", { name: "Resume review" })).toBeFocused();
   await page.keyboard.press("Escape");

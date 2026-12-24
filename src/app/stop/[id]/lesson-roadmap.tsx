@@ -6,6 +6,7 @@ import Link from "next/link";
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
 import { muted, pressCard } from "@/components/ui";
 import { lastRoadmap, markReturn } from "@/lib/browser/roadmap-return";
+import { useContentLocked } from "@/components/account/content-gate";
 import { ProTag } from "@/components/pro-tag";
 import { type OutlineStage, PathLessons } from "./path-lessons";
 import { TopicStatus } from "@/components/roadmap/topic-status";
@@ -106,9 +107,11 @@ export function RoadmapPrevNext() {
  * RS-3 (2026-12-09, owner: "Something is not feeling we are a great platform"; after the Fanout comparison): the
  * lesson bar, on every screen. Previous and next lesson on the roadmap, where this lesson sits, and Learning, Done
  * and Skip, so the next step is always one tap away. Glass, floating at the bottom.
+ * A visitor who cannot read the lesson yet has nothing to mark, so they get where they are and the way on instead.
  */
 export function LessonBar({ stopId, title }: { stopId: string; title: string }) {
   const { roadmap, titles, current } = useContext(RoadmapContext);
+  const locked = useContentLocked();
   const at = roadmap ? roadmap.lessons.indexOf(current) : -1;
   const prev = roadmap && at > 0 ? roadmap.lessons[at - 1] : null;
   const next = roadmap && at >= 0 && at < roadmap.lessons.length - 1 ? roadmap.lessons[at + 1] : null;
@@ -124,11 +127,11 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
           <span className="size-11 shrink-0" aria-hidden />
         )}
         {roadmap && at >= 0 && (
-          <span className="hidden px-1 text-xs whitespace-nowrap text-zinc-700 md:inline dark:text-zinc-300">
-            {at + 1} of {roadmap.lessons.length} · {roadmap.name}
+          <span className={`px-1 text-xs text-zinc-700 dark:text-zinc-300 ${locked ? "min-w-0 truncate" : "hidden whitespace-nowrap md:inline"}`}>
+            Lesson {at + 1} of {roadmap.lessons.length} · {roadmap.name}
           </span>
         )}
-        <TopicStatus stopId={stopId} title={title} size="sm" label={`Track ${title}`} />
+        {!locked && <TopicStatus stopId={stopId} title={title} size="sm" label={`Track ${title}`} />}
         {/* FM-1: focus mode sits in this bar, which stays put whether it is on or off. FM-3: wide screens only. */}
         <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-zinc-900/10 lg:block dark:bg-white/15" />
         <FocusMode />

@@ -21,7 +21,7 @@ describe("roadmapModel (RM-1): one shape for every path", () => {
 
   it("marks GenAI sections with their level, level page and level project", () => {
     const genai = roadmapModel(getPaths().find((p) => p.id === "genai-engineer")!);
-    expect(genai.sections.map((s) => s.code)).toEqual(["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"]);
+    expect(genai.sections.map((s) => s.code)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
     expect(genai.sections[0].href).toBe("/roadmap/genai-engineer/b1");
     expect(genai.sections.every((s) => s.project !== null)).toBe(true);
     // AQ-7: topics with no lesson yet are not shown at all.

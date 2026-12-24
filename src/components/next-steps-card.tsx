@@ -8,7 +8,7 @@ import { DEFAULT_PATH_ID, roadmapHref } from "@/lib/paths";
 import { nextSteps } from "@/lib/roadmap/next-steps";
 import { completedIds } from "@/lib/roadmap/progress";
 import type { RoadmapStop } from "@/lib/roadmap/types";
-import { tagLabel } from "@/lib/text";
+import { studyTime, tagLabel } from "@/lib/text";
 import { muted, textLink } from "./ui";
 
 type Stop = RoadmapStop & { title: string };
@@ -67,7 +67,7 @@ export function NextStepsCard({
                     </span>
                     <span className={`text-sm ${muted}`}>
                       {step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}
-                      about {s.hours} {s.hours === 1 ? "hour" : "hours"}
+                      {studyTime(s.hours)}
                     </span>
                   </span>
                 </Link>

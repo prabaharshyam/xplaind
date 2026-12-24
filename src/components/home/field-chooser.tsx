@@ -9,7 +9,7 @@ export type FieldOption = {
   id: string;
   field: string;
   titles: string[];
-  roles: { id: string; name: string; coding: string; months: number }[];
+  roles: { id: string; name: string; coding: string; time: string }[];
   weeks: string[];
 };
 
@@ -99,7 +99,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
                           {i === 0 && <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-brand-900 dark:bg-brand-950 dark:text-brand-200">Best fit</span>}
                         </span>
                         <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                          {r.coding} · about {r.months} months
+                          {r.coding} · {r.time}
                         </span>
                       </span>
                       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-zinc-900 dark:group-hover:text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

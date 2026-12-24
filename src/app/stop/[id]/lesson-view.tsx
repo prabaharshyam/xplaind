@@ -18,6 +18,7 @@ import { LessonVideo } from "@/components/lesson-video";
 import { StickyFit } from "@/components/sticky-fit";
 import { LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
 import { levelWords } from "@/lib/levels";
+import { studyTime } from "@/lib/text";
 import { proOpen } from "@/lib/billing/config";
 import { isFreeLesson } from "@/lib/lesson-access";
 import { ProTag } from "@/components/pro-tag";
@@ -92,9 +93,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
             <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-700 md:text-lg dark:text-zinc-300">{stop.outcome}</p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
-              <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
+              <p className="font-mono text-xs leading-5 text-zinc-600 lowercase dark:text-zinc-400">
                 {stop.tier === "expert" ? "Expert" : levelWords(stop.level)}
-                <ProTag id={stop.id} level={stop.level} /> · About {minutes} minutes
+                <ProTag id={stop.id} level={stop.level} className="ml-1" /> · About {minutes} minutes, {studyTime(stop.hours).replace("about ", "")}
                 {sections.length > 0 && (
                   <>
                     {" · "}

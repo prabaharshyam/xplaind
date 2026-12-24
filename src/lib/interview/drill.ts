@@ -2,7 +2,7 @@
 // scored, so practice becomes a habit. Pure: no network, no database, no React.
 
 export type DrillDay = { day: string; questionId: string; score: number };
-export type DrillQuestion = { id: string; paths: readonly string[] };
+export type DrillQuestion = { id: string; paths: readonly string[]; /** A beginner question: the kind a first drill is picked from. */ basic?: boolean };
 
 /** Below this an answer comes back for review. */
 export const REVIEW_BELOW = 70;
@@ -23,7 +23,7 @@ function seedOf(s: string): number {
  * Today's question. In order: today's drill if already done (the same one stays), a weak answer that is
  * due again (1, 3 and then 7 days after each try, most overdue first), a question the learner's reports
  * marked weak (score 2 of 5 or less) and not drilled this week, then a new question for their role,
- * picked the same way all day. Pure, for tests.
+ * picked the same way all day. Until the first drill is done, that new question is a beginner one. Pure, for tests.
  */
 export function pickDrill(
   bank: readonly DrillQuestion[],
@@ -52,7 +52,8 @@ export function pickDrill(
 
   const asked = new Set(opts.history.map((h) => h.questionId));
   const forRole = bank.filter((q) => !opts.pathId || q.paths.includes(opts.pathId));
-  const pool = forRole.filter((q) => !asked.has(q.id));
+  const basics = opts.history.length ? [] : forRole.filter((q) => q.basic);
+  const pool = basics.length ? basics : forRole.filter((q) => !asked.has(q.id));
   const from = pool.length ? pool : forRole.length ? forRole : bank;
   if (!from.length) return null;
   return { questionId: from[seedOf(`${opts.today}|${opts.pathId ?? ""}`) % from.length].id, why: "new" };

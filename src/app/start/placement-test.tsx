@@ -14,20 +14,34 @@ import {
   serverSnapshot,
   subscribe,
 } from "@/lib/browser/attempt-store";
+import { useProgress } from "@/lib/browser/hooks";
 import { setPath } from "@/lib/browser/progress-store";
 import { todayInIST } from "@/lib/dates";
 import { DEFAULT_WEEKLY_HOURS, WEEKLY_HOUR_CHOICES } from "@/lib/placement/estimate";
 import { currentQuestion, lengthOf, QUICK_LENGTH, startTest, submitAnswer, TEST_LENGTH } from "@/lib/placement/select";
 import type { PublicQuestion } from "@/lib/placement/types";
 import { splitStem } from "@/lib/text";
+import { roadmapHref } from "@/lib/paths";
+import { fieldControl } from "@/components/app";
 import { primaryButton, secondaryButton } from "@/components/ui";
 
 const IDK = "__idk__";
 
 const button = primaryButton;
 
-export function PlacementTest({ goal, bank }: { goal: { id: string; name: string }; bank: PublicQuestion[] }) {
+type Role = { id: string; name: string; /** Whether this role has a level check. */ tested: boolean };
+
+/**
+ * PL-2 and PL-9: the learner sees which role the check is for and can change it here. It starts on the page's role, else
+ * the one they already chose, else the first in the list, and it never changes the role they chose.
+ */
+export function PlacementTest({ roles, asked, bank }: { roles: Role[]; asked?: string; bank: PublicQuestion[] }) {
   const router = useRouter();
+  const chosen = useProgress().path;
+  const [picked, setPicked] = useState<string | null>(null);
+  const testable = roles.filter((r) => r.tested);
+  const goalId = picked ?? asked ?? chosen;
+  const goal = roles.find((r) => r.id === goalId) ?? testable[0];
   // The test lives in the browser's storage, so a refresh keeps the learner's place.
   const raw = useSyncExternalStore(subscribe, rawTest, serverSnapshot);
   const test = useMemo(() => parseTest(raw), [raw]);
@@ -65,7 +79,7 @@ export function PlacementTest({ goal, bank }: { goal: { id: string; name: string
       });
       clearTest();
       track("quiz_completed", { goal: test.goal, questions: state.answers.length, quick: lengthOf(state) < TEST_LENGTH }); // AN-2
-      setPath(test.goal);
+      if (!chosen) setPath(test.goal); // PL-9: a role already chosen stays chosen
       announceNavigation(); // UX-2, AQ-5: the thin top bar
       router.push("/result");
     } else {
@@ -85,7 +99,8 @@ export function PlacementTest({ goal, bank }: { goal: { id: string; name: string
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">Find my level</h1>
           {/* UX-22: one line and three chips instead of a paragraph. */}
           <p className="mt-3 leading-7 text-zinc-700 dark:text-zinc-300">
-            A 2-minute check of {QUICK_LENGTH} questions, or the full test of about {TEST_LENGTH} (five to ten minutes).
+            A 2-minute check of {QUICK_LENGTH} questions, or the full test of about {TEST_LENGTH} (five to ten minutes). It starts easy, then moves to
+            Python and building with AI.
           </p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {["Adapts to your answers", "Fine to say \u201cI don\u2019t know\u201d", "Answers stay on this device"].map((t) => (
@@ -96,43 +111,72 @@ export function PlacementTest({ goal, bank }: { goal: { id: string; name: string
           </ul>
         </div>
 
-        <div className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Your path</p>
-          <p className="font-medium">{goal.name}</p>
-          <Link href="/paths" className="text-sm text-brand-800 underline underline-offset-2 dark:text-brand-300">
-            Choose a different path
-          </Link>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="test-role" className="font-medium">
+            Which role is it for?
+          </label>
+          <select id="test-role" value={goal.id} onChange={(e) => setPicked(e.target.value)} className={`${fieldControl} min-h-12`}>
+            <optgroup label="With a level check">
+              {testable.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Starts from lesson 1, no check needed">
+              {roles
+                .filter((r) => !r.tested)
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+            </optgroup>
+          </select>
         </div>
 
-        <fieldset>
-          <legend className="font-medium">How many hours a week can you study?</legend>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {WEEKLY_HOUR_CHOICES.map((h) => (
-              <label
-                key={h}
-                className="flex min-h-12 min-w-16 cursor-pointer items-center justify-center rounded-2xl border border-zinc-300 px-4 py-2 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 dark:border-zinc-700 dark:has-[:checked]:bg-brand-950"
-              >
-                <input
-                  type="radio"
-                  name="weekly-hours"
-                  className="sr-only"
-                  checked={weeklyHours === h}
-                  onChange={() => setWeeklyHours(h)}
-                />
-                {h} hours
-              </label>
-            ))}
+        {!goal.tested ? (
+          <div className="flex flex-col items-start gap-4 rounded-2xl bg-brand-50 p-5 dark:bg-brand-950/40">
+            <p className="leading-7">
+              {goal.name} needs no level check. Its roadmap starts from lesson 1 for everyone, and you can skip any lesson you already know.
+            </p>
+            <Link href={roadmapHref(goal.id)} className={button}>
+              Open the roadmap
+            </Link>
           </div>
-        </fieldset>
+        ) : (
+          <>
+            <fieldset>
+              <legend className="font-medium">How many hours a week can you study?</legend>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {WEEKLY_HOUR_CHOICES.map((h) => (
+                  <label
+                    key={h}
+                    className="flex min-h-12 min-w-16 cursor-pointer items-center justify-center rounded-2xl border border-zinc-300 px-4 py-2 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 dark:border-zinc-700 dark:has-[:checked]:bg-brand-950"
+                  >
+                    <input
+                      type="radio"
+                      name="weekly-hours"
+                      className="sr-only"
+                      checked={weeklyHours === h}
+                      onChange={() => setWeeklyHours(h)}
+                    />
+                    {h} hours
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button type="button" className={button} onClick={() => begin(QUICK_LENGTH)} disabled={bank.length === 0}>
-            Start the 2-minute check
-          </button>
-          <button type="button" className={secondaryButton} onClick={() => begin(TEST_LENGTH)} disabled={bank.length === 0}>
-            Start the test
-          </button>
-        </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <button type="button" className={button} onClick={() => begin(QUICK_LENGTH)} disabled={bank.length === 0}>
+                Start the 2-minute check
+              </button>
+              <button type="button" className={secondaryButton} onClick={() => begin(TEST_LENGTH)} disabled={bank.length === 0}>
+                Start the test
+              </button>
+            </div>
+          </>
+        )}
       </div>
     );
   }
@@ -186,7 +230,7 @@ export function PlacementTest({ goal, bank }: { goal: { id: string; name: string
             <input
               type="radio"
               name="answer"
-              className="mt-1.5 size-4 accent-brand-700"
+              className="mt-1.5 size-4 shrink-0 accent-brand-700"
               checked={selected === o.id}
               onChange={() => setSelected(o.id)}
             />

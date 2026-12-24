@@ -60,8 +60,7 @@ test.describe("paths", () => {
 
   test("the level test can be taken for another path", async ({ page }) => {
     await page.goto("/start/forward-deployed-engineer");
-    await expect(page.getByText("Forward Deployed Engineer")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Choose a different path" })).toHaveAttribute("href", "/paths");
+    await expect(page.getByLabel("Which role is it for?")).toHaveValue("forward-deployed-engineer");
   });
 
   test("a result taken for a path gives that path's next steps", async ({ page }) => {

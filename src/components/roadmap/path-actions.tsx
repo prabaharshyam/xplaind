@@ -13,10 +13,11 @@ import { headerLink } from "./styles";
  */
 export function PathActions({ pathId, ladder, known }: { pathId: string; ladder: boolean; known: string[] }) {
   const progress = useProgress();
-  const { result } = useAttempt();
+  const { attempt } = useAttempt();
   const current = useCurrentPathId(known);
   const mine = current === pathId && progress.path === pathId;
-  const tested = ladder ? (result?.startLevel ?? null) : null;
+  // Only this role's own check counts: after a check for one role, the others still say "Find my level".
+  const tested = attempt?.goal === pathId;
   return (
     <>
       {ladder && (

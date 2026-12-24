@@ -16,8 +16,6 @@ export default function ResultPage() {
     id: l.id,
     name: l.name,
     can_do: l.can_do,
-    draft_hours: l.draft_hours,
-    exit_check: l.exit_check,
   }));
   const tested = getPaths().filter((p) => p.placement === "ladder");
   const all = lessonsByPath();

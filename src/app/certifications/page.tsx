@@ -5,11 +5,12 @@ import { PageHero } from "@/components/page-hero";
 import { muted, textLink } from "@/components/ui";
 import { CertsView } from "./certs-view";
 import { getCertifications, getContent, getPath, getResource } from "@/lib/content";
+import { levelText } from "@/lib/levels";
 import { formatDay } from "@/lib/roadmap/cost";
 
 export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
-  title: ["AI Certifications 2026: Exam Fees & Prep Courses", "AI Certifications: Fees & Prep"],
+  title: ["AI Certifications 2027: Exam Fees & Prep Courses", "AI Certifications: Fees & Prep"],
   description:
     "AI certifications from Anthropic (Claude), AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, the exam fee with its check date, and free courses to prepare.",
   path: "/certifications",
@@ -50,7 +51,7 @@ export default function CertificationsPage() {
                   <h2 className="text-base leading-snug font-semibold">{c.name}</h2>
                   <p className={`mt-0.5 text-sm ${muted}`}>
                     {c.provider}
-                    {c.exam_code ? ` · exam ${c.exam_code}` : ""} · {c.level}
+                    {c.exam_code ? ` · exam ${c.exam_code}` : ""} · {levelText(c.level)}
                   </p>
                   <ul className="mt-2 flex flex-wrap gap-1.5 text-xs font-medium">
                     {c.paths.map((id) => (

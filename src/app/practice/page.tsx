@@ -21,7 +21,7 @@ export default function PracticePage() {
   for (const q of questions) counts[q.topic] = (counts[q.topic] ?? 0) + 1;
   return (
     <main>
-      {/* SE-11 (2026-11-18, site review): the cards come first, so "Start practicing" is on the first screen of a phone.
+      {/* SE-11 (2026-11-18, site review): the cards come first, so "Start practising" is on the first screen of a phone.
           UX-28 row 5 (2026-12-16): an app header in place of the website band, on the shared app canvas. */}
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
         <AppPageHeader label="practice"

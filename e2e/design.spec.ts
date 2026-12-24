@@ -118,7 +118,7 @@ test("the menu is grouped and marks the section you are in (NV-1 to NV-3, AQ-3)"
   const desktop = page.locator(".site-header nav[aria-label='Main']").first();
   await expect(desktop.locator("summary", { hasText: "Roadmaps" })).toContainText("current section");
   await desktop.locator("summary", { hasText: "Interview" }).click();
-  await desktop.getByRole("link", { name: /Mock interview/ }).click();
+  await desktop.getByRole("link", { name: /AI mock interview/ }).click();
   await expect(page).toHaveURL(/\/interview\/simulator$/);
 });
 

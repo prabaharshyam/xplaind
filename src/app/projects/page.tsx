@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { getPaths, getProjects, getStop, stagesWithGuide } from "@/lib/content";
 import { ProjectList, type ProjectCardView } from "./project-list";
+import { byDifficulty } from "./shared";
 
 export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
@@ -30,7 +31,7 @@ export default function ProjectsPage() {
       paths: [...new Set(on.map((o) => o.path.id))],
       where: on.map((o) => `${o.path.name}: ${o.stageTitle}`),
     };
-  });
+  }).sort(byDifficulty);
   return (
     <main>
       <PageHero shape="rocket"

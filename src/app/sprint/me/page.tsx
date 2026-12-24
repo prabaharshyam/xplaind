@@ -4,7 +4,7 @@ import { SprintStudio } from "./sprint-studio";
 
 export const metadata: Metadata = {
   title: "My Proof Sprint",
-  description: "Your 30-day Proof Sprint: the lessons your project needs, weekly check-ins, shipping and the defence interview.",
+  description: "Your 4-week Proof Sprint: the lessons your project needs, weekly check-ins, shipping and the defence interview.",
   robots: { index: false },
 };
 

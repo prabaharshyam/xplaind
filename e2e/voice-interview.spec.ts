@@ -557,7 +557,7 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   await expect(startButton(page)).toBeEnabled();
   await expect(page.getByRole("heading", { name: "Start your interview" })).toBeVisible();
   // VI-12: the page sells the AI interviewer; the free warm-up sits lower, marked as the lesser option.
-  await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "An AI mock interview that gets you ready for the real one" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Free warm-up" })).toBeVisible();
   // NV-14: no opening-line preview any more; the setup choices still go to the call.
   await openOptions(page);

@@ -126,7 +126,7 @@ export function Exchange({ compact = false }: { compact?: boolean }) {
 // ---- how it works: four stages, one slider -----------------------------------
 
 const STAGES = [
-  { name: "She asks", clause: "Zarina asks the question aloud", detail: "Zarina asks one question aloud, in a natural Indian English voice." },
+  { name: "She asks", clause: "Zarina asks the question aloud", detail: "Zarina asks one question aloud, in a natural voice." },
   { name: "You answer", clause: "You answer, she waits for you", detail: "You answer in your own words. She waits, even through a pause." },
   { name: "She digs in", clause: "She follows up on your words", detail: "She asks a follow-up built from what you just said." },
   { name: "Your report", clause: "You get the panel's verdict", detail: "A verdict, skill scores and a four-week plan, with your own words quoted." },
@@ -143,7 +143,7 @@ function AskFragment() {
       <p className="text-2xl leading-9 font-light text-balance text-white/95">
         Okay, next question. When would you fine-tune a model instead of improving the prompt?
       </p>
-      <p className="text-sm text-white/75">In a natural Indian English voice. Questions 1 of 5 · 3 to 5 years</p>
+      <p className="text-sm text-white/75">In a natural voice. Question 1 of 5 · 3 to 5 years</p>
     </div>
   );
 }

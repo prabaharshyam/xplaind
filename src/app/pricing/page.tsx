@@ -34,7 +34,7 @@ export const metadata: Metadata = pageMeta({
  */
 const PRICING_LABEL: Partial<Record<AiKind, string>> = {
   interview: "Reviews of a typed practice round (up to 10 answers)",
-  voice: "Mock interviews with Zarina, with a detailed report",
+  voice: "AI mock interviews with Zarina, with a detailed report",
 };
 
 // Item 5: Zarina's interview leads the table, the product the pass is for, beside the typed practice review.
@@ -55,7 +55,7 @@ const LESSONS = proCatalog();
 const PRO_FEATURES: { title: string; detail: string }[] = [
   // PAY-24: the lessons lead, counted from the content.
   { title: `${LESSONS.pro} intermediate to expert lessons`, detail: `Across all ${LESSONS.roles.length} AI roles` },
-  { title: "Mock interviews with Zarina", detail: "With a scored report. Up to 4 a day" },
+  { title: "AI mock interviews with Zarina", detail: "With a scored report. Up to 4 a day" },
   { title: "Resume matched to the job", detail: `Line-by-line fixes. Up to ${TIER_LIMITS.pro.resume} a day` },
   { title: "AI tutor in your language", detail: `Up to ${TIER_LIMITS.pro.tutor} questions a day` },
   { title: "Interview answer feedback", detail: `Up to ${TIER_LIMITS.pro.grade} answers a day` },
@@ -86,7 +86,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when my free tries run out?",
-    a: "Your account can try each AI helper once or twice for free: three resume reviews, one free mock interview with Zarina (2 questions), 5 AI tutor questions a day, and two tries of the others. After that, the helper asks you to get Pro. The basics lessons, roadmaps, videos, practice and project guides never need Pro.",
+    a: "Your free account includes three resume reviews, one AI mock interview with Zarina (2 questions), 5 AI tutor questions a day, and two tries of each other AI helper. After that, the helper asks you to get Pro. The basics lessons, roadmaps, videos, practice and project guides never need Pro.",
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
@@ -118,7 +118,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can students under 18 buy a pass?",
-    a: "No. Accounts and passes are for people aged 18 and over. Without an account you can still read the quick answer and the first part of every lesson and preview every roadmap.",
+    a: "No. Accounts and passes are for people aged 18 and over. Without an account you can still read the quick answer and why it matters on every lesson, and preview every roadmap.",
   },
 ];
 
@@ -253,8 +253,8 @@ export default function PricingPage() {
                 id: "interview",
                 tab: "AI interviewer",
                 eyebrow: "AI interviewer · up to 4 a day",
-                title: "Rehearse out loud with Zarina",
-                text: "Spoken interviews for your role or a job post. She follows up on what you actually say.",
+                title: "AI mock interviews, out loud",
+                text: "Spoken interviews for your role or a job post. Zarina, the AI interviewer, follows up on what you actually say.",
                 points: ["A hiring verdict and skill scores", "A 4-week plan for your gaps", "Adds to your readiness score out of 100"],
                 cta: { href: "/interview/simulator", label: "Set up my interview" },
                 more: { href: "/interview/sample-report", label: "See a sample report" },
