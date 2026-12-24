@@ -145,37 +145,37 @@ export function PlacementTest({ roles, asked, bank }: { roles: Role[]; asked?: s
             </Link>
           </div>
         ) : (
-        <>
-        <fieldset>
-          <legend className="font-medium">How many hours a week can you study?</legend>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {WEEKLY_HOUR_CHOICES.map((h) => (
-              <label
-                key={h}
-                className="flex min-h-12 min-w-16 cursor-pointer items-center justify-center rounded-2xl border border-zinc-300 px-4 py-2 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 dark:border-zinc-700 dark:has-[:checked]:bg-brand-950"
-              >
-                <input
-                  type="radio"
-                  name="weekly-hours"
-                  className="sr-only"
-                  checked={weeklyHours === h}
-                  onChange={() => setWeeklyHours(h)}
-                />
-                {h} hours
-              </label>
-            ))}
-          </div>
-        </fieldset>
+          <>
+            <fieldset>
+              <legend className="font-medium">How many hours a week can you study?</legend>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {WEEKLY_HOUR_CHOICES.map((h) => (
+                  <label
+                    key={h}
+                    className="flex min-h-12 min-w-16 cursor-pointer items-center justify-center rounded-2xl border border-zinc-300 px-4 py-2 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 dark:border-zinc-700 dark:has-[:checked]:bg-brand-950"
+                  >
+                    <input
+                      type="radio"
+                      name="weekly-hours"
+                      className="sr-only"
+                      checked={weeklyHours === h}
+                      onChange={() => setWeeklyHours(h)}
+                    />
+                    {h} hours
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button type="button" className={button} onClick={() => begin(QUICK_LENGTH)} disabled={bank.length === 0}>
-            Start the 2-minute check
-          </button>
-          <button type="button" className={secondaryButton} onClick={() => begin(TEST_LENGTH)} disabled={bank.length === 0}>
-            Start the test
-          </button>
-        </div>
-        </>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <button type="button" className={button} onClick={() => begin(QUICK_LENGTH)} disabled={bank.length === 0}>
+                Start the 2-minute check
+              </button>
+              <button type="button" className={secondaryButton} onClick={() => begin(TEST_LENGTH)} disabled={bank.length === 0}>
+                Start the test
+              </button>
+            </div>
+          </>
         )}
       </div>
     );

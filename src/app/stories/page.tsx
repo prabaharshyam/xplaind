@@ -37,10 +37,10 @@ export default function StoriesPage() {
         )}
 
         {outcomes.length > 0 && (
-        <section aria-labelledby="outcomes-h" className="mt-14">
-          <h2 id="outcomes-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Outcomes
-          </h2>
+          <section aria-labelledby="outcomes-h" className="mt-14">
+            <h2 id="outcomes-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+              Outcomes
+            </h2>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2">
               {outcomes.map((t) => (
                 <li key={t.name} className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/30">
@@ -55,7 +55,7 @@ export default function StoriesPage() {
                 </li>
               ))}
             </ul>
-        </section>
+          </section>
         )}
 
         <section aria-labelledby="share-h" className="mt-14 rounded-3xl bg-brand-50 p-6 md:p-8 dark:bg-brand-950/30">

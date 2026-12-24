@@ -156,25 +156,25 @@ export function ResultView({
       </section>
 
       {!fromTheStart && (
-      <section aria-labelledby="gaps-heading" className="flex flex-col gap-3">
-        <h2 id="gaps-heading" className="text-xl font-semibold">
-          What to review first
-        </h2>
-        {reviews.size === 0 ? (
-          <p className="leading-7">No gaps stood out. Go straight to your first step.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {[...reviews.values()].map(({ stop, tags }) => (
-              <li key={stop.id} className="rounded-2xl border border-zinc-200 p-3 dark:border-zinc-800">
-                <p className="font-medium">{tags.map((t, i) => (i ? tagLabel(t).toLowerCase() : tagLabel(t))).join(", ")}</p>
-                <Link href={`/stop/${stop.id}`} className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                  Review: {stop.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section aria-labelledby="gaps-heading" className="flex flex-col gap-3">
+          <h2 id="gaps-heading" className="text-xl font-semibold">
+            What to review first
+          </h2>
+          {reviews.size === 0 ? (
+            <p className="leading-7">No gaps stood out. Go straight to your first step.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {[...reviews.values()].map(({ stop, tags }) => (
+                <li key={stop.id} className="rounded-2xl border border-zinc-200 p-3 dark:border-zinc-800">
+                  <p className="font-medium">{tags.map((t, i) => (i ? tagLabel(t).toLowerCase() : tagLabel(t))).join(", ")}</p>
+                  <Link href={`/stop/${stop.id}`} className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                    Review: {stop.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
 
       <NextStepsCard stops={stops} startLevel={result.startLevel} gapTags={result.gaps} pathId={pathId} />

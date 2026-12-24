@@ -26,23 +26,25 @@ const session = () => {
 };
 
 /** Sideways scroll, text cut by its own box, and words that should not be on a page. */
-const check = (page: Page) =>
-  page.evaluate(() => {
-    const w = document.documentElement.clientWidth;
-    const out: string[] = [];
-    if (document.documentElement.scrollWidth > w) out.push(`SIDEWAYS ${document.documentElement.scrollWidth}>${w}`);
-    const scrolls = (el: Element | null): boolean => !!el && el !== document.body && (/(auto|scroll|hidden|clip)/.test(getComputedStyle(el).overflowX) || scrolls(el.parentElement));
-    for (const el of document.querySelectorAll("main *, header *, footer *")) {
-      const r = el.getBoundingClientRect();
-      if (!r.width || !r.height || el.closest("[aria-hidden=true],svg,.sr-only")) continue;
-      if (r.right > w + 1 && !scrolls(el.parentElement)) out.push(`PAST-EDGE ${el.tagName} ${(el.textContent ?? "").trim().slice(0, 50)}`);
-      const s = getComputedStyle(el);
-      if (/^(A|BUTTON|H1|H2|H3)$/.test(el.tagName) && el.scrollWidth > el.clientWidth + 2 && s.overflowX !== "visible" && s.display !== "inline") out.push(`CUT ${el.tagName} ${(el.textContent ?? "").trim().slice(0, 60)}`);
-    }
-    const text = (document.querySelector("main") as HTMLElement | null)?.innerText ?? "";
-    for (const m of text.matchAll(/.{0,30}(\b[BIP][123]\b|\([A-Z]{2,3}-\d+\)|undefined|NaN|practicing|real-like|\b1 (lessons|hours|months|modules|stages)\b).{0,30}/g)) out.push(`WORD ${m[0]}`);
-    return [...new Set(out)].slice(0, 12);
-  });
+const CHECK = String.raw`(() => {
+  const w = document.documentElement.clientWidth;
+  const out = [];
+  if (document.documentElement.scrollWidth > w) out.push("SIDEWAYS " + document.documentElement.scrollWidth + ">" + w);
+  const scrolls = (el) => !!el && el !== document.body && (/(auto|scroll|hidden|clip)/.test(getComputedStyle(el).overflowX) || scrolls(el.parentElement));
+  for (const el of document.querySelectorAll("main *, header *, footer *")) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || el.closest("[aria-hidden=true],svg,.sr-only")) continue;
+    if (r.right > w + 1 && !scrolls(el.parentElement)) out.push("PAST-EDGE " + el.tagName + " " + (el.textContent || "").trim().slice(0, 50));
+    const s = getComputedStyle(el);
+    if (/^(A|BUTTON|H1|H2|H3|LABEL|SUMMARY)$/.test(el.tagName) && el.scrollWidth > el.clientWidth + 2 && s.overflowX !== "visible" && s.display !== "inline") out.push("CUT " + el.tagName + " " + (el.textContent || "").trim().slice(0, 60));
+    if (/^(A|BUTTON)$/.test(el.tagName) && /rounded-full/.test(el.className) && r.height > 60 && w < 500) out.push("WRAPPED " + (el.textContent || "").trim().slice(0, 60) + " " + Math.round(r.height));
+  }
+  const main = document.querySelector("main");
+  const text = main ? main.innerText : "";
+  for (const m of text.matchAll(/.{0,30}(\b[BIP][123]\b|\([A-Z]{2,3}-\d+\)|undefined|NaN|practicing|real-like|\b1 (lessons|hours|months|modules|stages)\b).{0,30}/g)) out.push("WORD " + m[0]);
+  return [...new Set(out)].slice(0, 12);
+})()`;
+const check = (page: Page) => page.evaluate(CHECK) as Promise<string[]>;
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -69,12 +71,13 @@ async function main() {
           await page.waitForTimeout(1500);
           for (const l of await check(page)) lines.push(`${width} ${name}: ${l}`);
           const full = await page.evaluate(() => document.documentElement.scrollHeight);
-          if (width !== 430) await page.screenshot({ path: `${OUT}/${name}-${width}.jpg`, type: "jpeg", quality: 70, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(full, width === 1280 ? 2400 : 3600) } });
+          if (width === 360 || width === 1280) await page.screenshot({ path: `${OUT}/${name}-${width}.jpg`, type: "jpeg", quality: 55, fullPage: true, clip: { x: 0, y: 0, width, height: Math.min(full, width === 1280 ? 1800 : 2800) } });
           // The level check's first question, and the same page's lower part for the roadmap wall.
           if (/start$/.test(name)) {
             await page.getByRole("button", { name: "Start the 2-minute check" }).click();
             await page.waitForTimeout(400);
-            await page.screenshot({ path: `${OUT}/${name}-question-${width}.jpg`, type: "jpeg", quality: 70 });
+            for (const l of await check(page)) lines.push(`${width} ${name}-question: ${l}`);
+            if (width === 360 || width === 1280) await page.screenshot({ path: `${OUT}/${name}-question-${width}.jpg`, type: "jpeg", quality: 70 });
             await page.evaluate(() => localStorage.removeItem("xplaind.test.v1"));
           }
         } catch (e) {
