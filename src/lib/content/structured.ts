@@ -64,7 +64,8 @@ export function videoNode(video: ExplainerVideo, lessonUrl: string): Record<stri
     name: video.title,
     description: video.summary,
     thumbnailUrl: [video.poster],
-    uploadDate: video.date,
+    // Google wants a time and a zone (Search Console, 2026-12-22). We only keep the day, so it is the start of that day in India, as in the sitemap.
+    uploadDate: `${video.date}T00:00:00+05:30`,
     contentUrl: video.url,
     ...(video.seconds ? { duration: `PT${Math.floor(video.seconds / 60)}M${video.seconds % 60}S` } : {}),
     inLanguage: "en-IN",
