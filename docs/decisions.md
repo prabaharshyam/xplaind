@@ -1541,6 +1541,10 @@ The owner said "Do this once again" and then "Fix all 20".
 
 The owner said "Fix the seven links". Only the addresses changed. Anthropic's new course list also shows other lengths for six of the seven courses, and no badge for "Introduction to agent skills". Course hours feed the roadmap time estimates, so those facts wait for the owner.
 
+## 2026-12-24: Lesson video upload dates carry a time zone (SE-9)
+
+Google Search Console's mail of 22 Dec named two non-critical issues on the lesson videos: `uploadDate` has no time zone and is not a valid datetime. Both come from sending a plain day. Google's video documentation asks for a date and time in ISO 8601 and recommends a time zone. The explainer files only record a day, so `videoNode` sends midnight India time of that day, the same rule the sitemap uses, rather than a made-up upload hour. The day itself is unchanged: 9 December for 231 videos, though most were added to the repo on 10 to 14 December.
+
 ## 2026-12-25: Three retiring Anthropic courses (VC-4)
 
 - **What replaces them.** Anthropic's own pages name the replacements. Building with the Claude API (9 hours) becomes four short courses; we use Claude Platform 101, marked "Start here", and Tool use with the Messages API. Both MCP courses become Build an MCP server.
