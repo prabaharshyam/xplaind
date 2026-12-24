@@ -4,7 +4,7 @@ export type Tone = "sea" | "brass" | "mist" | "red" | "dim";
 export type Thing = {
   type:
     | "title" | "label" | "card" | "node" | "chip" | "numbers" | "arrow" | "axes" | "vector" | "angle" | "code" | "bar" | "scale" | "point"
-    | "icon" | "statement" | "space" | "mark" | "ui" | "lottie";
+    | "icon" | "statement" | "space" | "mark" | "ui" | "lottie" | "dots" | "plot";
   id: string;
   x?: number;
   y?: number;
@@ -32,7 +32,7 @@ export type Thing = {
   name?: string;
   points?: [number, number, number][];
   p?: [number, number, number];
-  kind?: "search" | "inbox" | "chat";
+  kind?: "search" | "inbox" | "chat" | "bars" | "line";
   title?: string;
   query?: string;
   rows?: { text: string; meta?: string; tone?: Tone }[];
@@ -40,6 +40,12 @@ export type Thing = {
   place?: "above" | "below";
   format?: "decimal" | "percent" | "count";
   unit?: string;
+  cols?: number;
+  groups?: { n: number; tone: Tone }[];
+  series?: { values: number[]; tone?: Tone; label?: string }[];
+  hot?: [number, number][];
+  ticks?: { at: number; text: string }[];
+  rule?: { at: number; text: string; tone?: Tone };
 };
 type Op =
   | { show: Thing }

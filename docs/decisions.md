@@ -1551,3 +1551,7 @@ Google Search Console's mail of 22 Dec named two non-critical issues on the less
 - **Two ids kept.** `anthropic-claude-api-course` and `anthropic-mcp-course` still describe the course, so existing `/go/` links open the replacement. `anthropic-mcp-advanced` is gone; `/go/anthropic-mcp-advanced` redirects to the MCP course.
 - **Details corrected** from Anthropic's course list, read on 24 Dec: Claude 101 1.5 hours, AI capabilities and limitations 3.5, Claude Code in action 1, Deploying Claude Enterprise 2.5. Introduction to agent skills has no quiz, so it gives no completion badge (Anthropic's FAQ).
 - **Sign-off.** The three new courses say "Pending owner review", because ED-4 wants a person to open them.
+
+## 2026-12-25: Expert lesson videos go live batch by batch (VID-1)
+
+Batch 1 (the four Evaluation science lessons) was made to set the style, for the owner to watch first. On 24 Dec he changed that: "Once you finish the videos, put them live and go ahead with the next one. Don't wait for my permission", use the best free voice model if the OpenAI credit runs out and note which lessons use it, and make sure the work costs nothing in Vercel. So each batch goes live once it passes the stills check and a frame-by-frame look at the render, from a `claude/videos-live-*` branch (no preview builds), merged about once a day so main builds once for several batches. Rendering runs in the cloud session, never on Vercel. Progress and the voice used per lesson are in docs/plans/explainer-videos/progress.md.
