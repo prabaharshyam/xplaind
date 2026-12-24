@@ -18,7 +18,7 @@ import { useProgress } from "@/lib/browser/hooks";
 import { setPath } from "@/lib/browser/progress-store";
 import { todayInIST } from "@/lib/dates";
 import { DEFAULT_WEEKLY_HOURS, WEEKLY_HOUR_CHOICES } from "@/lib/placement/estimate";
-import { currentQuestion, lengthOf, QUICK_LENGTH, startTest, submitAnswer, TEST_LENGTH } from "@/lib/placement/select";
+import { currentQuestion, lengthOf, QUICK_LENGTH, startTest, submitAnswer, TEST_LENGTH, undoAnswer } from "@/lib/placement/select";
 import type { PublicQuestion } from "@/lib/placement/types";
 import { splitStem } from "@/lib/text";
 import { roadmapHref } from "@/lib/paths";
@@ -85,6 +85,19 @@ export function PlacementTest({ roles, asked, bank }: { roles: Role[]; asked?: s
     } else {
       saveTest({ ...test, state });
     }
+  }
+
+  /** VC-2: back to the last question with its answer still picked; from the first question, back to the role and hours. */
+  function back() {
+    if (!test) return;
+    const last = test.state.answers.at(-1);
+    if (!last) {
+      clearTest();
+      setSelected(null);
+      return;
+    }
+    saveTest({ ...test, state: undoAnswer(test.state) });
+    setSelected(last.choice ?? IDK);
   }
 
   // ---- step 1: goal and weekly hours --------------------------------------
@@ -172,7 +185,7 @@ export function PlacementTest({ roles, asked, bank }: { roles: Role[]; asked?: s
                 Start the 2-minute check
               </button>
               <button type="button" className={secondaryButton} onClick={() => begin(TEST_LENGTH)} disabled={bank.length === 0}>
-                Start the test
+                Take the full 10-minute test
               </button>
             </div>
           </>
@@ -239,9 +252,14 @@ export function PlacementTest({ roles, asked, bank }: { roles: Role[]; asked?: s
         ))}
       </fieldset>
 
-      <button type="submit" className={button} disabled={selected === null}>
-        {answered + 1 >= total ? "Finish" : "Next"}
-      </button>
+      <div className="flex gap-3">
+        <button type="button" className={secondaryButton} onClick={back}>
+          Back
+        </button>
+        <button type="submit" className={`${button} flex-1`} disabled={selected === null}>
+          {answered + 1 >= total ? "Finish" : "Next"}
+        </button>
+      </div>
     </form>
   );
 }

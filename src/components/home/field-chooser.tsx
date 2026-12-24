@@ -81,7 +81,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
         })}
       </div>
 
-      <Figure caption={`fig. 2  plan for ${f.field.toLowerCase()}`} className="mt-5 md:mt-8">
+      <Figure caption={`fig. 3  plan for ${f.field.toLowerCase()}`} className="mt-5 md:mt-8">
         <div id="field-panel" role="tabpanel" aria-labelledby={`field-tab-${f.id}`} className="p-5 md:p-8">
           <div key={f.id} className="grid gap-8 motion-safe:animate-[fc-in_360ms_cubic-bezier(0.22,1,0.36,1)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-0">
             <div className="lg:pr-10">

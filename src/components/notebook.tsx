@@ -122,7 +122,7 @@ export function Figure({
   className = "",
   land,
 }: {
-  caption?: string;
+  caption?: ReactNode;
   children: ReactNode;
   dark?: boolean;
   className?: string;

@@ -36,7 +36,7 @@ async function answerCurrent(page: Page, how: "right" | "idk") {
 
 async function takeTest(page: Page, how: "right" | "idk") {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Start the test" }).click();
+  await page.getByRole("button", { name: "Take the full 10-minute test" }).click();
   for (let n = 1; n <= 12; n++) {
     await expect(page.getByText(`Question ${n} of up to 12`)).toBeVisible();
     await answerCurrent(page, how);
@@ -66,12 +66,22 @@ test.describe("placement test (PL-2, PL-3, PL-5)", () => {
     await page.goto("/start");
     await page.getByText("10 hours", { exact: true }).click();
     await expect(page.getByLabel("10 hours")).toBeChecked();
-    await page.getByRole("button", { name: "Start the test" }).click();
+    await page.getByRole("button", { name: "Take the full 10-minute test" }).click();
 
     // a question screen is accessible and fits the phone
     await expect(page.getByText("Question 1 of up to 12")).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
+
+    // VC-2: one step back asks the same question again, with the answer still picked.
+    const firstQuestion = (await page.getByRole("heading", { level: 1 }).textContent())!;
+    await page.getByLabel("I don't know").check();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Question 2 of up to 12")).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByText("Question 1 of up to 12")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(firstQuestion);
+    await expect(page.getByLabel("I don't know")).toBeChecked();
 
     // a refresh keeps the learner's place
     await page.reload();

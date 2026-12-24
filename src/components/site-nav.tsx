@@ -192,7 +192,7 @@ function PhoneMenu({ path }: { path: string }) {
                 <span className={`block font-display text-h2 leading-9 font-semibold tracking-tight transition-colors duration-300 ${active === g.id ? "text-brand-800 dark:text-brand-300" : "text-zinc-950 dark:text-white"}`}>
                   {g.label}
                 </span>
-                <span className="block truncate text-sm text-zinc-500 dark:text-zinc-400">{g.items.map((i) => i.label).join(" · ")}</span>
+                <span className="block text-sm leading-5 text-zinc-600 dark:text-zinc-400">{g.items.map((i) => i.label).join(" · ")}</span>
               </span>
               <span
                 aria-hidden="true"

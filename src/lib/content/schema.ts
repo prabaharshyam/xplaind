@@ -729,6 +729,8 @@ export const Goal = z.strictObject({
   tagline: Text.max(120),
   description: Text,
   who_for: Text,
+  /** VC-2: what the role asks for before it starts, in one line shown on its card and roadmap; only where someone new would get stuck. */
+  needs: Text.max(80).optional(),
   /** The path's visual theme on cards and its roadmap. */
   theme: z.enum(THEME_IDS),
   rank: z.number().int().positive(),

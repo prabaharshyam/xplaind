@@ -13,6 +13,7 @@ import {
   seededRng,
   startTest,
   submitAnswer,
+  undoAnswer,
 } from "./select";
 import type { BankQuestion, TestState } from "./types";
 
@@ -197,6 +198,26 @@ describe("isValidStaircase", () => {
   it("rejects a run whose correctness does not match its next level", () => {
     const flipped = good.map((a, i) => (i === 0 ? { ...a, correct: !a.correct } : a));
     expect(isValidStaircase(flipped)).toBe(false);
+  });
+});
+
+describe("undoAnswer (VC-2)", () => {
+  const bank = makeBank(4);
+  it("asks the last question again at its own level, and a changed answer still makes a valid run", () => {
+    const rng = seededRng(3);
+    const start = startTest(bank, rng, QUICK_LENGTH);
+    const one = submitAnswer(start, bank, "a", rng);
+    const two = submitAnswer(one, bank, "b", rng);
+    expect(undoAnswer(two)).toEqual(one);
+    expect(undoAnswer(undoAnswer(two))).toEqual(start);
+    const changed = submitAnswer(undoAnswer(two), bank, "a", rng);
+    expect(changed.answers).toHaveLength(2);
+    expect(isValidStaircase(changed.answers)).toBe(true);
+    expect(lengthOf(changed)).toBe(QUICK_LENGTH);
+  });
+  it("has nothing to undo on the first question", () => {
+    const start = startTest(bank, seededRng(1));
+    expect(undoAnswer(start)).toBe(start);
   });
 });
 

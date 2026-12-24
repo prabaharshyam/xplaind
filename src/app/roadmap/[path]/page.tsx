@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/roadmap/[path]">)
         title: roadmapTitles(path.name, ROLES_YEAR).slice(path.after ? 1 : 0),
         description: path.after
           ? `${path.name} roadmap ${ROLES_YEAR} for people who already build software: ${view.counts.all} lessons in ${liveStages(view.stages).length} stages, client cases and a full design to defend. ${path.tagline}`
-          : `${path.name} roadmap ${ROLES_YEAR}, from beginner to ${view.counts.expert > 0 ? "expert" : "job-ready"}: ${view.counts.all} lessons, with the best course and a project for each of the ${liveStages(view.stages).length} stages. ${path.tagline}`,
+          : `${path.name} roadmap ${ROLES_YEAR}, from beginner to ${view.counts.expert > 0 ? "expert" : "job-ready"}: ${view.counts.all} lessons in ${liveStages(view.stages).length} stages, with the best courses and projects to build along the way. ${path.tagline}`,
         path: `/roadmap/${path.id}`,
     ownImage: true,
       })

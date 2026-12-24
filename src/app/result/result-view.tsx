@@ -189,12 +189,17 @@ export function ResultView({
             const { text } = splitStem(q.stem);
             const right = q.options.find((o) => o.id === q.correct);
             return (
-              <details key={a.questionId} className="rounded-2xl border border-zinc-200 p-3 dark:border-zinc-800">
-                <summary className="min-h-11 cursor-pointer font-medium">{text}</summary>
-                <p className="mt-2">
+              <details key={a.questionId} className="group rounded-2xl border border-zinc-200 px-4 py-1 dark:border-zinc-800">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
+                  {text}
+                  <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-zinc-500 transition-transform duration-200 group-open:rotate-180">
+                    <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </summary>
+                <p className="mt-1">
                   <span className="font-medium">Answer:</span> {right?.text}
                 </p>
-                <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">{q.explanation}</p>
+                <p className="mt-1 pb-3 leading-7 text-zinc-700 dark:text-zinc-300">{q.explanation}</p>
               </details>
             );
           })}
@@ -207,7 +212,7 @@ export function ResultView({
           onClick={() => clearAttempt()}
           className={secondaryButton}
         >
-          Take the test again
+          {attempt.quick ? "Take the check again" : "Take the test again"}
         </Link>
       </div>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">

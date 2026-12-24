@@ -9,6 +9,8 @@ export const PAGE_ITEMS: SearchItem[] = [
   ...MENU_ITEMS.map((i) => page(i.label, i.href, i.note)),
   page(PRO_LINK.label, PRO_LINK.href, "Pro plans, price, cost and what each pass includes"),
   page("Learn AI without coding", "/blog/learn-ai-without-coding", "Start with no coding, code or programming background"),
+  page("Learn Python from zero", "/stop/python-setup", "Python basics for beginners: five free short lessons, no coding background"),
+  page("AI for students and freshers", "/switch/student", "Fresher, fresh graduate, college student, first job in AI, no experience"),
   page("Level test", "/start", "Check your level and see where to begin"),
   page("Daily interview drill", "/interview/drill", "One question a day, out loud"),
   page("Sample interview report", "/interview/sample-report", "What you get after an AI mock interview"),

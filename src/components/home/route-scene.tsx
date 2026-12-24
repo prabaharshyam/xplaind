@@ -127,7 +127,7 @@ export function RouteScene({ roles }: { roles: RoleCardRow[] }) {
           </div>
         </div>
         <figcaption className="mt-6 font-mono text-xs text-zinc-600 md:mt-7 dark:text-zinc-400">
-          {pinned ? "fig. 0  the route, scroll to walk it" : "fig. 0  the route, from today to your ai job"}
+          {pinned ? "fig. 2  the route, scroll to walk it" : "fig. 2  the route, from today to your ai job"}
         </figcaption>
       </figure>
     </div>

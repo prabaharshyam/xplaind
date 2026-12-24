@@ -29,6 +29,15 @@ describe("search", () => {
     expect(top("resume review")).toBe("/ai/resume");
     expect(top("how to start with no coding")).toBe("/blog/learn-ai-without-coding");
   });
+  it("puts Xplaind's own pages before other sites' courses, and never lets a word like learn or basics hide them (VC-2)", () => {
+    const top = (q: string) => search([...items, ...PAGE_ITEMS], q)[0]?.h;
+    for (const q of ["learn python", "python basics", "python for beginners", "python"]) expect(top(q), q).toBe("/stop/python-setup");
+    expect(top("fresher")).toBe("/switch/student");
+    expect(top("ai for students")).toBe("/switch/student");
+    expect(search([...items, ...PAGE_ITEMS], "python basics").at(-1)?.k).toBe("course");
+    // A search that asks for a course keeps courses in the running.
+    expect(search(items, "python course").map((i) => i.k)).toEqual(["course"]);
+  });
   it("offers a way on when nothing is found", () => {
     expect(search(PAGE_ITEMS, "zzzz")).toEqual([]);
     expect(whenNothingFound(PAGE_ITEMS).map((i) => i.h)).toEqual(["/paths", "/library", "/contact"]);

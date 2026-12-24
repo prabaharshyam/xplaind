@@ -50,6 +50,8 @@ export type PathView = PathRef & {
   tagline: string;
   description: string;
   who_for: string;
+  /** VC-2: what to have before starting, shown wherever the role is offered. */
+  needs?: string;
   coding: "none" | "some" | "yes";
   layout: "levels" | "stages";
   theme?: ThemeId;

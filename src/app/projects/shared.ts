@@ -7,5 +7,6 @@ export const DIFFICULTY_TAG: Record<Difficulty, string> = {
   advanced: "bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200",
 };
 const ORDER = Object.keys(DIFFICULTY_LABEL) as Difficulty[];
-/** Starters first; inside a difficulty the roadmaps' own order stays. */
-export const byDifficulty = (a: { difficulty: Difficulty }, b: { difficulty: Difficulty }): number => ORDER.indexOf(a.difficulty) - ORDER.indexOf(b.difficulty);
+/** Starters first, and inside a difficulty the shortest first (VC-2), so a newcomer's first card is a 3-hour project. */
+export const byDifficulty = (a: { difficulty: Difficulty; hours: number }, b: { difficulty: Difficulty; hours: number }): number =>
+  ORDER.indexOf(a.difficulty) - ORDER.indexOf(b.difficulty) || a.hours - b.hours;

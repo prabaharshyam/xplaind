@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export type RoleRow = { id: string; name: string; coding: string; lessons: string; stages: string[] };
+export type RoleRow = { id: string; name: string; coding: string; needs?: string; lessons: string; stages: string[] };
 
 /**
  * HD-6: the roles as a notebook's contents page, two ruled columns from 1280 px: number, role, a dotted leader, then
@@ -30,6 +30,7 @@ export function RoleIndex({ roles }: { roles: RoleRow[] }) {
                   <span className="font-mono text-xs text-zinc-700 sm:text-sm dark:text-zinc-300">
                     {r.coding} · {r.lessons}
                   </span>
+                  {r.needs && <span className="block">{r.needs}</span>}
                   {/* Re-audit quick fix (2026-12-20), kept in HD-7: every role says its path the same way. From 640 px. */}
                   {r.stages.length > 0 && (
                     <span className="hidden sm:block">

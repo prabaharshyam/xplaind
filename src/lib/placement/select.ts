@@ -71,6 +71,13 @@ export function submitAnswer<Q extends BankQuestion>(
   return { answers, level, currentId: next?.id ?? null, done: next === null, ...keep };
 }
 
+/** VC-2: one step back: the last answer is taken out and its question is asked again. Nothing to undo leaves the test as it is. */
+export function undoAnswer(state: TestState): TestState {
+  const last = state.answers.at(-1);
+  if (!last) return state;
+  return { ...state, answers: state.answers.slice(0, -1), level: last.level, currentId: last.questionId, done: false };
+}
+
 export function resultOf(state: TestState): PlacementResult {
   return scoreAnswers(state.answers);
 }

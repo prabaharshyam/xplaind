@@ -135,7 +135,7 @@ export function Spine({ to }: { to: string | null }) {
     <span aria-hidden="true" className="absolute top-2 bottom-2 left-4 w-0 max-md:bottom-4 max-md:[clip-path:inset(-22px_-40px)] md:left-1/2">
       <span className="absolute inset-y-0 -left-px border-l-2 border-dashed border-brand-300 dark:border-brand-800" />
       <span className="absolute top-0 -left-[1.5px] w-[3px] rounded-full bg-brand-700 transition-[height] duration-1000 ease-out motion-reduce:transition-none dark:bg-brand-400" style={{ height: to ? height : 0 }} />
-      <span className="rm-light sticky top-[55vh] block h-0 w-0 motion-reduce:hidden md:top-[calc(55vh-9rem)] md:h-36 print:hidden">
+      <span className="rm-light sticky top-[55vh] block h-0 w-0 max-md:mt-11 motion-reduce:hidden md:top-[calc(55vh-9rem)] md:h-36 print:hidden">
         <span className="absolute bottom-0 -left-[2px] h-36 w-1 rounded-full bg-linear-to-b from-transparent to-brand-400 dark:to-brand-300" />
         <span className="absolute -bottom-[22px] -left-[22px] size-11 rounded-full border-[2.5px] border-brand-500 bg-background md:-bottom-1.5 md:-left-1.5 md:size-3 md:border-0 md:bg-white md:ring-[3px] md:ring-brand-500 dark:border-brand-300 dark:md:bg-brand-950 dark:md:ring-brand-300" />
       </span>

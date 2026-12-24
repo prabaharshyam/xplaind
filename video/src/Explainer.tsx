@@ -15,6 +15,8 @@ const fontFaces = `
 @font-face { font-family: "Onest"; src: url("${staticFile("fonts/onest.woff2")}") format("woff2"); font-weight: 100 900; }
 @font-face { font-family: "Geist Mono"; src: url("${staticFile("fonts/geist-mono.woff2")}") format("woff2"); }
 `;
+/** The level in words, as the site says it: "beginner 1" for B1 (VC-2). */
+const LEVEL_WORD: Record<string, string> = { B: "beginner", I: "intermediate", P: "advanced" };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 /** Where the camera is: each move eases from wherever the last one had got to. */
@@ -114,7 +116,7 @@ function Intro({ data, frame }: { data: ExplainerData; frame: number }) {
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 30, marginTop: 70 }}>
         <div style={{ width: 300 * dash, borderTop: `3px dashed ${C.line}` }} />
-        <div style={{ fontFamily: MONO, fontSize: 28, color: C.teal, letterSpacing: "0.14em", textTransform: "uppercase", opacity: dash }}>{data.level ? `explainer · level ${data.level}` : "explainer"}</div>
+        <div style={{ fontFamily: MONO, fontSize: 28, color: C.teal, letterSpacing: "0.14em", textTransform: "uppercase", opacity: dash }}>{data.level ? `explainer · ${LEVEL_WORD[data.level[0]] ?? "level"} ${data.level.slice(1)}` : "explainer"}</div>
         <div style={{ width: 300 * dash, borderTop: `3px dashed ${C.line}` }} />
       </div>
       <div style={{ fontFamily: FONT, fontWeight: FONT_WEIGHT, fontSize: 92, lineHeight: 1.1, color: C.ink, marginTop: 34, maxWidth: 1500, transform: `translateY(${(1 - q) * 50}px)`, opacity: q, letterSpacing: "-0.02em" }}>{data.lesson}</div>

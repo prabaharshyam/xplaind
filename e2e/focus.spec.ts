@@ -8,6 +8,7 @@ test("the focus timer sits in the lesson bar, runs across lessons and logs a fin
   await page.clock.install();
   await page.goto("/stop/rag-app");
   await expect(page.locator(".site-header").getByRole("button", { name: /^Focus timer/ })).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 300)); // VC-2: the bar comes with the first scroll
   const open = page.locator(".lx-trackbar").getByRole("button", { name: /^Focus timer/ });
   await open.click();
   const panel = page.getByRole("region", { name: "Focus timer" }).or(page.locator("#focus-timer"));

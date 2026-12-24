@@ -41,6 +41,7 @@ test.describe("roadmap (RM-1)", () => {
   test("marks the start level from the saved result and ticks a skipped stop", async ({ page }) => {
     await seedB1Result(page);
     await page.goto("/stop/what-is-ai");
+    await page.evaluate(() => window.scrollTo(0, 300)); // VC-2: the bar comes with the first scroll
     await page.getByRole("group", { name: /^Track / }).getByRole("button", { name: "Skip", exact: true }).click();
     await expect(page.getByText("you said you already know this")).toBeVisible();
 

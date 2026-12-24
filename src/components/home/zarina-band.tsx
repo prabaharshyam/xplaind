@@ -50,7 +50,7 @@ export function ZarinaBand() {
           </div>
           <p className="mt-4 text-sm text-brand-200">Mock interviews are in English, as at work.</p>
         </div>
-        <Figure caption="fig. 4  a sample interview report: 72 out of 100, hire" dark className="hidden md:block">
+        <Figure caption="fig. 5  a sample interview report: 72 out of 100, hire" dark className="hidden md:block">
           <div className="aspect-[4/3] overflow-hidden md:aspect-[7/6]">
             <Image src={report.dark} alt={report.alt} width={report.width} height={report.height} sizes="(min-width: 1024px) 36rem, 100vw" unoptimized className="block h-full w-full object-cover object-top" />
           </div>

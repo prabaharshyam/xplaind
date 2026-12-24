@@ -34,6 +34,7 @@ export function pathView(path: Goal): PathView {
     tagline: path.tagline,
     description: path.description,
     who_for: path.who_for,
+    needs: path.needs,
     coding: path.coding,
     layout: path.layout,
     theme: path.theme,

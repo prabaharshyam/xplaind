@@ -49,7 +49,7 @@ const FAQ = [
   // SW-2 (2026-12-01): the questions working professionals ask first.
   {
     q: "I work in IT but don't know Python or programming. Can I still move into AI?",
-    a: "Yes. Several AI roles need little or no coding, such as AI Automation Specialist, AI Product Manager and AI Governance Specialist, and the coding roles start Python from zero, step by step. Choose the work you do today on Xplaind, for example infrastructure, testing, support or development, and you see the AI roles that fit you, the skills you already have and what to learn next.",
+    a: "Yes. Several AI roles need little or no coding, such as AI Automation Specialist, AI Product Manager and AI Governance Specialist, and for the coding roles you learn Python from zero first, in five free short lessons. Choose the work you do today on Xplaind, for example infrastructure, testing, support or development, and you see the AI roles that fit you, the skills you already have and what to learn next.",
   },
   {
     q: "How do I learn AI online, step by step?",
@@ -84,7 +84,7 @@ const FAQ = [
   },
   {
     q: "How is this different from YouTube and online courses?",
-    a: "YouTube and course sites are great at teaching single topics, but they leave you to decide what to learn, in what order, and when you are ready for a job. Xplaind does that part. Each roadmap puts every topic a role needs in order, explains each one in a short lesson in simple English, points you to the one course or video that teaches it best, checks that you understood it, gives you a project to build at each stage and ends with interview practice. You still learn from the best courses out there; we tell you which one to take next.",
+    a: "YouTube and course sites are great at teaching single topics, but they leave you to decide what to learn, in what order, and when you are ready for a job. Xplaind does that part. Each roadmap puts every topic a role needs in order, explains each one in a short lesson in simple English, points you to the one course or video that teaches it best, checks that you understood it, gives you projects to build along the way and ends with interview practice. You still learn from the best courses out there; we tell you which one to take next.",
   },
   {
     q: "Can I learn in Tamil or Hindi?",
@@ -280,7 +280,7 @@ export default function Home() {
             .
           </span>
         </p>
-        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], lessons: lessonCountLabel(p.counts), stages: liveStages(p.stages).map((s) => s.title) }))} />
+        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], needs: p.needs, lessons: lessonCountLabel(p.counts), stages: liveStages(p.stages).map((s) => s.title) }))} />
       </NbSection>
 
       <ZarinaBand />
@@ -312,7 +312,16 @@ export default function Home() {
             </div>
           ))}
         </dl>
-        <Figure caption="fig. 5  forecasts are estimates; the sources are at the foot of the page" className="mt-10 md:mt-14">
+        <Figure
+          className="mt-10 md:mt-14"
+          caption={
+            <>
+              {/* Phones leave out the interview figure (fig. 5), so the count does not skip there (VC-2). */}
+              fig. <span className="md:hidden">5</span>
+              <span className="max-md:hidden">6</span> forecasts are estimates; the sources are at the foot of the page
+            </>
+          }
+        >
           <div className="p-5 md:p-8">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
               <h3 className="font-mono text-xs font-normal text-zinc-600 md:text-sm dark:text-zinc-400">why now · india&apos;s ai job market</h3>

@@ -1524,3 +1524,15 @@ The owner asked for a check "from a new user perspective" and then said "Fix eve
 - **Prices left alone.** Dollar prices are already built (GL-2) and switched off until the payment account can take them.
 - **Left for the owner, then added on "Yes, add both" (24 Dec, PV-3):** the privacy page did not mention the offer cookie, and terms section 7 said answers are not saved while interview reports keep short quotes. Each page now has one line that says so, in the owner's approved words, and a new date.
 - Found while checking phone widths (360, 390, 430 px) and the first signed-in screens, and fixed the same way: the study plan now opens at 5 hours a week, as Settings and the level check do (it said 6), and offers every choice Settings has; a learning card's details say "Beginner 1", not "B1"; "an AI Engineer interview" in interview prep; the first drill no longer says "New for your role" when no role is chosen; the roadmap's hint no longer tells a signed-in learner to sign in; the sample report's date no longer depends on the browser's language, which made the page redraw; stray dots at line starts are gone.
+
+## 2026-12-24: A second new visitor's check, and its 20 fixes (VC-2)
+
+The owner said "Do this once again" and then "Fix all 20".
+
+- **Free lessons first, not new stages.** The home page promises Python from zero, and three coding roadmaps start after Python. Adding stages would have changed lesson counts, time estimates and certificates, so those roadmaps now open with the five free Python lessons instead. The estimates still cover the roadmap only.
+- **Words, not projects.** "A project at every stage" was true on two roadmaps, so the copy changed. New projects are separate work.
+- **The Pro lesson card names ₹399, not a price per day.** The per-day figure follows the visitor's offer and could differ from the pricing page. The 30-day pass has one price whatever offer runs. No price or discount changed.
+- **A price waits, then shows once.** The pricing page used to show full prices and swap them a second later. It now keeps the place for up to three seconds. Without scripts the full price shows.
+- **The bar waits for a scroll.** It covered the lesson's first lines before anyone had read them. Keyboard focus, focus mode and a running timer still show it at once.
+- **The video's start card is drawn on the page.** The 238 poster pictures carry "level B1". Drawing the card costs nothing, saves a picture download, and avoids rendering every video again; the videos' own first seconds keep the old label.
+- **The two guides say 2027 after a recheck.** Course pages were read again on 24 December. Anthropic's course on the Claude API is being retired, so the free courses guide now leads with Claude Platform 101.

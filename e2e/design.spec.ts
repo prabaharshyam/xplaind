@@ -15,7 +15,10 @@ test("a lesson on a phone starts with the answer and keeps Learning, Done and Sk
   // The answer is reached within the first two screens, not after tags, buttons and videos.
   expect((await answer.boundingBox())!.y).toBeLessThan(740 * 1.5);
   const bar = page.locator(".lx-trackbar");
-  await expect(bar).toBeVisible();
+  // VC-2: nothing covers the first screen; the bar comes with the first scroll.
+  await expect(bar).toHaveCSS("opacity", "0");
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect(bar).toHaveCSS("opacity", "1");
   const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(730);
   await bar.getByRole("button", { name: "Done" }).click();
