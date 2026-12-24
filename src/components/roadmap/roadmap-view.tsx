@@ -624,8 +624,8 @@ function Legend() {
         ))}
       </ul>
       <p>
-        Tap a topic&apos;s circle to mark it Learning, Done or Skip. Syncs when
-        you sign in.
+        Tap a topic&apos;s circle to mark it Learning, Done or Skip. With an
+        account, it follows you to every device.
       </p>
     </div>
   );

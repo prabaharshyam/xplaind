@@ -1,61 +1,53 @@
 name: Product screenshots
-# Temporary on this branch only: before and after pictures for the new visitor fixes. Restored before the merge.
+
+# AQ-2: runs `npm run shots` on GitHub, for when the home page's product screenshots need taking again (for example
+# after a design change) on a machine without Chromium. Start it from the Actions tab ("Run workflow", pick the
+# branch): it commits the new pictures in public/product/ to that branch, and keeps them as an artifact for a week.
+# The repository is public, so the run costs nothing; it builds the site once with the demo call screen on.
 on:
   workflow_dispatch:
     inputs:
       only:
-        description: "unused"
+        description: "Take one shot only, by name (for example lesson); leave empty for all"
         required: false
         default: ""
+
 permissions:
   contents: write
+
 jobs:
   shots:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: before, ref: main }
-          - { name: after, ref: claude/project-thread-g89zx5 }
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SHOTS: "1"
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.ref }}
-      - run: git fetch --depth=1 origin claude/project-thread-g89zx5 && git checkout FETCH_HEAD -- scripts/visitor-shots.ts
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build:pro
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: Start the site
         run: |
-          npm run mock:supabase > /tmp/mock.log 2>&1 &
-          npm run start:pro > /tmp/server.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://localhost:3300 > /dev/null && exit 0; sleep 2; done
+          npm run start > /tmp/server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000 > /dev/null && exit 0; sleep 2; done
           cat /tmp/server.log; exit 1
-      - run: OUT=shots npx tsx scripts/visitor-shots.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: visitor-shots-${{ matrix.name }}
-          path: shots/
-          retention-days: 7
-  keep:
-    needs: shots
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: claude/project-thread-g89zx5
-      - uses: actions/download-artifact@v4
-        with:
-          path: visitor-shots
-      - run: |
-          cd visitor-shots/visitor-shots-before && ls | grep -vE '^(start|result|roadmap|switch|pricing|home|stories|interview-room|projects|lesson-free|app-home|app-plan|report)' | xargs -r rm -f; cd ../..
+      - run: npm run shots -- $ONLY
+        env:
+          ONLY: ${{ inputs.only }}
+      - name: Commit the pictures to this branch
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add visitor-shots && git commit -qm "VC-1: temporary pictures (removed before the merge)" && git push
+          git add public/product
+          git diff --cached --quiet && exit 0
+          git commit -m "AQ-2: product screenshots taken by the Product screenshots workflow"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: product-shots
+          path: public/product/
+          retention-days: 7

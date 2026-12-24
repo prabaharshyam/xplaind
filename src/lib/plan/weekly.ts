@@ -5,7 +5,7 @@ export type PlanLesson = { id: string; title: string; hours: number; level?: str
 export type LessonState = "in_progress" | "done" | undefined;
 
 /** Hours a learner can pick, and the time a practice-card session takes out of the week. */
-export const HOUR_CHOICES = [2, 4, 6, 8, 10, 15] as const;
+export const HOUR_CHOICES = [2, 3, 4, 5, 6, 8, 10, 15, 20] as const;
 export const PRACTICE_HOURS = 0.5;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);

@@ -7,6 +7,7 @@ import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useAccountState } from "@/components/account-link";
 import { Flashcard, type Card } from "@/components/interview/flashcard";
 import { Skeleton } from "@/components/skeleton";
+import { withArticle } from "@/lib/article";
 import { muted, primaryButton, quietButton, secondaryButton, textLink } from "@/components/ui";
 import { useActivity, useCurrentPathId, usePractice, usePrep, usePrepJob, useStories, useToday } from "@/lib/browser/hooks";
 import { rate } from "@/lib/browser/practice-store";
@@ -226,7 +227,7 @@ function Setup({ paths, questions, today, current, onDone, onCancel }: { paths: 
       </div>
 
       <p className="mt-6 rounded-2xl bg-zinc-50 p-4 leading-7 dark:bg-zinc-950" role="status">
-        <strong>{count(set.ids.length, "question", "questions")}</strong> for a {path.name} interview: {set.core} on the role and {set.behavioural} behavioural.
+        <strong>{count(set.ids.length, "question", "questions")}</strong> for {withArticle(path.name)} interview: {set.core} on the role and {set.behavioural} behavioural.
         {jd.trim() && (set.fromJob > 0 ? ` ${count(set.fromJob, "matches", "match")} your job post, and come first.` : " None matches the skills your job post names, so the order is by level.")}
         {set.stretch > 0 && ` ${count(set.stretch, "is", "are")} well above or below your level, and come last.`}
         {preview?.status === "ok" &&

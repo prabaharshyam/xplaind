@@ -55,7 +55,7 @@ export function resourceFacts(r: ResourceCardData, today?: string): [string, str
     ["Time", r.hours < 1.5 ? `${Math.max(1, Math.round(r.hours * 60))} minutes` : `about ${r.hours} hours`],
     ["Language", languageName(r.language)],
     ["Certificate", r.certificate ? "Yes" : "No"],
-    ["Level", r.level],
+    ["Level", levelText(r.level)],
     ["Last verified", r.verifiedOn ? formatDay(r.verifiedOn) : "Not yet verified"],
     ["Link checked", r.linkCheckedOn ? formatDay(r.linkCheckedOn) : "Not checked yet"],
   ];

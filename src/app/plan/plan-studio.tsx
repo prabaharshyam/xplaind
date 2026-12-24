@@ -14,8 +14,9 @@ import { studyTime } from "@/lib/text";
 import { Skeleton } from "@/components/skeleton";
 import { Callout, Field, fieldControl, IconTile, Panel, ProgressRing } from "@/components/app";
 import { CommitCard } from "./commit-card";
+import { DEFAULT_WEEKLY_HOURS } from "@/lib/placement/estimate";
 
-const DEFAULT_HOURS = 6;
+const DEFAULT_HOURS = DEFAULT_WEEKLY_HOURS;
 const fmt = (iso: string) => new Date(`${iso}T00:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 /** WP-1 to WP-3 and CM-90, together as "Stay on track" (FOCUS-2): this week's lessons for the chosen role, sized to the learner's hours, with a weekly reminder. */

@@ -1097,7 +1097,7 @@ export function VoiceReportView({
     .map((q) => lessons[q.questionId])
     .filter((l, i, all) => all.findIndex((m) => m.id === l.id) === i);
   const [shownAt] = useState(() => date ?? new Date().toISOString());
-  const day = new Date(shownAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const day = new Date(shownAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const h2 = "font-display text-2xl leading-tight font-extrabold";
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-10 py-10 print:gap-6 print:py-0">

@@ -129,7 +129,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                   <span aria-hidden="true">·</span>
                   <span>{levelText(lesson.level)}</span>
                   <ProTag id={lesson.id} level={lesson.level} />
-                  <span aria-hidden="true">·</span>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
                   {parts ? (
                     <span className="inline-flex items-center gap-2">
                       {parts.current === null ? `All ${partRecord!.of} parts done` : `Part ${parts.current + 1} of ${partRecord!.of}`}

@@ -388,7 +388,7 @@ export function Simulator({
       {suffix && !planning && <span className="text-card font-normal text-white/80">{suffix}</span>}
     </>
   );
-  const startClass = `${goButtonLg} w-full flex-wrap gap-x-3 gap-y-0`;
+  const startClass = `${goButtonLg} w-full flex-wrap gap-x-3 gap-y-0 leading-5`;
   const aiAction = signedOut ? (
     <button type="button" onClick={signUpToStart} className={startClass}>
       Sign up free to start
