@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ZarinaOrb } from "@/components/interview/zarina";
-import { Figure, NbSection } from "@/components/notebook";
+import { FigNo, Figure, NbSection } from "@/components/notebook";
 import { Roll } from "@/components/motion/roll";
 import { goButtonLgOnDark, secondaryButtonLgOnDark } from "@/components/ui";
 import { PRODUCT_SHOTS } from "@/lib/product-shots";
@@ -50,7 +50,7 @@ export function ZarinaBand() {
           </div>
           <p className="mt-4 text-sm text-brand-200">Mock interviews are in English, as at work.</p>
         </div>
-        <Figure caption="fig. 5  a sample interview report: 72 out of 100, hire" dark className="hidden md:block">
+        <Figure caption={<><FigNo below={4} md={4} lg={5} /> a sample interview report: 72 out of 100, hire</>} dark className="hidden md:block">
           <div className="aspect-[4/3] overflow-hidden md:aspect-[7/6]">
             <Image src={report.dark} alt={report.alt} width={report.width} height={report.height} sizes="(min-width: 1024px) 36rem, 100vw" unoptimized className="block h-full w-full object-cover object-top" />
           </div>

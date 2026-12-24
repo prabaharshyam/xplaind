@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getStop } from "@/lib/content";
-import { Figure, Mark, NbSection } from "@/components/notebook";
+import { FigNo, Figure, Mark, NbSection } from "@/components/notebook";
 import { arrowLink } from "@/components/ui";
 
 /** The lesson the sample comes from: the first one a new learner opens. */
@@ -48,7 +48,7 @@ export function ExplainedSection() {
         Plain words and a real example first, the technical name after. Here is one from the first lesson.
       </p>
       <div className="mt-8 grid gap-10 md:mt-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16">
-        <Figure caption="fig. 4  from the first lesson">
+        <Figure caption={<><FigNo below={3} md={3} lg={4} /> from the first lesson</>}>
           <div className="p-5 md:p-8">
             <p className="font-mono text-xs text-zinc-600 md:text-sm dark:text-zinc-400">lesson 1 · what is ai</p>
             <p className="mt-4 font-display text-2xl leading-tight font-bold tracking-tight md:text-3xl">{sample.q}</p>

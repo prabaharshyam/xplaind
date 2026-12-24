@@ -13,7 +13,7 @@ import { ExplainedSection } from "@/components/home/explained";
 import { HeroFigure } from "@/components/home/hero-figure";
 import { RouteScene } from "@/components/home/route-scene";
 import { MiniResume } from "@/components/home/showcase";
-import { DrawnArrow, Figure, Mark, NbSection } from "@/components/notebook";
+import { DrawnArrow, FigNo, Figure, Mark, NbSection } from "@/components/notebook";
 import { RoleIndex } from "@/components/home/role-index";
 import { ZarinaBand } from "@/components/home/zarina-band";
 import { JsonLd } from "@/components/json-ld";
@@ -316,9 +316,7 @@ export default function Home() {
           className="mt-10 md:mt-14"
           caption={
             <>
-              {/* Phones leave out the interview figure (fig. 5), so the count does not skip there (VC-2). */}
-              fig. <span className="md:hidden">5</span>
-              <span className="max-md:hidden">6</span> forecasts are estimates; the sources are at the foot of the page
+              <FigNo below={4} md={5} lg={6} /> forecasts are estimates; the sources are at the foot of the page
             </>
           }
         >

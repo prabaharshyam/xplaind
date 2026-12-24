@@ -91,6 +91,8 @@ export function FocusTimer() {
   const week = days.reduce((n, d) => n + d.minutes, 0);
   const most = Math.max(25, ...days.map((d) => d.minutes));
   const rest = focus.state.phase === "rest";
+  // VC-2: a block that is running, paused part-way or waiting for its break keeps the lesson bar on screen.
+  const inUse = on || rest || focus.state.left !== total;
 
   const btn = "flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
 
@@ -99,7 +101,7 @@ export function FocusTimer() {
       <button
         type="button"
         popoverTarget="focus-timer"
-        data-focus-on={on || undefined}
+        data-focus-on={inUse || undefined}
         className={`hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm text-zinc-800 transition-[background-color,transform] duration-100 hover:bg-zinc-900/5 active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-700 lg:flex dark:text-zinc-100 dark:hover:bg-white/10 ${on ? "px-3 font-medium tabular-nums" : "w-11"}`}
       >
         <Icon name="timer" size={16} />

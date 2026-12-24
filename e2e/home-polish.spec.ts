@@ -103,14 +103,14 @@ test("the visit endpoint needs a signed-in learner (ST-1)", async ({ request }) 
 });
 
 test("the home page is a notebook: numbered sections, framed figures and real text at 12 px or more (HD-6)", async ({ page }) => {
-  for (const width of [1440, 390]) {
+  for (const [width, figures] of [[1440, 6], [800, 5], [390, 4]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     // Sections 01 to 06 carry their number: in the margin on wide screens, in the label on phones.
     for (const n of ["01", "02", "03", "04", "05", "06"]) await expect(page.getByText(n, { exact: true }).or(page.getByText(new RegExp(`^${n} · `))).first()).toBeAttached();
     // VC-2: the figures count up from 1 down the page with no gap, on each screen size.
     const shown = await page.locator("figcaption").evaluateAll((els) => els.filter((e) => e.checkVisibility()).flatMap((e) => (e as HTMLElement).innerText.match(/^fig\. (\d+)/)?.[1] ?? []));
-    expect(shown, String(width)).toEqual(width === 390 ? ["1", "2", "3", "4", "5"] : ["1", "2", "3", "4", "5", "6"]);
+    expect(shown, String(width)).toEqual(["1", "2", "3", "4", "5", "6"].slice(0, figures));
     const sizes = await page.locator("main p, main figcaption, main li, main a, main dt, main dd, main button").evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => parseFloat(getComputedStyle(e).fontSize)));
     expect(Math.min(...sizes), String(width)).toBeGreaterThanOrEqual(12);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);

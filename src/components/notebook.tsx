@@ -112,6 +112,20 @@ export function MarginNote({ text, top, dark }: { text: string[]; top: string; d
 }
 
 /**
+ * A figure's number at each width: phones and tablets leave out some of the home page's figures, and the count never
+ * skips (VC-2). `below` is under 768 px, `md` under 1024 px, `lg` from there.
+ */
+export function FigNo({ below, md, lg }: { below: number; md: number; lg: number }) {
+  return (
+    <>
+      fig. <span className="md:hidden">{below}</span>
+      <span className="max-md:hidden lg:hidden">{md}</span>
+      <span className="max-lg:hidden">{lg}</span>
+    </>
+  );
+}
+
+/**
  * A framed figure: a white plate with a dark hairline, sitting on a solid teal block, captioned "fig. n". On hover the
  * plate lifts off its block and tilts toward the pointer (MO-3); it settles from a slight 3D angle as it scrolls in.
  */
