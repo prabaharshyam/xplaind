@@ -1,8 +1,9 @@
 // Site search over a small prebuilt index. Pure, so it runs in the browser and in tests.
-export type SearchKind = "path" | "topic" | "lesson" | "question" | "term" | "course" | "post";
+export type SearchKind = "page" | "path" | "topic" | "lesson" | "question" | "term" | "course" | "post";
 export type SearchItem = { k: SearchKind; t: string; h: string; s?: string };
 
 export const KIND_LABEL: Record<SearchKind, string> = {
+  page: "Page",
   path: "Roadmap",
   topic: "Topic",
   lesson: "Lesson",
@@ -12,13 +13,18 @@ export const KIND_LABEL: Record<SearchKind, string> = {
   post: "Guide",
 };
 
-/** Roadmaps and topics first, then lessons; the order breaks ties between equal scores. */
-const KIND_ORDER: SearchKind[] = ["path", "topic", "lesson", "post", "question", "term", "course"];
+/** Pages, roadmaps and topics first, then lessons; the order breaks ties between equal scores. */
+const KIND_ORDER: SearchKind[] = ["page", "path", "topic", "lesson", "post", "question", "term", "course"];
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
+/** Small words people type in a question ("how to start with no coding") that would rule out every result. */
+const SMALL = new Set(["a", "an", "the", "how", "what", "which", "where", "do", "does", "can", "i", "is", "are", "to", "with", "for", "in", "of", "my", "me"]);
+
 export function search(items: readonly SearchItem[], query: string, limit = 12): SearchItem[] {
-  const words = norm(query).split(" ").filter(Boolean);
+  const typed = norm(query).split(" ").filter(Boolean);
+  const meant = typed.filter((w) => !SMALL.has(w));
+  const words = meant.length ? meant : typed;
   if (words.length === 0) return [];
   const scored: { item: SearchItem; score: number }[] = [];
   for (const item of items) {
@@ -37,7 +43,7 @@ export function search(items: readonly SearchItem[], query: string, limit = 12):
       }
     }
     if (!all) continue;
-    if (title.trim() === words.join(" ")) score += 6;
+    if (title.trim() === typed.join(" ")) score += 6;
     scored.push({ item, score });
   }
   return scored
@@ -45,3 +51,7 @@ export function search(items: readonly SearchItem[], query: string, limit = 12):
     .slice(0, limit)
     .map((x) => x.item);
 }
+
+/** Where to send someone whose search found nothing: a way in to everything, and a person to ask. */
+const FALLBACK = ["/paths", "/library", "/contact"];
+export const whenNothingFound = (items: readonly SearchItem[]): SearchItem[] => FALLBACK.flatMap((h) => items.find((i) => i.k === "page" && i.h === h) ?? []);

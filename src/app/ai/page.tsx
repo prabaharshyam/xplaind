@@ -12,6 +12,7 @@ import type { Tone } from "@/lib/tones";
 import { getStops } from "@/lib/content";
 import { aiEnabled } from "@/lib/ai/settings";
 import type { IconName } from "@/lib/themes";
+import { studyTime } from "@/lib/text";
 import { ProTag } from "@/components/pro-tag";
 
 export const metadata: Metadata = pageMeta({
@@ -160,7 +161,7 @@ export default function AiToolsPage() {
                           {l.title} <ProTag id={l.id} level={l.level} />
                         </>
                       }
-                      meta={`${levelText(l.level)} · about ${l.hours} h · ${l.outcome}`}
+                      meta={`${levelText(l.level)} · ${studyTime(l.hours)} · ${l.outcome}`}
                     />
                   );
                 })}

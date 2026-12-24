@@ -12,5 +12,5 @@ test("a link that leads nowhere gets a friendly page with a way on (LR-2)", asyn
   const res = await page.goto("/this-page-does-not-exist");
   expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1, name: "This page hallucinated itself." })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "Practise with Zarina" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(page.getByRole("main").getByRole("link", { name: "Try an AI mock interview" })).toHaveAttribute("href", "/interview/simulator");
 });

@@ -60,7 +60,7 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account === "off")
     return (
       <div className="flex flex-col gap-6">
-        <AppPageHeader label="career · proof sprint" title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
+        <AppPageHeader label="career · proof sprint" title="My Proof Sprint" subtitle="Your four weeks: the project, weekly check-ins and the proof page you share." />
         <EmptyState
           icon="target"
           tone="amber"
@@ -77,9 +77,9 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account !== "in" || !state) return <Skeleton label="Loading your sprint…" rows={4} />;
   if (!state.sprint)
     return (
-      // UX-33 (batch 5): the no-sprint state as an empty state that shows what the 30 days hold.
+      // UX-33 (batch 5): the no-sprint state as an empty state that shows what the four weeks hold.
       <div className="flex flex-col gap-6">
-        <AppPageHeader label="career · proof sprint" title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
+        <AppPageHeader label="career · proof sprint" title="My Proof Sprint" subtitle="Your four weeks: the project, weekly check-ins and the proof page you share." />
         <EmptyState
           icon="target"
           tone="amber"

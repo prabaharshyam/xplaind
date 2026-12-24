@@ -1,4 +1,4 @@
-// Question selection (PL-2): a staircase of up to 12 questions that starts at B3,
+// Question selection (PL-2): a staircase of up to 12 questions that starts at B1 (B3 until PL-9, 2026-12-24),
 // moves up one level after a correct answer and down one after a wrong answer or
 // "I don't know", and never repeats a question. Pure and serialisable (PL-6).
 import { levelDown, levelUp, type LevelId } from "@/lib/levels";
@@ -8,7 +8,10 @@ import type { Answer, BankQuestion, PlacementResult, Rng, TestState } from "./ty
 export const TEST_LENGTH = 12;
 /** QS-1: the 2-minute quick check asks this many questions on the same staircase. */
 export const QUICK_LENGTH = 6;
-export const FIRST_LEVEL: LevelId = "B3";
+/** PL-9: the first question is an easy one about AI, not Python, so a newcomer can answer it. */
+export const FIRST_LEVEL: LevelId = "B1";
+/** Tests taken before PL-9 started here; a saved one can still be claimed. */
+const EARLIER_FIRST_LEVEL: LevelId = "B3";
 
 function pickUnseen<Q extends BankQuestion>(
   bank: readonly Q[],
@@ -110,12 +113,12 @@ export function gradeChoices(bank: readonly BankQuestion[], raw: readonly RawCho
 }
 
 /**
- * True when the answers could have come from the staircase: at most 12, the first at B3,
- * and each next level one step up after a correct answer or one step down after a miss.
+ * True when the answers could have come from the staircase: at most 12, the first at B1 (B3
+ * for a test from before PL-9), and each next level one step up after a correct answer or one step down after a miss.
  */
 export function isValidStaircase(answers: readonly Answer[]): boolean {
   if (answers.length > TEST_LENGTH) return false;
-  let expected: LevelId = FIRST_LEVEL;
+  let expected: LevelId = answers[0]?.level === EARLIER_FIRST_LEVEL ? EARLIER_FIRST_LEVEL : FIRST_LEVEL;
   for (const a of answers) {
     if (a.level !== expected) return false;
     expected = a.correct ? levelUp(a.level) : levelDown(a.level);

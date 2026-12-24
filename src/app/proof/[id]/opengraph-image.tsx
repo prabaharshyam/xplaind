@@ -11,8 +11,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const top = data?.proof.numbers[0];
   return ogCard({
     eyebrow: "Proof Sprint · Xplaind",
-    title: data ? `${data.projectTitle}${top ? `: ${top.value} ${top.label}` : ""}` : "Built and shipped in 30 days",
-    footer: data?.interview ? `Defended in an AI mock interview: ${data.interview.score} / 100` : "One AI project, built, measured and shipped in 30 days",
+    title: data ? `${data.projectTitle}${top ? `: ${top.value} ${top.label}` : ""}` : "Built and shipped in four weeks",
+    footer: data?.interview ? `Defended in an AI mock interview: ${data.interview.score} / 100` : "One AI project, built, measured and shipped in four weeks",
     from: "#0e4a50",
     to: "#14b8a6",
   });

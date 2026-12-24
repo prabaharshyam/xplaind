@@ -26,10 +26,20 @@ export function hasPassed(t: LevelTally): boolean {
   );
 }
 
-/** Highest level where the learner answered at least 2 and got two thirds right. */
+/**
+ * PL-9: a level answered once, on the way up, counts as passed when the question one level above was right too: two right
+ * answers in a row, the harder one second. Without this a short check with every answer right passed no level at all.
+ */
+const climbedThrough = (perLevel: Record<LevelId, LevelTally>, i: number): boolean => {
+  const here = perLevel[LEVEL_IDS[i]];
+  const above = perLevel[LEVEL_IDS[i + 1]];
+  return here.attempts === 1 && here.correct === 1 && above !== undefined && above.correct > 0;
+};
+
+/** Highest level where the learner answered at least 2 and got two thirds right, or climbed through (PL-9). */
 export function passedLevel(perLevel: Record<LevelId, LevelTally>): LevelId | null {
   for (let i = LEVEL_IDS.length - 1; i >= 0; i--) {
-    if (hasPassed(perLevel[LEVEL_IDS[i]])) return LEVEL_IDS[i];
+    if (hasPassed(perLevel[LEVEL_IDS[i]]) || climbedThrough(perLevel, i)) return LEVEL_IDS[i];
   }
   return null;
 }

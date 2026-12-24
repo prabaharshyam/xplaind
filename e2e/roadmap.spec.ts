@@ -25,8 +25,8 @@ test.describe("roadmap (RM-1)", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/roadmap/genai-engineer");
     await expect(page.getByRole("heading", { level: 1, name: "Generative AI & LLM Engineer" })).toBeVisible();
-    for (const id of ["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"]) {
-      await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${id} `) })).toBeVisible();
+    for (const level of ["Beginner 1", "Beginner 2", "Beginner 3", "Intermediate 1", "Intermediate 2", "Intermediate 3", "Advanced 1", "Advanced 2", "Advanced 3"]) {
+      await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${level}: `) })).toBeVisible();
     }
     await expect(page.getByRole("main").getByRole("link", { name: "Find my level" })).toBeVisible();
     // AQ-7: topics with no lesson yet are not shown; each stage's project still is
@@ -46,7 +46,7 @@ test.describe("roadmap (RM-1)", () => {
 
     await page.goto("/roadmap/genai-engineer");
     await expect(page.getByText("You start here")).toBeVisible();
-    await expect(page.getByText(/You start at B1: \d+% covered/)).toBeVisible();
+    await expect(page.getByText(/You start at Beginner 1: \d+% covered/)).toBeVisible();
     await expect(page.getByRole("link", { name: /^What AI, machine learning and a language model are, Skipped/ })).toBeVisible();
     await expect(page.getByRole("progressbar", { name: "Roadmap finished" })).not.toHaveAttribute("aria-valuenow", "0");
     expect((await wcag(page)).violations).toEqual([]);
@@ -59,8 +59,8 @@ test.describe("roadmap (RM-1)", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1100, height: 800 });
     await page.goto("/roadmap/genai-engineer");
-    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /^I2 / }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "I2 RAG builder" })).toBeInViewport();
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /Intermediate 2: RAG builder/ }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Intermediate 2: RAG builder" })).toBeInViewport();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
   });

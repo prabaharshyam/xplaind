@@ -90,7 +90,7 @@ test.describe("placement test (PL-2, PL-3, PL-5)", () => {
 
     await expect(page).toHaveURL(/\/result$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("top of the ladder: AI system designer");
-    await expect(page.getByText("You passed P3")).toBeVisible();
+    await expect(page.getByText("You already know Advanced 3")).toBeVisible();
     await expect(page.getByText("No gaps stood out")).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -101,14 +101,18 @@ test.describe("placement test (PL-2, PL-3, PL-5)", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a learner who answers \"I don't know\" is placed at B1 with gaps to review", async ({ page }) => {
+  test("a learner who answers \"I don't know\" starts at lesson 1, kindly (PL-9)", async ({ page }) => {
     const n = await takeTest(page, "idk");
-    expect(n).toBeGreaterThanOrEqual(8);
+    expect(n).toBeGreaterThanOrEqual(6); // all six easy questions
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Start at Beginner 1: AI newcomer");
-    await expect(page.getByText("You did not pass a level yet")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "What to review first" })).toBeVisible();
-    // B1 gap topics link to a sample review stop
-    await expect(page.getByRole("link", { name: /^Review:/ }).first()).toBeVisible();
+    await expect(page.getByText("Your roadmap begins with the basics, in plain words.")).toBeVisible();
+    await expect(page.getByText(/did not pass|first learners/)).toHaveCount(0);
+    // The page's main button is the first lesson, and it is the first of the next five steps too.
+    const start = page.getByRole("link", { name: "Start lesson 1" });
+    await expect(start).toBeInViewport();
+    const first = await start.getAttribute("href");
+    expect(first).toMatch(/^\/stop\//);
+    await expect(page.getByRole("region", { name: "Your next five steps" }).getByRole("link").first()).toHaveAttribute("href", first!);
     await expect(page.getByRole("heading", { name: "Questions to learn from" })).toBeVisible();
     expect(await overflow(page)).toBe(false);
   });
@@ -143,7 +147,14 @@ test.describe("placement test (PL-2, PL-3, PL-5)", () => {
 });
 
 test("QS-1: the 2-minute check asks six questions and says the result is a first guess", async ({ page }) => {
+  // PL-9: the role chosen before the check is offered first, and stays chosen after it.
+  await page.goto("/roadmap/ai-engineer");
+  await page.getByRole("button", { name: "Make this my path" }).click();
   await page.goto("/start");
+  await expect(page.getByLabel("Which role is it for?")).toHaveValue("ai-engineer");
+  await page.getByLabel("Which role is it for?").selectOption("ai-product-manager");
+  await expect(page.getByRole("link", { name: "Open the roadmap" })).toHaveAttribute("href", "/roadmap/ai-product-manager");
+  await page.getByLabel("Which role is it for?").selectOption("genai-engineer");
   await page.getByRole("button", { name: "Start the 2-minute check" }).click();
   for (let n = 1; n <= 6; n++) {
     await expect(page.getByText(`Question ${n} of up to 6`)).toBeVisible();
@@ -152,6 +163,14 @@ test("QS-1: the 2-minute check asks six questions and says the result is a first
   }
   await expect(page).toHaveURL(/\/result$/);
   await expect(page.getByText(/This comes from the 2-minute check/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Take the full test" })).toHaveAttribute("href", "/start");
+  await expect(page.getByRole("link", { name: "Take the full test" })).toHaveAttribute("href", "/start/genai-engineer");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("xplaind.progress.v1") ?? "{}").path)).toBe("ai-engineer");
+  // Only the role that was checked says "Retake".
+  await page.goto("/roadmap/genai-engineer");
+  await expect(page.getByRole("main").getByRole("link", { name: "Retake the level test" })).toBeVisible();
+  await page.goto("/roadmap/ai-engineer");
+  await expect(page.getByRole("main").getByRole("link", { name: "Find my level" })).toBeVisible();
+  await page.goto("/result");
+  await expect(page.getByRole("link", { name: "Start lesson 1" })).toBeVisible();
   expect((await wcag(page)).violations).toEqual([]);
 });

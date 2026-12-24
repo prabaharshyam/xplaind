@@ -6,3 +6,6 @@ export const DIFFICULTY_TAG: Record<Difficulty, string> = {
   intermediate: "bg-sky-50 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200",
   advanced: "bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200",
 };
+const ORDER = Object.keys(DIFFICULTY_LABEL) as Difficulty[];
+/** Starters first; inside a difficulty the roadmaps' own order stays. */
+export const byDifficulty = (a: { difficulty: Difficulty }, b: { difficulty: Difficulty }): number => ORDER.indexOf(a.difficulty) - ORDER.indexOf(b.difficulty);

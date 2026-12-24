@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { announceNavigation } from "@/lib/nav-feedback";
-import { KIND_LABEL, type SearchItem, search } from "@/lib/search/search";
+import { KIND_LABEL, type SearchItem, search, whenNothingFound } from "@/lib/search/search";
 
 let cache: Promise<SearchItem[]> | null = null;
 const loadIndex = () =>
@@ -37,7 +37,8 @@ export function SearchBox({
   const [open, setOpen] = useState(false);
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const results = useMemo(() => (items ? search(items, query, 10) : []), [items, query]);
+  const found = useMemo(() => (items ? search(items, query, 10) : []), [items, query]);
+  const results = found.length || !items || !query.trim() ? found : whenNothingFound(items);
 
   const ensureIndex = () => {
     if (!items) void loadIndex().then(setItems);
@@ -113,8 +114,8 @@ export function SearchBox({
           className="xp-glass-direct absolute inset-x-0 top-full z-50 mt-2 max-h-[60vh] overflow-y-auto rounded-3xl p-2 text-left text-zinc-900 dark:text-zinc-100"
         >
           {items === null && <li className="px-3 py-2 text-sm text-zinc-600 dark:text-zinc-400">Loading…</li>}
-          {items !== null && results.length === 0 && (
-            <li className="px-3 py-2 text-sm text-zinc-600 dark:text-zinc-400">Nothing found. Try a shorter word.</li>
+          {items !== null && found.length === 0 && (
+            <li className="px-3 py-2 text-sm text-zinc-600 dark:text-zinc-400">Nothing found for “{query.trim()}”. Try a shorter word, or start here:</li>
           )}
           {results.map((r, i) => (
             <li

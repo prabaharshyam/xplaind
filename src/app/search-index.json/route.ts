@@ -2,10 +2,12 @@
 import { getBlogPosts, getContent, getGlossary, getPaths, getStops } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import type { SearchItem } from "@/lib/search/search";
+import { PAGE_ITEMS } from "@/lib/search/pages";
 import { THEMES } from "@/lib/themes";
 
 export function GET(): Response {
   const items: SearchItem[] = [
+    ...PAGE_ITEMS,
     ...getPaths().map((p): SearchItem => ({ k: "path", t: p.name, h: `/roadmap/${p.id}`, s: p.tagline })),
     ...THEMES.map((t): SearchItem => ({ k: "topic", t: t.label, h: `/topics/${t.id}` })),
     ...getStops().map((s): SearchItem => ({ k: "lesson", t: s.title, h: `/stop/${s.id}`, s: s.outcome })),

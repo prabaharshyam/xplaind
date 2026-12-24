@@ -9,7 +9,7 @@ import { TRIAL_QUESTIONS } from "@/lib/ai/voice-interview";
  */
 export const ACCOUNT_OPENS = [
   "Every roadmap, and the basics lessons in full",
-  `A free ${TRIAL_QUESTIONS}-question practice interview with Zarina and a full report`,
+  `A free ${TRIAL_QUESTIONS}-question AI mock interview and a full report`,
   "Your progress and streak, saved on your phone and laptop",
 ];
 
@@ -54,7 +54,7 @@ export function SignupPanel() {
         ))}
       </ul>
       {/* The top of the sample report: the score and the verdict, which is what the trial interview ends with. */}
-      <Figure dark caption="fig. 1  the report your practice interview ends with" className="mt-auto">
+      <Figure dark caption="fig. 1  the report your AI mock interview ends with" className="mt-auto">
         <div className="max-h-72 overflow-hidden">
           <Shot name="report" device="desktop" sizes="34rem" />
         </div>

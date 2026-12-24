@@ -735,7 +735,6 @@ export const Goal = z.strictObject({
   coding: z.enum(["none", "some", "yes"]),
   layout: z.enum(["levels", "stages"]),
   placement: z.enum(["ladder", "none"]),
-  months: z.number().positive(),
   /** SA-1: the path this one follows on from. Each links to the other; nobody is stopped from starting here. */
   after: Slug.optional(),
   stages: z.array(PathStage).min(1),

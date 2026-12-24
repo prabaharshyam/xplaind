@@ -10,7 +10,7 @@ type PageReason = (typeof REASON_IDS)[number];
 /** AQ-11: the line under the heading says why the visitor came. */
 const SUBLINES: Record<PageReason, string> = {
   pdf: "Download any roadmap as a PDF.",
-  interview: "Start your free practice interview with Zarina.",
+  interview: "Start your free AI mock interview.",
   progress: "Save your progress on every device.",
   practice: "Keep your practice scores.",
   tools: "Try the AI tools.",

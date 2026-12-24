@@ -190,7 +190,7 @@ function Flashcards({ questions, rated }: { questions: InterviewView[]; rated: n
     >
       {queue === null ? (
         <button type="button" className={`${primaryButton} self-start`} onClick={start}>
-          {rated > 0 ? "Continue practicing" : "Start practicing"}
+          {rated > 0 ? "Continue practising" : "Start practising"}
         </button>
       ) : index >= queue.length ? (
         <div className="flex flex-col items-start gap-3" role="status">

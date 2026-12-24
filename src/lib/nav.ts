@@ -36,7 +36,7 @@ export const NAV_GROUPS: Group[] = [
     id: "interview",
     label: "Interview",
     items: [
-      { href: "/interview/simulator", label: "Mock interview with Zarina", note: "Answer out loud, get a scored report", icon: "mic", tone: "rose" },
+      { href: "/interview/simulator", label: "AI mock interview", note: "Answer out loud, get a scored report", icon: "mic", tone: "rose" },
       { href: "/ai/resume", label: "Resume review", note: "Fixes that get you shortlisted", icon: "cert", tone: "emerald" },
       { href: "/interview", label: "Question bank", note: "Questions with model answers", icon: "search", tone: "sky" },
       { href: "/interview/prep", label: "Prep plan", note: "A daily plan and your saved reports", icon: "map", tone: "emerald" },
@@ -57,7 +57,7 @@ const PRACTICE_ITEMS: Item[] = [
 ];
 const MORE_ITEMS: Item[] = [
   // SP-2 (2026-12-15): the monthly Proof Sprint.
-  { href: "/sprint", label: "Proof Sprint", note: "Ship one AI project in 30 days", icon: "trophy", tone: "rose" },
+  { href: "/sprint", label: "Proof Sprint", note: "Ship one AI project in four weeks", icon: "trophy", tone: "rose" },
   { href: "/jobs", label: "Jobs and salaries", note: "Pay, skills and live openings", icon: "star", tone: "amber" },
   { href: "/certifications", label: "Certifications", note: "Exam fees and prep courses", icon: "cert", tone: "sky" },
   { href: "/ai", label: "All AI tools and guides", note: "Every tool and guide", icon: "sparkles", tone: "teal" },
@@ -88,7 +88,7 @@ export const PRO_LINK = {
   href: "/pricing",
   label: "Pricing",
   title: "Plans and pricing",
-  note: "Mock interviews and resume reviews",
+  note: "Every lesson, AI mock interviews and resume reviews",
 } as const;
 
 /** UX-13: a tool's colour is the one its menu item has. */

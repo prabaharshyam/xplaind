@@ -13,7 +13,7 @@ import { ShareOnLinkedIn } from "./share-button";
 // anyone with the link can open it, and search engines are asked not to list it (owner, 15 Dec 2026).
 export const metadata: Metadata = {
   title: "Proof Sprint project",
-  description: "A project built and shipped in a 30-day Xplaind Proof Sprint: the problem, how it was built, the numbers measured and the links.",
+  description: "A project built and shipped in a 4-week Xplaind Proof Sprint: the problem, how it was built, the numbers measured and the links.",
   robots: { index: false, follow: false },
 };
 
@@ -28,7 +28,7 @@ async function Proof({ params }: { params: PageProps<"/proof/[id]">["params"] })
       <p className="font-mono text-sm text-brand-800 lowercase dark:text-brand-300">Proof Sprint · Xplaind</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">{projectTitle}</h1>
       <p className="mt-2 text-zinc-700 dark:text-zinc-300">
-        {name ? <>Built by {name} in a 30-day Proof Sprint</> : "Built in a 30-day Proof Sprint"}
+        {name ? <>Built by {name} in a 4-week Proof Sprint</> : "Built in a 4-week Proof Sprint"}
         {/* SP-1: sprints start whenever the learner joins, so the page names the day it shipped. */} · shipped {sprintLabel(proof.shippedOn).replace(/^\w+ /, "")}
       </p>
 
@@ -85,7 +85,7 @@ async function Proof({ params }: { params: PageProps<"/proof/[id]">["params"] })
       <p className="mt-8 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
         What is a Proof Sprint?{" "}
         <Link href="/sprint" className={textLink}>
-          Build and ship one AI project in 30 days
+          Build and ship one AI project in four weeks
         </Link>
         . Links on this page go to sites the learner chose; Xplaind does not check them.
       </p>

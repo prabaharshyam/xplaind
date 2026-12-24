@@ -15,7 +15,7 @@ const PARTS: [string, string][] = [
   ["Plain words first", "Then the technical name."],
   ["A real example", "From work, not a textbook."],
   ["How to answer it in an interview", "Your one-minute answer."],
-  ["Code to practise", "Run it, change it, break it."],
+  ["Code to practise", "Where the topic needs it. Run it, change it."],
   ["Ask the tutor", "Anything you didn't get."],
 ];
 

@@ -127,8 +127,11 @@ export function Simulator({
   // VI-13: checked again after each AI interview, so a used free interview shows as used.
   const [checked, setChecked] = useState(0);
   const pro = useProStatus(checked);
+  const proKnown = pro === "loading" ? "unknown" : pro;
   /** VI-13: a free account's one free AI interview (or, signed out, the one an account brings). */
-  const freeTry = pro === "trial" || pro === "signin";
+  // While the account loads, the page is written for a first-time visitor (their free 2 questions): most are, and the
+  // button is off until it has loaded, so nobody starts the wrong length.
+  const freeTry = pro === "trial" || pro === "signin" || (pro === "loading" && source === "role");
   const callCount = freeTry ? TRIAL_QUESTIONS : voiceCount;
   const [howStage, setHowStage] = useState(0);
   // VI-12: the questions the AI interviewer will ask, picked as the setup changes and shown in the preview.
@@ -363,9 +366,9 @@ export function Simulator({
   }
 
   if (reviewProject)
-    return <DesignReview project={reviewProject} pro={pro} hydrated={hydrated} planning={planning} error={planError} summary={designSummary} onSummary={setDesignSummary} onStart={() => void startVoice()} />;
+    return <DesignReview project={reviewProject} pro={proKnown} hydrated={hydrated} planning={planning} error={planError} summary={designSummary} onSummary={setDesignSummary} onStart={() => void startVoice()} />;
   if (projectMode) {
-    return <ProjectDefence titles={projectTitles} pro={pro} hydrated={hydrated} planning={planning} error={planError} onStart={() => void startVoice()} />;
+    return <ProjectDefence titles={projectTitles} pro={proKnown} hydrated={hydrated} planning={planning} error={planError} onStart={() => void startVoice()} />;
   }
 
   const jdMode = source !== "role" && !fixedQuestion;
@@ -395,7 +398,7 @@ export function Simulator({
       {proNo ? "Get Pro to start" : "Get Pro to plan from a job post"}
     </Link>
   ) : (
-    <button type="button" onClick={() => void startVoice()} disabled={!hydrated || planning || (jdMode && jdShort && !freeTry)} className={startClass}>
+    <button type="button" onClick={() => void startVoice()} disabled={!hydrated || pro === "loading" || planning || (jdMode && jdShort && !freeTry)} className={startClass}>
       {startText}
     </button>
   );
@@ -416,7 +419,7 @@ export function Simulator({
           right, every other choice folded under "Interview options". Phones: the same, stacked, with a start bar. */}
       <div data-no-motion className="mx-auto flex w-full max-w-[72rem] flex-col gap-8 px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-24">
         <AppPageHeader label="interview · mock interview"
-          title="Rehearse your AI interview before the real one"
+          title="An AI mock interview that gets you ready for the real one"
           subtitle="Pick your role and answer out loud to Zarina."
           meta={
             <ul aria-label="What your report gives you" className="flex flex-wrap gap-x-4 gap-y-1">
@@ -854,11 +857,11 @@ const Stage = ({ children }: { children: React.ReactNode }) => <div className="m
 /**
  * VI-12 and VI-13: may this visitor use the AI interviewer? "yes" with Pro; "trial" for a free account
  * whose one free interview is unused; "signin" when signed out (an account brings the free interview);
- * "no" once the free interview is used; "unknown" while loading, or before Pro opens.
+ * "no" once the free interview is used; "loading" until the account is read; "unknown" before Pro opens or when the read failed.
  */
-type ProStatus = "yes" | "trial" | "signin" | "no" | "unknown";
+type ProStatus = "yes" | "trial" | "signin" | "no" | "loading" | "unknown";
 function useProStatus(checked: number): ProStatus {
-  const [pro, setPro] = useState<ProStatus>("unknown");
+  const [pro, setPro] = useState<ProStatus>("loading");
   useEffect(() => {
     let live = true;
     type Usage = { show: boolean; signin?: boolean; tier?: string; trial?: boolean; used?: number; limit?: number };
@@ -867,12 +870,14 @@ function useProStatus(checked: number): ProStatus {
       .then((u) => {
         if (!live) return;
         if (u.signin) return setPro("signin");
-        if (!u.show) return;
+        if (!u.show) return setPro("unknown");
         if (u.tier === "pro") return setPro("yes");
         // Any use of the report allowance (2, so a failed report can be retried) means the free interview is used.
         setPro(u.trial && (u.used ?? 0) === 0 && (u.limit ?? 0) > 0 ? "trial" : "no");
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (live) setPro("unknown");
+      });
     return () => {
       live = false;
     };

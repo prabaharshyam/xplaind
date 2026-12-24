@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type SearchItem, search } from "./search";
+import { PAGE_ITEMS } from "./pages";
+import { type SearchItem, search, whenNothingFound } from "./search";
 
 const items: SearchItem[] = [
   { k: "lesson", t: "Build a RAG app", h: "/stop/rag-app", s: "retrieval augmented generation" },
@@ -17,5 +18,19 @@ describe("search", () => {
     expect(search(items, "rag expert").map((i) => i.t)).toEqual(["RAG Expert"]);
     expect(search(items, "kaggle").map((i) => i.t)).toEqual(["Python Basics"]);
     expect(search(items, "   ")).toEqual([]);
+  });
+  it("finds the site's own pages by the words people use", () => {
+    const top = (q: string) => search([...items, ...PAGE_ITEMS], q)[0]?.h;
+    expect(top("pricing")).toBe("/pricing");
+    expect(top("price")).toBe("/pricing");
+    expect(top("refund")).toBe("/refunds");
+    expect(top("contact")).toBe("/contact");
+    expect(top("mock interview")).toBe("/interview/simulator");
+    expect(top("resume review")).toBe("/ai/resume");
+    expect(top("how to start with no coding")).toBe("/blog/learn-ai-without-coding");
+  });
+  it("offers a way on when nothing is found", () => {
+    expect(search(PAGE_ITEMS, "zzzz")).toEqual([]);
+    expect(whenNothingFound(PAGE_ITEMS).map((i) => i.h)).toEqual(["/paths", "/library", "/contact"]);
   });
 });

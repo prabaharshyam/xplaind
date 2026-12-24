@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
   title: ["AI Mock Interview for AI Jobs: Practise Out Loud, Get a Scored Report", "AI Mock Interview Simulator"],
   description:
-    "Rehearse your AI interview before the real one. Pick your role or paste the job post, answer out loud, and get a hiring verdict, a score for each skill and a 4-week plan for what to fix.",
+    "An AI mock interview that gets you ready for the real one. Pick your role or paste the job post, answer out loud, and get a hiring verdict, a score for each skill and a 4-week plan for what to fix.",
   path: "/interview/simulator",
   ownImage: true,
 });

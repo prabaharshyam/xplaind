@@ -39,13 +39,13 @@ import {
   projectKey,
   roadmapStopIds,
 } from "@/lib/roadmap/view";
-import { tagLabel } from "@/lib/text";
+import { studyTime, tagLabel } from "@/lib/text";
 import { ProTag } from "@/components/pro-tag";
 import { DownloadChecklist } from "./download-checklist";
 import { Branches, Runner, Spine } from "./live-map";
 import { themeOf } from "@/lib/themes";
 import { RoadmapStart } from "./roadmap-start";
-import { RoadmapGate, useRoadmapLocked } from "./roadmap-gate";
+import { LaterStages, RoadmapGate, useRoadmapLocked } from "./roadmap-gate";
 
 // One roadmap design for every path (RM-1). A spine runs down the page; each section
 // is a station on it with its topics on either side. Every topic shows the learner's
@@ -164,6 +164,7 @@ export function RoadmapView({
   expert,
   lessons,
   stageQuestions = {},
+  split,
   head,
   body,
 }: {
@@ -173,6 +174,8 @@ export function RoadmapView({
   lessons: LessonSummary[];
   /** PS-2: section id to one of its interview questions. */
   stageQuestions?: Record<string, string>;
+  /** PAY-28: the role's free and Pro lesson counts, for the sign-up card. */
+  split?: { free: number; pro: number };
   /** UX-28: the page header's title block and its text, rendered on the server; the actions go between them. */
   head?: ReactNode;
   body?: ReactNode;
@@ -222,7 +225,7 @@ export function RoadmapView({
     </header>
   );
 
-  // RG-1: signed out, show the first stage as a preview and then the sign-up card.
+  // RG-1: signed out, show the first stage as a preview and then the sign-up card. RG-2: the other stages by name between them.
   if (locked) {
     const first = model.sections[0];
     return (
@@ -242,7 +245,8 @@ export function RoadmapView({
             />
           </ol>
         )}
-        <RoadmapGate topics={new Set([...ids, ...expert.flatMap((m) => m.lessons.map((l) => l.id))]).size} sections={model.sections.length} expert={expert.length > 0} />
+        <LaterStages stages={model.sections.slice(1).map((s) => ({ code: s.code, title: s.title, lessons: s.topics.filter((t) => t.stopId).length }))} />
+        <RoadmapGate topics={new Set([...ids, ...expert.flatMap((m) => m.lessons.map((l) => l.id))]).size} sections={model.sections.length} expert={expert.length > 0} split={split} />
       </div>
     );
   }
@@ -260,7 +264,7 @@ export function RoadmapView({
           progress={progress.stops}
           note={
             tested
-              ? `You start at ${tested}: ${cov.percent}% covered, ${cov.doneHours} of ${cov.totalHours} hours from ${tested} up.`
+              ? `You start at ${levelText(tested)}: ${cov.percent}% covered, ${cov.doneHours} of ${cov.totalHours} hours from there up.`
               : "Lessons you finish on any path count here too."
           }
         />
@@ -411,7 +415,7 @@ function NextFive({
                     {s.title} <ProTag id={s.id} level={s.level} />
                   </>
                 }
-                meta={`${step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}about ${s.hours} ${s.hours === 1 ? "hour" : "hours"}`}
+                meta={`${step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}${studyTime(s.hours)}`}
                 trailing={
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
@@ -713,7 +717,7 @@ function Section({
                 section.title
               )}
             </h2>
-            {start && section.code === start && (
+            {start && section.id === start && (
               <p className="mt-1.5">
                 <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-950 dark:bg-amber-900 dark:text-amber-50">
                   You start here
@@ -825,7 +829,7 @@ function TopicCard({
           type="button"
           aria-expanded={marking}
           aria-label={`${marking ? "Close" : "Mark"} ${topic.title}`}
-          title={`${style.label}${topic.hours !== null ? ` · about ${topic.hours} h` : ""}${below ? " · below your level" : ""}`}
+          title={`${style.label}${topic.hours !== null ? ` · ${studyTime(topic.hours)}` : ""}${below ? " · below your level" : ""}`}
           onClick={() => setMarking((m) => !m)}
           className="grid size-11 shrink-0 place-items-center rounded-full transition-[background-color,transform] duration-100 hover:bg-black/5 active:scale-95 active:bg-black/10 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10 dark:active:bg-white/15"
         >

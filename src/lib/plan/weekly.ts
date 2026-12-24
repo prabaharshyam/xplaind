@@ -62,26 +62,18 @@ export function nextMonday(today: string): string {
   return iso(new Date(d.getTime() + ahead * 86_400_000));
 }
 
-/** An .ics calendar file: a 30-minute event every Monday at 9 am India time, linking to the plan. */
+/** An .ics calendar file: a 30-minute event every Monday at 9 am, linking to the plan. The time has no zone, so it is
+ * 9 am wherever the learner's calendar is (GL-1). */
 export function reminderIcs(firstMonday: string, planUrl: string, now = new Date()): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Xplaind//Weekly study plan//EN",
     "CALSCALE:GREGORIAN",
-    "BEGIN:VTIMEZONE",
-    "TZID:Asia/Kolkata",
-    "BEGIN:STANDARD",
-    "DTSTART:19700101T000000",
-    "TZOFFSETFROM:+0530",
-    "TZOFFSETTO:+0530",
-    "TZNAME:IST",
-    "END:STANDARD",
-    "END:VTIMEZONE",
     "BEGIN:VEVENT",
     "UID:weekly-plan@xplaind.in",
     `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
-    `DTSTART;TZID=Asia/Kolkata:${stamp(firstMonday, "09:00")}`,
+    `DTSTART:${stamp(firstMonday, "09:00")}`,
     "DURATION:PT30M",
     "RRULE:FREQ=WEEKLY;BYDAY=MO",
     "SUMMARY:Plan your AI study week on Xplaind",
@@ -98,14 +90,13 @@ export function reminderIcs(firstMonday: string, planUrl: string, now = new Date
   return `${lines.join("\r\n")}\r\n`;
 }
 
-/** The same weekly reminder as a Google Calendar link. */
+/** The same weekly reminder as a Google Calendar link. No time zone is named, so Google uses the learner's own. */
 export function googleCalendarLink(firstMonday: string, planUrl: string): string {
   const q = new URLSearchParams({
     action: "TEMPLATE",
     text: "Plan your AI study week on Xplaind",
     details: `Open this week's plan: ${planUrl}`,
     dates: `${stamp(firstMonday, "09:00")}/${stamp(firstMonday, "09:30")}`,
-    ctz: "Asia/Kolkata",
     recur: "RRULE:FREQ=WEEKLY;BYDAY=MO",
   });
   return `https://calendar.google.com/calendar/render?${q.toString()}`;

@@ -18,6 +18,7 @@ import { LessonVideo } from "@/components/lesson-video";
 import { StickyFit } from "@/components/sticky-fit";
 import { LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
 import { levelWords } from "@/lib/levels";
+import { studyTime } from "@/lib/text";
 import { proOpen } from "@/lib/billing/config";
 import { isFreeLesson } from "@/lib/lesson-access";
 import { ProTag } from "@/components/pro-tag";
@@ -94,7 +95,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
               <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
                 {stop.tier === "expert" ? "Expert" : levelWords(stop.level)}
-                <ProTag id={stop.id} level={stop.level} /> · About {minutes} minutes
+                <ProTag id={stop.id} level={stop.level} /> · About {minutes} minutes, {studyTime(stop.hours).replace("about ", "")}
                 {sections.length > 0 && (
                   <>
                     {" · "}

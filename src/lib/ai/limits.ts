@@ -110,7 +110,7 @@ export const LIMIT_MESSAGE = {
   allowance: "You have used your pass's AI allowance for the last 30 days. It frees up day by day. Lessons, roadmaps and practice still work as usual.",
   off: "AI features are switched off for now. Everything else on Xplaind still works.",
   /** AG-1: AI needs an account once sign-ups are open. */
-  signin: "The AI tools are part of Pro. Create a free account to try each one once or twice.",
+  signin: "The AI tools are part of Pro. A free account includes 5 AI tutor questions a day, three resume reviews, one 2-question AI mock interview and two tries of each other tool.",
   /** VI-13: the free AI interview has been used. */
   voiceTrial: "You have had your free AI interview. Pro includes them every day.",
 } as const;

@@ -32,7 +32,7 @@ test.describe("the sign-up page (AQ-11)", () => {
 
   test("the line under the heading follows the reason", async ({ page }) => {
     await page.goto("/signin?reason=interview");
-    await expect(page.getByText("Start your free practice interview with Zarina.")).toBeVisible();
+    await expect(page.getByText("Start your free AI mock interview.")).toBeVisible();
     await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
     await expect(page).toHaveURL(/mode=signin/);

@@ -6,6 +6,7 @@ import { ProTag } from "@/components/pro-tag";
 import { useProgress } from "@/lib/browser/hooks";
 import { statusOf } from "@/lib/roadmap/progress";
 import type { StopStatus } from "@/lib/roadmap/types";
+import { studyTime } from "@/lib/text";
 import type { StopSummary } from "./shared";
 import {
   RoadmapGate,
@@ -77,8 +78,7 @@ export function StopList({
                     </span>
                   )}
                   <span className={`text-sm ${muted}`}>
-                    {mark.label} · about {s.hours}{" "}
-                    {s.hours === 1 ? "hour" : "hours"}
+                    {mark.label} · {studyTime(s.hours)}
                   </span>
                 </span>
               </Link>

@@ -11,7 +11,8 @@ export const MAX_REVIEW_STEPS = 2;
  * stops for the learner's gaps come first (gap order kept, the first stop at or below
  * the start level that covers the tag), then incomplete stops at or above the start
  * level, in path order. No stop appears twice. On a path with no level test, pass
- * the lowest level so nothing is skipped.
+ * the lowest level so nothing is skipped. A learner who starts at the lowest level gets the path's own order (PL-9): what
+ * they missed is in its first lessons anyway, and lesson 1 comes first.
  */
 export function nextSteps(input: {
   stops: readonly RoadmapStop[];
@@ -26,7 +27,7 @@ export function nextSteps(input: {
   const out: NextStep[] = [];
   const taken = new Set<string>();
 
-  for (const tag of gapTags) {
+  for (const tag of start === 0 ? [] : gapTags) {
     if (out.length >= Math.min(MAX_REVIEW_STEPS, count)) break;
     const stop = open.find((s) => levelIndex(s.level) <= start && s.gap_tags.includes(tag) && !taken.has(s.id));
     if (!stop) continue;

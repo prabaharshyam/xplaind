@@ -10,6 +10,7 @@ import { parsePlan, rawPlan, savePlan } from "@/lib/browser/plan-store";
 import { setPath } from "@/lib/browser/progress-store";
 import { serverSnapshot, subscribe } from "@/lib/browser/storage";
 import { currentPlan, googleCalendarLink, HOUR_CHOICES, nextMonday, type PlanLesson, planWeek, reminderIcs, weekOf } from "@/lib/plan/weekly";
+import { studyTime } from "@/lib/text";
 import { Skeleton } from "@/components/skeleton";
 import { Callout, Field, fieldControl, IconTile, Panel, ProgressRing } from "@/components/app";
 import { CommitCard } from "./commit-card";
@@ -91,7 +92,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
                   </Link>{" "}
                   <ProTag id={l.id} level={l.level} />
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    about {l.hours} {l.hours === 1 ? "hour" : "hours"}
+                    {studyTime(l.hours)}
                     {started && !isDone ? " · started" : ""}
                   </p>
                 </div>

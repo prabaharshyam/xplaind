@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getPaths } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
+import { levelIndex } from "@/lib/levels";
 import { InterviewHeader } from "./interview-header";
 import { QuestionsApp } from "./questions-app";
 
@@ -18,7 +19,8 @@ export const metadata: Metadata = pageMeta({
 
 /** IP-6: the question bank and the answers by role in one app screen (it replaces IP-5's bank with a side panel). */
 export default function InterviewPage() {
-  const questions = getInterviewViews();
+  // Easiest first, so a new visitor meets a question they can answer; topics keep their order inside a level.
+  const questions = getInterviewViews().sort((a, b) => levelIndex(a.level) - levelIndex(b.level));
   const paths = getPaths();
   return (
     <main>

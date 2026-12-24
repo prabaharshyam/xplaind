@@ -16,7 +16,7 @@ export default function NotFound() {
       </p>
       <div className="flex flex-wrap gap-3">
         <Link href="/interview/simulator" className={primaryButton}>
-          Practise with Zarina
+          Try an AI mock interview
         </Link>
         <Link href="/paths" className={secondaryButton}>
           Choose your AI role

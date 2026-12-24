@@ -12,7 +12,7 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   // UX-21: one benefit at a time, as a deck with tabs.
   const pro = page.getByRole("tablist", { name: "What Pro gives you" });
   await expect(pro.getByRole("tab")).toHaveText(["AI interviewer", "Resume", "Certificate", "AI tutor", "Your notes"]);
-  await expect(page.getByRole("heading", { name: "Rehearse out loud with Zarina" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI mock interviews, out loud" })).toBeVisible();
   await pro.getByRole("tab", { name: "Certificate" }).click();
   await expect(page.getByRole("heading", { name: "A certificate anyone can check" })).toBeVisible();
   await expect(page.getByText("Free with every account")).toBeVisible();
@@ -29,7 +29,7 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   // PAY-24: the lessons lead the list, counted from the content, and the whole list sits further down.
   await expect(passes.getByText(/^\d+ intermediate to expert lessons$/)).toHaveCount(1);
   await expect(passes.getByRole("link", { name: "See every lesson" })).toHaveAttribute("href", "#pro-lessons");
-  await expect(passes.getByText("Mock interviews with Zarina")).toHaveCount(1);
+  await expect(passes.getByText("AI mock interviews with Zarina")).toHaveCount(1);
   await expect(passes.getByText("A verified certificate")).toHaveCount(1);
   await expect(passes.getByText(/one payment/i)).toHaveCount(0);
   // PAY-7: a free account gets a one-time trial of each AI helper; Pro is per day.
@@ -136,7 +136,8 @@ test("CB-1, OS-1: the colleges page takes a batch enquiry and learner stories sh
 
   await page.goto("/stories");
   await expect(page.getByRole("heading", { level: 1, name: "What learners say" })).toBeVisible();
-  await expect(page.getByText(/No outcomes yet/)).toBeVisible();
+  // No outcome is confirmed yet, so the section is not there at all.
+  await expect(page.getByRole("heading", { name: "Outcomes" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "In their own words" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Share your story" })).toHaveAttribute("href", /^mailto:/);
   expect(await overflow(page)).toBe(false);

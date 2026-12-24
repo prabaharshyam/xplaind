@@ -52,7 +52,7 @@ export function GateCard({ reason, title, text }: { reason: SignUpReason; title:
       <p className="mt-1 max-w-md text-card leading-6 text-zinc-600 dark:text-zinc-400">{text} It is free, takes a few seconds and needs no card.</p>
       <AuthChoice reason={reason} className="mt-5 w-full max-w-sm" />
       <p className="mt-5 max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-        Accounts are for learners aged 18 and over. Under 18? The quick answer and the first part of every lesson stay open:{" "}
+        Accounts are for learners aged 18 and over. Under 18? The quick answer and why it matters stay open on every lesson:{" "}
         <Link href="/library/topics" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
           browse lessons by topic
         </Link>

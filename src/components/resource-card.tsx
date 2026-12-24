@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CourseThumb } from "@/components/course-thumb";
 import { WatchButton } from "@/components/video-player";
 import { type Embed, openLabel } from "@/lib/content/media";
+import { levelText } from "@/lib/levels";
 import { costLabel, formatDay } from "@/lib/roadmap/cost";
 import type { ThemeId } from "@/lib/themes";
 import { muted, textLink } from "./ui";
@@ -81,7 +82,7 @@ export function ResourceCard({
       <CourseThumb provider={r.provider} kindLabel={r.kindLabel} embed={r.embed} hours={r.hours} certificate={r.certificate} className="aspect-video shrink-0 sm:aspect-auto sm:w-44" />
       <div className="min-w-0 flex-1 p-4">
       <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-        {role === "primary" ? "Start here" : role === "alternate" ? "Alternative" : r.level}
+        {role === "primary" ? "Start here" : role === "alternate" ? "Alternative" : levelText(r.level)}
       </p>
       <h3 id={`res-${r.id}`} className="mt-1 text-lg leading-7 font-semibold">
         {r.title}

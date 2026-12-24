@@ -5,7 +5,7 @@ const axe = (page: import("@playwright/test").Page) => new AxeBuilder({ page }).
 
 test("the Proof Sprint page says a sprint started today ends on a set date, and offers three projects per field (SP-1, SP-2)", async ({ page }) => {
   await page.goto("/sprint");
-  await expect(page.getByRole("heading", { level: 1, name: "Ship one AI project in 30 days, ready to show any interviewer" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ship one AI project in four weeks, ready to show any interviewer" })).toBeVisible();
   await expect(page.getByText(/Start today, finish by \w+day \d{1,2} \w+ \d{4}/)).toBeVisible();
   await page.getByRole("radio", { name: "Software testing and QA" }).click();
   const projects = page.getByRole("radiogroup", { name: "2. Your project" }).getByRole("radio");

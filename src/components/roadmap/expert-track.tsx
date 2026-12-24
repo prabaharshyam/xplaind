@@ -5,6 +5,7 @@ import { ProTag } from "@/components/pro-tag";
 import { getDrill, getGuidedPaper, getLab, getMission, getStop } from "@/lib/content";
 import type { Goal } from "@/lib/content/schema";
 import { PieceStars, TrackStars } from "./expert-stars";
+import { FoldWhenLocked } from "./roadmap-gate";
 
 export function ExpertTrack({ path }: { path: Goal }) {
   const modules = path.expert
@@ -35,6 +36,7 @@ export function ExpertTrack({ path }: { path: Goal }) {
       <p className="mt-0.5 max-w-2xl text-sm text-zinc-600 dark:text-zinc-400">
         Past job-ready: how the parts work inside, how they fail in production, and the original papers. Each module ends with a debugging drill, a lab, an original paper and a system to build, each worth up to three stars.
       </p>
+      <FoldWhenLocked label={`See the ${modules.length} ${modules.length === 1 ? "module" : "modules"}`}>
       <div className="mt-4 flex flex-col gap-6">
         {modules.map((m) => (
           <div key={m.id}>
@@ -62,6 +64,7 @@ export function ExpertTrack({ path }: { path: Goal }) {
           </div>
         ))}
       </div>
+      </FoldWhenLocked>
     </section>
   );
 }

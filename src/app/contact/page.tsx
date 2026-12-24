@@ -58,7 +58,7 @@ export default function ContactPage() {
           </li>
           <li className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <span className="grid size-10 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" aria-hidden="true">
-              <Icon name="mic" size={20} />
+              <Icon name="phone" size={20} />
             </span>
             <h2 className="mt-3 text-lg font-semibold">Phone</h2>
             <a href={BUSINESS.phoneHref} className={`${A} mt-1 inline-block`}>

@@ -12,6 +12,8 @@ import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
+import { proCatalog } from "@/lib/content/pro-lessons";
+import { proOpen } from "@/lib/billing/config";
 import { expertChecklist, roadmapModel } from "@/lib/content/roadmap";
 import type { Goal } from "@/lib/content/schema";
 import { CODING_LABEL, ROLES_YEAR, lessonCountLabel } from "@/lib/paths";
@@ -42,6 +44,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
         expert={expertChecklist(path)}
         lessons={lessons}
         stageQuestions={stageQuestions}
+        split={proOpen() ? proCatalog().roles.find((r) => r.id === path.id) : undefined}
         head={
           <>
             {/* The app frame's top bar already says where you are, so the crumb is for the website only. */}
@@ -72,7 +75,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
             )}
             {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
             <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-              <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-800 dark:text-brand-300" /> Ends with a mock interview for this role, scored like a hiring panel.
+              <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-800 dark:text-brand-300" /> Ends with an AI mock interview for this role, scored like a hiring panel.
             </p>
             <details className="group mt-1 max-w-2xl">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
@@ -135,11 +138,11 @@ function ProveIt({ pathId }: { pathId: string }) {
         <h2 id="prove-it-h" className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-balance md:text-3xl">
           Walk into your interview ready
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-300 md:text-base md:leading-7">A real-like mock interview for this role, scored like a hiring panel, with a detailed report.</p>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-300 md:text-base md:leading-7">An AI mock interview for this role, scored like a hiring panel, with a detailed report.</p>
       </div>
       <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
         <Link href={`/interview/simulator?path=${pathId}`} className={goButtonOnDark}>
-          Start the mock interview
+          Start the AI mock interview
         </Link>
         <Link href="/ai/resume" className={secondaryButtonOnDark}>
           Match my resume to a job

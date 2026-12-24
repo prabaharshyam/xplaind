@@ -1509,3 +1509,17 @@ After the files lesson, the owner asked to check the other lessons. A search fou
 ## 2026-12-24: The line under the home headline (HD-9)
 
 The owner said the old line ("Pick where you are today. Follow one path: ...") did not catch attention. Offered three angles (hook, reassurance, clarity), the owner chose reassurance. It speaks to career switchers, the main audience, and answers their first worry in the first words. The roadmap, lessons and mock interview the old line listed are still in the hero: the buttons and the figure's tabs show them.
+
+## 2026-12-24: A new visitor's check of the site, and its fixes (VC-1, PL-9, RG-2, SW-7, SW-8, PAY-28)
+
+The owner asked for a check "from a new user perspective" and then said "Fix everything".
+
+- **The level check starts at B1, not B3.** The first question used to be about Python, right after a headline that says "No AI background? Good." It costs an experienced learner two more questions; the full 12 still reach the top.
+- **Two rights in a row pass a level.** PL-3 needs two answers at a level, and a short check climbs one level a question, so six right answers out of six used to end at Beginner 1. A level asked once and right now passes when the one above was right too. The last right answer alone still passes nothing. Tests saved before this can still be claimed: the server accepts a start at B1 or B3.
+- **No reviews for someone who starts at lesson 1.** What they missed is in the first lessons anyway, and "Start lesson 1" is clearer than a list of gaps.
+- **Hours say "with practice".** The lesson page's minutes are the time to read and watch; the hours in the lesson files cover the course and practice too. Both were right, and side by side they looked wrong.
+- **One place for a role's time.** The `months` field in the role files was typed by hand and had drifted from the lesson hours, so it is gone.
+- **Four weeks, not 30 days, for the Proof Sprint.** The sprint is 28 days in the code (`BUILD_DAYS`), the Monday emails and the dates learners see. Changing the words was safer than changing the length for learners in one.
+- **Calendar reminders name no time zone.** 9 am is then 9 am wherever the learner is (GL-1). Weeks still turn over on Asia/Kolkata.
+- **Prices left alone.** Dollar prices are already built (GL-2) and switched off until the payment account can take them.
+- **Left for the owner:** the privacy page does not mention the offer cookie, and terms section 7 says answers are not saved while interview reports keep short quotes. Proposed wording went to the owner; no legal text changed except an internal code removed from the privacy page.

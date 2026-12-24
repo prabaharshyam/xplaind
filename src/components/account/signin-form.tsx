@@ -33,7 +33,7 @@ export const REASONS: Record<SignUpReason, string> = {
   project: "Sign in or sign up, free, to see every step of the project.",
 };
 
-const PERKS = ["Download roadmap PDFs and research papers", "Practice mock interviews and use the AI tools", "Save your progress and streak on every device"];
+const PERKS = ["Download roadmap PDFs and research papers", "Take an AI mock interview and use the AI tools", "Save your progress and streak on every device"];
 
 function GoogleMark() {
   return (
@@ -189,10 +189,18 @@ export function SignInForm({
         </p>
       )}
       <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-400">
-        Accounts are for people aged 18 or over. Without an account you can read the start of every lesson and preview every roadmap. You can
+        Accounts are for people aged 18 or over. Without an account you can read the quick answer of every lesson and preview every roadmap. You can
         export or delete your data any time in{" "}
         <Link href="/settings" className="underline underline-offset-2">
           Settings
+        </Link>
+        . Read the{" "}
+        <Link href="/terms" className="underline underline-offset-2">
+          terms
+        </Link>{" "}
+        and the{" "}
+        <Link href="/privacy" className="underline underline-offset-2">
+          privacy policy
         </Link>
         .
       </p>

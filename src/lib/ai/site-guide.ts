@@ -71,12 +71,12 @@ export const SITE_GUIDE: GuideEntry[] = [
   },
   {
     t: "Use the AI tools",
-    a: "The AI tools (the AI tutor, interview feedback, resume review and study from your notes) are part of Pro. A free account lets you try each one once or twice (three resume reviews, one 2-question AI interview, 5 AI tutor questions a day); a Pro pass gives a daily allowance.",
+    a: "The AI tools (the AI tutor, interview feedback, resume review and study from your notes) are part of Pro. A free account includes 5 AI tutor questions a day, three resume reviews, one 2-question AI mock interview and two tries of each other tool; a Pro pass gives a daily allowance.",
     h: "/ai",
   },
   {
     t: "Do I need an account?",
-    a: "Anyone can read the quick answer and the first part of every lesson, preview every roadmap and take the level test. A free account opens the basics lessons in full, videos, courses, project guides and roadmaps, and keeps progress across devices. The intermediate to expert lessons and the AI tools are part of Pro; each AI tool has a free trial. Learners under 18 can read the lesson previews without an account.",
+    a: "Anyone can read the quick answer and why it matters on every lesson, preview every roadmap and take the level test. A free account opens the basics lessons in full, videos, courses, project guides and roadmaps, and keeps progress across devices. The intermediate to expert lessons and the AI tools are part of Pro; a free account includes some free tries of them. Learners under 18 can read the lesson previews without an account.",
     h: "/signin",
   },
   {

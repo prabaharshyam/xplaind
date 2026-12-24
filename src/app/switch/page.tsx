@@ -4,7 +4,9 @@ import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
 import { Figure, pad } from "@/components/notebook";
 import { getPaths, getSwitches } from "@/lib/content";
+import { switchTimes } from "@/lib/content/paths";
 import { CODING_LABEL } from "@/lib/paths";
+import { SWITCH_HOURS } from "@/lib/switch";
 import { THEMES, type IconName } from "@/lib/themes";
 
 export const metadata: Metadata = {
@@ -34,26 +36,27 @@ const STEPS = [
  * SW-1: choose the field you work in today. SW-5 (owner, 2026-12-03: "looking mediocre"): a two-column opening
  * with how it works beside the title, then the six fields as large rows that each show the best-fit role in its
  * roadmap's colour and how long that roadmap takes.
+ * SW-8: on a phone the fields come straight after the title, and how it works after them.
  */
 export default function SwitchPage() {
   const paths = getPaths();
   const fields = getSwitches().map((w) => {
     const best = paths.find((p) => p.id === w.roles[0]?.path);
     const theme = THEMES.find((t) => t.id === (best?.theme ?? "llm"));
-    return { ...w, best, tone: theme?.from, also: w.roles.slice(1).flatMap((r) => paths.find((p) => p.id === r.path)?.name ?? []) };
+    return { ...w, best, time: switchTimes(w)[0]?.time, tone: theme?.from, also: w.roles.slice(1).flatMap((r) => paths.find((p) => p.id === r.path)?.name ?? []) };
   });
 
   return (
-    <main className="switch-page mx-auto max-w-page px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
-      <div className="grid gap-8 md:grid-cols-12 md:gap-12">
-        <div className="md:col-span-7">
+    <main className="switch-page mx-auto max-w-page px-4 pt-8 pb-20 max-md:flex max-md:flex-col md:px-6 md:pt-16 md:pb-28">
+      <div className="max-md:contents md:grid md:grid-cols-12 md:gap-12">
+        <div className="max-md:order-1 md:col-span-7">
           <p className="switch-eyebrow flex items-center gap-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">
             <span aria-hidden="true" className="nb-rule" />
             Your path into AI
           </p>
           <h1 className="switch-title mt-3 text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl dark:text-white">Move into an AI career from the work you do today</h1>
-          <p className="switch-lead mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
-          <ul className="switch-chips mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="What you get">
+          <p className="switch-lead mt-4 max-w-xl md:mt-6 text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
+          <ul className="switch-chips mt-5 hidden text-sm font-medium text-zinc-800 md:flex md:flex-wrap md:gap-x-5 md:gap-y-2 dark:text-zinc-200" aria-label="What you get">
             {["Roles that fit", "Skills you have", "What to learn", "Time alongside your job"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
@@ -62,7 +65,7 @@ export default function SwitchPage() {
           </ul>
         </div>
         {/* HD-7: the three steps as a framed figure of the notebook, numbered like the margin. */}
-        <Figure caption="fig. 1  how it works, in three steps" className="switch-steps self-end md:col-span-5">
+        <Figure caption="fig. 1  how it works, in three steps" className="switch-steps max-md:order-3 max-md:mt-12 md:col-span-5 md:self-end">
           <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {STEPS.map((s, i) => (
               <li key={s.title} className="flex gap-4 p-5">
@@ -80,12 +83,12 @@ export default function SwitchPage() {
         </Figure>
       </div>
 
-      <section aria-labelledby="fields-h" className="switch-fields mt-16 md:mt-24">
+      <section aria-labelledby="fields-h" className="switch-fields mt-8 max-md:order-2 md:mt-24">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
           <h2 id="fields-h" className="text-2xl font-semibold tracking-tight text-zinc-950 md:text-3xl dark:text-white">
             Where are you today?
           </h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Times are for the best-fit roadmap at its usual pace.</p>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Times are for the best-fit roadmap at {SWITCH_HOURS} hours a week.</p>
         </div>
         <ul className="mt-6 border-t border-zinc-200 dark:border-zinc-800">
           {fields.map((w) => (
@@ -110,7 +113,7 @@ export default function SwitchPage() {
                       {w.best.name}
                     </span>
                     <span className="block text-sm text-zinc-600 md:mt-1 dark:text-zinc-400">
-                      {CODING_LABEL[w.best.coding]} · about {w.best.months} months{w.also.length > 0 ? ` · also ${w.also.join(", ")}` : ""}
+                      {CODING_LABEL[w.best.coding]} · {w.time}{w.also.length > 0 ? ` · also ${w.also.join(", ")}` : ""}
                     </span>
                   </span>
                 )}
@@ -125,7 +128,7 @@ export default function SwitchPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="else-h" className="mt-16 grid gap-3 md:mt-20 md:grid-cols-12 md:items-center md:gap-8">
+      <section aria-labelledby="else-h" className="mt-16 grid max-md:order-4 gap-3 md:mt-20 md:grid-cols-12 md:items-center md:gap-8">
         <div className="md:col-span-4">
           <h2 id="else-h" className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">
             Not listed?

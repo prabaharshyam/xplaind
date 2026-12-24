@@ -53,6 +53,16 @@ describe("PL-3 placement", () => {
     expect(r.startLevel).toBe("I1");
   });
 
+  it("passes a level answered once on the way up when the next one was right too (PL-9)", () => {
+    // Six right answers in the 2-minute check, one a level: the last right answer alone is not enough.
+    const r = scoreAnswers((["B1", "B2", "B3", "I1", "I2", "I3"] as LevelId[]).flatMap((l) => run(l, [true])));
+    expect(r.passedLevel).toBe("I2");
+    // A wrong answer above gives no such help.
+    expect(scoreAnswers([...run("B1", [true]), ...run("B2", [false])]).passedLevel).toBeNull();
+    // Nor does it rescue a level that was asked twice and missed once.
+    expect(scoreAnswers([...run("B2", [true, false]), ...run("B3", [true])]).passedLevel).toBeNull();
+  });
+
   it("needs two answers at a level even if both are right, and one is not enough", () => {
     expect(hasPassed({ attempts: 1, correct: 1 })).toBe(false);
     expect(hasPassed({ attempts: 2, correct: 2 })).toBe(true);

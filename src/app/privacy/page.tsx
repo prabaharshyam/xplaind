@@ -95,7 +95,7 @@ const PROCESSORS: [string, string][] = [
   ["Sarvam AI", "Runs the AI voice interviewer's voice (Pro, and one free interview per account). It turns your spoken answers into text, receiving short recordings of them while you answer, and it speaks the interviewer's lines, which can quote what you said. Xplaind does not keep the recordings (Sarvam handles them under its own terms); we store only your score."],
   ["YouTube", "Plays videos inside lessons from its privacy-enhanced (no-cookie) player, and only after you press play."],
   ...(analyticsKey()
-    ? ([["PostHog", "Counts page visits and a few steps, such as starting the placement test, without cookies and without anything that identifies you or your device (AN-2)."]] as [string, string][])
+    ? ([["PostHog", "Counts page visits and a few steps, such as starting the placement test, without cookies and without anything that identifies you or your device."]] as [string, string][])
     : []),
   ["jsDelivr", "Delivers the Python engine for the code playground the first time you press Run. Your code runs in your browser and is not sent anywhere."],
 ];

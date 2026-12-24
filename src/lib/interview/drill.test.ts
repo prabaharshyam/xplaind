@@ -25,6 +25,12 @@ describe("the daily drill (DR-1)", () => {
     expect(got).toEqual({ questionId: "b", why: "new" });
   });
 
+  it("starts with a beginner question, then draws from all of the role's", () => {
+    const mixed: DrillQuestion[] = [...bank, { id: "easy", paths: ["genai-engineer"], basic: true }];
+    for (const today of ["2026-12-01", "2026-12-02", "2026-12-03"]) expect(pickDrill(mixed, { today, pathId: "genai-engineer", history: [] })?.questionId).toBe("easy");
+    expect(pickDrill(mixed, { today: "2026-12-05", pathId: "genai-engineer", history: [{ day: "2026-12-01", questionId: "easy", score: 90 }] })?.questionId).not.toBe("easy");
+  });
+
   it("uses weak questions from reports, then new ones for the role, the same all day", () => {
     expect(pickDrill(bank, { today: "2026-12-01", pathId: "genai-engineer", history: [], weak: ["c"] })).toEqual({ questionId: "c", why: "weak" });
     const first = pickDrill(bank, { today: "2026-12-01", pathId: "genai-engineer", history: [] });

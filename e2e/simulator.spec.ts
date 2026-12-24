@@ -22,7 +22,7 @@ test("a typed mock interview ends with a report on key points", async ({ page })
     Math.random = () => 0.42;
   });
   await page.goto("/interview/simulator?path=genai-engineer");
-  await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "An AI mock interview that gets you ready for the real one" })).toBeVisible();
   await expect(page.getByRole("combobox").first()).toHaveValue("genai-engineer"); // the Role list
   expect((await wcag(page)).violations).toEqual([]);
   await page.getByRole("radio", { name: "3" }).check({ force: true });
@@ -205,7 +205,7 @@ test("the daily drill picks one question, a typed answer counts for today, and t
   expect((await wcag(page)).violations).toEqual([]);
   // DR-2: the realistic interview leads; the free self-check is the second, clearly different option.
   await expect(page.getByRole("heading", { name: "An AI mock interview with Zarina" })).toBeVisible(); // HD-11
-  await expect(page.getByRole("link", { name: "Start with Zarina" })).toHaveAttribute("href", /drill=1#setup$/);
+  await expect(page.getByRole("link", { name: "Start the AI mock interview" })).toHaveAttribute("href", /drill=1#setup$/);
   const go = page.getByRole("link", { name: "Do a quick self-check" });
   await expect(go).toHaveAttribute("href", /\/interview\/simulator\?question=[a-z0-9-]+&drill=1#warm-up$/);
   const id = new URL((await go.getAttribute("href"))!, "http://x").searchParams.get("question")!;

@@ -1,4 +1,5 @@
 import { getLevel } from "@/lib/content";
+import { levelWords } from "@/lib/levels";
 import { getLibrary } from "@/lib/content/papers";
 import { THEMES } from "@/lib/themes";
 import { DownloadLink } from "./download-link";
@@ -38,7 +39,7 @@ export function PapersBody() {
                 <li key={i.id} className="px-4 py-4 md:px-5">
                   <h3 className="leading-snug font-semibold">{i.title}</h3>
                   <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-                    {i.authors} · {i.year} · {i.level} {getLevel(i.level)?.name}
+                    {i.authors} · {i.year} · {levelWords(i.level)}: {getLevel(i.level)?.name}
                   </p>
                   <p className="mt-1.5 text-card leading-6 text-zinc-700 dark:text-zinc-300">{i.why}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

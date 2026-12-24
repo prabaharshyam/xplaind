@@ -7,7 +7,7 @@ import { VoiceReportView, type Lessons } from "../simulator/voice-interviewer";
 export const metadata: Metadata = {
   ...pageMeta({
     title: "Sample AI mock interview report",
-    description: "What you get after a practice interview with Zarina, the AI interviewer: a score, a hiring verdict, skill scores, what to fix next and a 4-week plan.",
+    description: "What you get after an AI mock interview with Zarina, the AI interviewer: a score, a hiring verdict, skill scores, what to fix next and a 4-week plan.",
     path: "/interview/sample-report",
   }),
   robots: { index: true, follow: true },

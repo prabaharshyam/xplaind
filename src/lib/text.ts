@@ -31,3 +31,9 @@ export function splitStem(stem: string): { text: string; code?: string } {
   if (at === -1) return { text: stem.trim() };
   return { text: stem.slice(0, at).trim(), code: stem.slice(at + 2).trimEnd() };
 }
+
+/**
+ * A lesson's hours in words. They cover the lesson, its course or video and the practice (PRD: a stop takes 1 to 6 hours),
+ * so every page says so, and the lesson page's own "about 25 minutes" to read does not contradict them.
+ */
+export const studyTime = (hours: number): string => `about ${hours} ${hours === 1 ? "hour" : "hours"} with practice`;

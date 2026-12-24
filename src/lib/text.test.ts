@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitStem, tagLabel } from "./text";
+import { splitStem, studyTime, tagLabel } from "./text";
 
 describe("tagLabel", () => {
   it("turns a tag into a readable label", () => {
@@ -8,6 +8,13 @@ describe("tagLabel", () => {
     expect(tagLabel("llm-basics")).toBe("LLM basics");
     expect(tagLabel("ai-safety")).toBe("AI safety");
     expect(tagLabel("web-apis")).toBe("Web APIs");
+  });
+});
+
+describe("studyTime (PL-9)", () => {
+  it("says the hours include the practice", () => {
+    expect(studyTime(1)).toBe("about 1 hour with practice");
+    expect(studyTime(2.5)).toBe("about 2.5 hours with practice");
   });
 });
 

@@ -12,7 +12,7 @@ import { drillStreak, pickDrill } from "@/lib/interview/drill";
 import type { SavedSummary } from "@/lib/interview/reports";
 import { interviewTopicLabel } from "@/lib/interview-topics";
 
-type Q = { id: string; question: string; paths: string[]; topic: string };
+type Q = { id: string; question: string; paths: string[]; topic: string; basic: boolean };
 
 const WHY = {
   today: "Today's question",
@@ -111,7 +111,7 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
                 </p>
                 <p className={`text-xs leading-5 ${muted}`}>Part of Pro. Your account includes one free 2-question AI interview.</p>
                 <Link href={`/interview/simulator?question=${q.id}&drill=1#setup`} className={`${primaryButton} mt-auto`}>
-                  Start with Zarina
+                  Start the AI mock interview
                 </Link>
               </div>
               <div className="flex flex-col gap-2 rounded-2xl p-4 ring-1 ring-zinc-200 dark:ring-zinc-700">

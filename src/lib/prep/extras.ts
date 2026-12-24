@@ -8,7 +8,7 @@ import type { PrepSetup } from "./plan";
 const stamp = (date: string, time: string) => `${date.replace(/-/g, "")}T${time.replace(/:/g, "")}00`;
 const fold = (s: string) => s.replace(/\\/g, "\\\\").replace(/[,;]/g, (c) => `\\${c}`).replace(/\r?\n/g, "\\n");
 
-/** The hour of the evening practice block in the calendar file, India time. The learner can move it in their calendar. */
+/** The hour of the evening practice block in the calendar file, on the learner's own clock (GL-1): the file names no zone. The learner can move it in their calendar. */
 export const PRACTICE_TIME = "19:00";
 
 /**
@@ -27,21 +27,12 @@ export function prepIcs(setup: PrepSetup, role: string, today: string, planUrl: 
     "VERSION:2.0",
     "PRODID:-//Xplaind//Interview prep plan//EN",
     "CALSCALE:GREGORIAN",
-    "BEGIN:VTIMEZONE",
-    "TZID:Asia/Kolkata",
-    "BEGIN:STANDARD",
-    "DTSTART:19700101T000000",
-    "TZOFFSETFROM:+0530",
-    "TZOFFSETTO:+0530",
-    "TZNAME:IST",
-    "END:STANDARD",
-    "END:VTIMEZONE",
     ...(days >= 1
       ? [
           "BEGIN:VEVENT",
           "UID:interview-prep-daily@xplaind.in",
           dtstamp,
-          `DTSTART;TZID=Asia/Kolkata:${stamp(today, PRACTICE_TIME)}`,
+          `DTSTART:${stamp(today, PRACTICE_TIME)}`,
           `DURATION:PT${setup.minutes}M`,
           `RRULE:FREQ=DAILY;COUNT=${days}`,
           `SUMMARY:${fold(`Interview prep: today's questions (${role})`)}`,

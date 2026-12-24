@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
 import { goButtonLg } from "@/components/ui";
 import { setPath } from "@/lib/browser/progress-store";
-import { HOURS_CHOICES, roughly, switchPlan, type RoleLessons } from "@/lib/switch";
+import { HOURS_CHOICES, SWITCH_HOURS, roughly, switchPlan, type RoleLessons } from "@/lib/switch";
 
 type Role = { pathId: string; name: string; why: string; coding: string; tone: string };
 
@@ -18,7 +18,7 @@ const SCALE_WEEKS = 80;
  * hours go up, so the trade-off is seen, not read. The best fit is the large card.
  */
 export function SwitchPlanner({ roles, lessons, known }: { roles: Role[]; lessons: Record<string, RoleLessons>; known: string[] }) {
-  const [hours, setHours] = useState<number>(5);
+  const [hours, setHours] = useState<number>(SWITCH_HOURS);
   const router = useRouter();
   const plans = switchPlan(
     roles.map((r) => ({ pathId: r.pathId, why: r.why })),
@@ -104,7 +104,7 @@ export function SwitchPlanner({ roles, lessons, known }: { roles: Role[]; lesson
           );
         })}
       </ol>
-      <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Estimates from the hours each lesson takes. People learn at different speeds; it is a guide, not a promise.</p>
+      <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Hours count each lesson, its best course or video, and the practice. People learn at different speeds; it is a guide, not a promise.</p>
     </section>
   );
 }

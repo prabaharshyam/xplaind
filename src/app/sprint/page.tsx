@@ -11,8 +11,8 @@ import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
 export const metadata: Metadata = {
-  title: "The 30-day Proof Sprint: ship one AI project and talk it through",
-  description: "Start today: build one AI project from your own field in 30 days, measure it, talk it through in an AI mock interview and get a proof page for your resume and LinkedIn.",
+  title: "The 4-week Proof Sprint: ship one AI project and talk it through",
+  description: "Start today: build one AI project from your own field in four weeks, measure it, talk it through in an AI mock interview and get a proof page for your resume and LinkedIn.",
   alternates: { canonical: "/sprint" },
 };
 
@@ -36,12 +36,12 @@ export default function SprintPage() {
         seed="sprint"
         icon="trophy"
         eyebrow="Proof Sprint"
-        title="Ship one AI project in 30 days, ready to show any interviewer"
+        title="Ship one AI project in four weeks, ready to show any interviewer"
         lead={
           <>
             Start today, finish by{" "}
             <strong className="font-semibold text-zinc-950 dark:text-white">
-              <Suspense fallback="30 days from now">
+              <Suspense fallback="four weeks from now">
                 <FinishBy />
               </Suspense>
             </strong>

@@ -1,5 +1,5 @@
 // Builds the shared roadmap model from a path. Node only (reads content).
-import { type LevelId, isLevelId } from "@/lib/levels";
+import { type LevelId, isLevelId, levelWords } from "@/lib/levels";
 import { roadmapHref } from "@/lib/paths";
 import { topicsWithStops } from "@/lib/roadmap/map";
 import { type ExpertChecklistModule, type RoadmapModel, type RoadmapSection, type RoadmapTopic, liveSections } from "@/lib/roadmap/view";
@@ -42,12 +42,13 @@ export function roadmapModel(path: Goal): RoadmapModel {
       : st.project
         ? { ...st.project, guide: null }
         : level
-          ? { title: `${level.id} ${level.name} project`, brief: `${level.exit_check}.`, deliverables: [], guide: null }
+          ? { title: `${level.name} project`, brief: `${level.exit_check}.`, deliverables: [], guide: null }
           : null;
     return {
       id: st.id,
-      code: level ? level.id : String(i + 1),
-      title: level ? `${level.id} ${level.name}` : st.title,
+      // VC-1: a level-laid path is numbered and named like the others, with its level in words ("Beginner 1: AI newcomer").
+      code: String(i + 1),
+      title: level ? `${levelWords(level.id)}: ${level.name}` : st.title,
       summary: st.summary,
       href: level ? `${roadmapHref(path.id)}/${level.id.toLowerCase()}` : null,
       topics: [...lessons, ...unwritten],

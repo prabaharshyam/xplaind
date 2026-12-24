@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "@/components/art/icons";
+import { levelText } from "@/lib/levels";
 import type { IconName } from "@/lib/themes";
 import { muted, primaryButton, secondaryButton } from "@/components/ui";
 import { TILE, type Tone } from "@/lib/tones";
@@ -193,7 +194,7 @@ export function Settings({ email, weeklyHours, plan }: { email: string | null; w
               {cards.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
                   <Link href={`/card/${c.id}`} className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                    {c.level}
+                    {levelText(c.level)}
                     {c.display_name ? ` · ${c.display_name}` : ""} · {c.weeks_active} weeks
                   </Link>
                   <button

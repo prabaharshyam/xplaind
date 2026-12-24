@@ -18,7 +18,7 @@ const BANDS = [
   { id: ALL, label: "Any level" },
   { id: "B", label: "Beginner" },
   { id: "I", label: "Intermediate" },
-  { id: "P", label: "Professional" },
+  { id: "P", label: "Advanced" },
 ];
 const LENGTHS: { id: CourseLength; label: string }[] = [
   { id: ALL, label: "Any length" },

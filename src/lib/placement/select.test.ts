@@ -46,29 +46,30 @@ function simulate(bank: BankQuestion[], policy: Policy, seed = 1) {
 describe("PL-2 staircase", () => {
   const bank = makeBank(6);
 
-  it("starts at B3", () => {
+  it("starts at B1, with an easy question (PL-9)", () => {
     const state = startTest(bank, seededRng(7));
     expect(state.level).toBe(FIRST_LEVEL);
-    expect(currentQuestion(state, bank)?.level).toBe("B3");
+    expect(currentQuestion(state, bank)?.level).toBe("B1");
     expect(state.done).toBe(false);
   });
 
   it("moves up after a correct answer and down after a wrong answer or \"I don't know\"", () => {
     const rng = seededRng(3);
     let s = startTest(bank, rng);
-    s = submitAnswer(s, bank, "a", rng); // B3 right -> I1
-    expect(currentQuestion(s, bank)?.level).toBe("I1");
-    s = submitAnswer(s, bank, "b", rng); // I1 wrong -> B3
-    expect(currentQuestion(s, bank)?.level).toBe("B3");
-    s = submitAnswer(s, bank, null, rng); // B3 idk -> B2
+    s = submitAnswer(s, bank, "a", rng); // B1 right -> B2
     expect(currentQuestion(s, bank)?.level).toBe("B2");
+    s = submitAnswer(s, bank, "a", rng); // B2 right -> B3
+    s = submitAnswer(s, bank, "b", rng); // B3 wrong -> B2
+    expect(currentQuestion(s, bank)?.level).toBe("B2");
+    s = submitAnswer(s, bank, null, rng); // B2 idk -> B1
+    expect(currentQuestion(s, bank)?.level).toBe("B1");
   });
 
   it("an all-correct run ends at P3 after 12 questions", () => {
     const { state, levels } = simulate(bank, () => "right");
     expect(state.answers).toHaveLength(TEST_LENGTH);
     expect(state.level).toBe("P3");
-    expect(levels.slice(0, 8)).toEqual(["B3", "I1", "I2", "I3", "P1", "P2", "P3", "P3"]);
+    expect(levels.slice(0, 10)).toEqual(["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3", "P3"]);
     expect(resultOf(state)).toMatchObject({ passedLevel: "P3", startLevel: "P3", topOfLadder: true });
   });
 
@@ -76,7 +77,7 @@ describe("PL-2 staircase", () => {
     const { state, levels } = simulate(makeBank(12), () => "wrong");
     expect(state.answers).toHaveLength(TEST_LENGTH);
     expect(state.level).toBe("B1");
-    expect(levels.slice(0, 4)).toEqual(["B3", "B2", "B1", "B1"]);
+    expect(levels.slice(0, 4)).toEqual(["B1", "B1", "B1", "B1"]);
     expect(resultOf(state)).toMatchObject({ passedLevel: null, startLevel: "B1" });
   });
 
@@ -87,8 +88,8 @@ describe("PL-2 staircase", () => {
   });
 
   it("ends early when no unseen question is left at the level reached", () => {
-    const { state } = simulate(makeBank(6), () => "wrong"); // B3,B2, then six at B1 -> pool empty
-    expect(state.answers).toHaveLength(8);
+    const { state } = simulate(makeBank(6), () => "wrong"); // six at B1 -> pool empty
+    expect(state.answers).toHaveLength(6);
     expect(state.done).toBe(true);
     expect(state.currentId).toBeNull();
   });
@@ -130,8 +131,8 @@ describe("PL-2 staircase", () => {
     expect(submitAnswer(state, bank, "a", seededRng(1))).toBe(state);
   });
 
-  it("finishes at once when the bank has no B3 question", () => {
-    const empty = bank.filter((q) => q.level !== "B3");
+  it("finishes at once when the bank has no question at the first level", () => {
+    const empty = bank.filter((q) => q.level !== "B1");
     expect(startTest(empty, seededRng(1))).toMatchObject({ done: true, currentId: null });
   });
 
@@ -178,7 +179,12 @@ describe("isValidStaircase", () => {
     expect(isValidStaircase([])).toBe(true);
   });
 
-  it("rejects a run that does not start at B3", () => {
+  it("still accepts a run from before PL-9, which started at B3", () => {
+    const old = (level: LevelId, correct: boolean) => ({ questionId: `${level}-${correct}`, level, topicTags: [], choice: "a", correct });
+    expect(isValidStaircase([old("B3", true), old("I1", false), old("B3", false), old("B2", true)])).toBe(true);
+  });
+
+  it("rejects a run that starts at any other level", () => {
     expect(isValidStaircase(good.slice(1))).toBe(false);
   });
 
@@ -209,6 +215,8 @@ describe("QS-1 quick check", () => {
     expect(state.length).toBe(QUICK_LENGTH);
     expect(isValidStaircase(state.answers)).toBe(true);
     expect(resultOf(state).questionsAnswered).toBe(QUICK_LENGTH);
+    // PL-9: every answer right is never "no level passed", though each level was asked once.
+    expect(resultOf(state)).toMatchObject({ passedLevel: "I2", startLevel: "I3" });
   });
   it("a full test stores no length, so saved tests from before still parse the same", () => {
     const state = startTest(bank, seededRng(1));
