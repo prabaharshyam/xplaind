@@ -149,9 +149,11 @@ export default function Home() {
               <p data-hero-fade className="font-mono text-sm text-brand-800 dark:text-brand-300">
                 your route into ai
               </p>
-              <h1 id="hero-heading" className="mt-4 max-w-3xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.04em] text-zinc-950 sm:text-6xl lg:text-[4.6rem] xl:text-[5.4rem] dark:text-white">
+              <h1 id="hero-heading" className="mt-4 max-w-3xl text-[min(2.6rem,calc((100vw-2rem)/9.45))] leading-[1.02] font-semibold tracking-[-0.04em] text-zinc-950 sm:text-6xl lg:text-[4.6rem] xl:text-[5.4rem] dark:text-white">
                 {/* AQ-7: plain text, whole at first paint; only the line under "any job." draws in. */}
-                Move into an AI career from <Mark hero>any job.</Mark>
+                {/* HD-10 (owner, 2026-12-24): on phones, exactly two lines. The first is 9.16 em wide, so the size follows the
+                    screen (100vw less the page's 2rem of padding) until it reaches 2.6rem. */}
+                <span className="max-sm:block max-sm:whitespace-nowrap">Move into an AI career</span> from <Mark hero>any job.</Mark>
               </h1>
               <p data-hero-fade className="mt-6 max-w-xl text-base leading-7 text-zinc-800 sm:text-lg sm:leading-8 dark:text-zinc-200">
                 {/* HD-9: the owner's pick, word for word. */}
