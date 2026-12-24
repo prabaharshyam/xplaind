@@ -178,6 +178,7 @@ test("phones skip the 3D route and never download three.js (PF-1, HD-8)", async 
 test("the home page shows the path into AI and the mock interview above the fold (VI-17, SW-2, HD-6)", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator(".home-hero");
+  await expect(hero.getByText("No AI background? Good. We'll show you what to learn, keep it simple, and get you interview-ready.")).toBeVisible(); // HD-9
   const find = hero.getByRole("link", { name: "Find my path into AI" });
   await expect(find).toHaveAttribute("href", "/switch");
   expect((await find.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);

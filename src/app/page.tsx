@@ -154,8 +154,8 @@ export default function Home() {
                 Move into an AI career from <Mark hero>any job.</Mark>
               </h1>
               <p data-hero-fade className="mt-6 max-w-xl text-base leading-7 text-zinc-800 sm:text-lg sm:leading-8 dark:text-zinc-200">
-                Pick where you are today. Follow one path: a roadmap for your role, short lessons explained simply, then a real-like mock interview that
-                scores you and gets you ready.
+                {/* HD-9: the owner's pick, word for word. */}
+                No AI background? Good. We&apos;ll show you what to learn, keep it simple, and get you interview-ready.
               </p>
               <div data-hero-fade className="relative mt-7 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
                 {/* Owner, 2026-12-21: the "start here" arrow draws itself toward the first button as the page scrolls, and its head
