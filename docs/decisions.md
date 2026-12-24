@@ -1540,3 +1540,10 @@ The owner said "Do this once again" and then "Fix all 20".
 ## 2026-12-24: Seven Anthropic course links (VC-3)
 
 The owner said "Fix the seven links". Only the addresses changed. Anthropic's new course list also shows other lengths for six of the seven courses, and no badge for "Introduction to agent skills". Course hours feed the roadmap time estimates, so those facts wait for the owner.
+
+## 2026-12-25: Three retiring Anthropic courses (VC-4)
+
+- **What replaces them.** Anthropic's own pages name the replacements. Building with the Claude API (9 hours) becomes four short courses; we use Claude Platform 101, marked "Start here", and Tool use with the Messages API. Both MCP courses become Build an MCP server.
+- **Two ids kept.** `anthropic-claude-api-course` and `anthropic-mcp-course` still describe the course, so existing `/go/` links open the replacement. `anthropic-mcp-advanced` is gone; `/go/anthropic-mcp-advanced` redirects to the MCP course.
+- **Details corrected** from Anthropic's course list, read on 24 Dec: Claude 101 1.5 hours, AI capabilities and limitations 3.5, Claude Code in action 1, Deploying Claude Enterprise 2.5. Introduction to agent skills has no quiz, so it gives no completion badge (Anthropic's FAQ).
+- **Sign-off.** The three new courses say "Pending owner review", because ED-4 wants a person to open them.

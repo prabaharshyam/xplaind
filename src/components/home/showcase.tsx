@@ -80,7 +80,7 @@ export function MiniInterview() {
 
 export function MiniCourses() {
   const items = [
-    { theme: "llm" as const, title: "Building with the Claude API", by: "Anthropic Academy" },
+    { theme: "llm" as const, title: "Claude Platform 101", by: "Anthropic Academy" },
     { theme: "agents" as const, title: "AI Agents for Beginners", by: "Microsoft" },
     { theme: "ml" as const, title: "LLM Course", by: "Hugging Face" },
   ];

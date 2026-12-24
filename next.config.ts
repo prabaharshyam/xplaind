@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
       { source: "/interview/answers", destination: "/interview", permanent: true },
       { source: "/ai/coach", destination: "/ai/tutor", permanent: true },
       { source: "/ai/roadmap", destination: "/paths", permanent: true },
+      // VC-4 (2026-12-25): Anthropic folded its two MCP courses into one, so the old link opens the new course.
+      { source: "/go/anthropic-mcp-advanced", destination: "/go/anthropic-mcp-course", permanent: true },
       // The Rust track was dropped as off-topic for AI careers; its pages go to the topic list and the blog.
       // LY-2: the topic list is now the Library's "By topic" view.
       { source: "/topics/rust", destination: "/library/topics", permanent: true },
