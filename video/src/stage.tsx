@@ -14,6 +14,13 @@ import { C, FONT, FONT_WEIGHT, MONO, SANS } from "./theme";
 export const TONE: Record<Tone, string> = { sea: C.teal, brass: C.amber, mist: C.ink, red: C.red, dim: "rgba(15,26,28,0.32)" };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, #ffffff)`;
+/** The same tint as a plain rgb() colour, for interpolateColors (which cannot read color-mix). Hex tones only. */
+const tintRgb = (hex: string, pct: number) => {
+  if (!/^#[0-9a-f]{6}/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1, 7), 16);
+  const mix = (c: number) => Math.round(c * (pct / 100) + 255 * (1 - pct / 100));
+  return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+};
 
 // Motion audit (design-motion-principles, 9 Dec): one settled spring for most arrivals (a hair of overshoot at most),
 // a livelier one only for small, playful things (chips, summary points), and moves that never overshoot.
@@ -424,7 +431,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
                 const cue = t.tones[1] ? frame - t.tones[1].f : age - 30;
                 const lit = hot(i) ? interpolate(cue, [0, 12], [0, 1], clamp) : 0;
                 const top = py(v);
-                return <rect key={i} x={px(i) - step * 0.39} width={step * 0.78} y={h - (h - top) * p} height={Math.max(0, (h - top) * p)} rx={Math.min(6, step * 0.15)} fill={interpolateColors(lit, [0, 1], [tint(TONE[series[0].tone ?? "sea"], 38), TONE[t.tones[1]?.tone ?? "brass"]])} />;
+                return <rect key={i} x={px(i) - step * 0.39} width={step * 0.78} y={h - (h - top) * p} height={Math.max(0, (h - top) * p)} rx={Math.min(6, step * 0.15)} fill={interpolateColors(lit, [0, 1], [tintRgb(TONE[series[0].tone ?? "sea"], 38), TONE[t.tones[1]?.tone ?? "brass"]])} />;
               })}
             {d.kind === "line" &&
               series.map((s, j) => {
