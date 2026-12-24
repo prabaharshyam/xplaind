@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
   path: "/terms",
 });
 
-const UPDATED = "22 December 2026";
+const UPDATED = "24 December 2026";
 
 const A = "font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300";
 
@@ -69,7 +69,7 @@ const TERMS: { title: string; body: ReactNode }[] = [
   },
   {
     title: "Your content",
-    body: "Code, answers, resumes and books you give the AI helpers stay yours. We use them only to write the answer you asked for, and we do not save them.",
+    body: "Code, answers, resumes and books you give the AI helpers stay yours. We use them only to write the answer you asked for, and we do not save them. The one exception is your AI interview report, which keeps short quotes of your own answers until you delete it.",
   },
   {
     title: "Other sites",
