@@ -4,9 +4,31 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | eval-statistics | uploaded | 231 | openai-marin | |
-| 1 | judge-calibration | uploaded | 225 | openai-marin | kappa ruler marks 0 to 0.57 |
-| 1 | eval-set-design | uploaded | 226 | openai-marin | "one question moves the score by two and a half points" |
-| 1 | online-experiments | uploaded | 243 | openai-marin | part 3 last sentence reworded for the narrator |
+| 1 | eval-statistics | live | 231 | openai-marin | |
+| 1 | judge-calibration | live | 225 | openai-marin | kappa ruler marks 0 to 0.57 |
+| 1 | eval-set-design | live | 226 | openai-marin | "one question moves the score by two and a half points" |
+| 1 | online-experiments | live | 243 | openai-marin | part 3 last sentence reworded for the narrator |
 
 **Voice spend so far:** batch 1 about US$0.39 (18.4 minutes of generated audio, retries included, at about US$0.015 a minute for speech and US$0.006 for word timing).
+
+**24 Dec, 21:50 UTC: OpenAI credit ran out** after batch 3's seventh lesson. From then on lessons are voiced with the free narrator (Kokoro-82M, af_heart; make-a-batch.md), marked "kokoro" below, to be swapped to Marin once credit is bought. OpenAI spend up to then: about US$1.90 (batch 1 US$0.39, batch 2 about US$0.84, batch 3's seven lessons about US$0.65).
+
+| Batch | Lesson | State | Seconds | Voice | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 2 | retrieval-scoring-internals | rendering | | openai-marin | NDA card moved clear of the vector label |
+| 2 | embedding-models-in-depth | rendering | | openai-marin | |
+| 2 | rerankers-in-depth | rendering | | openai-marin | |
+| 2 | index-freshness-and-versioning | rendering | | openai-marin | |
+| 2 | retrieval-evaluation-in-depth | rendering | | openai-marin | |
+| 2 | llm-inference-performance | voiced | | openai-marin | |
+| 2 | quantisation-in-depth | voiced | | openai-marin | |
+| 2 | serving-capacity-planning | voiced | | openai-marin | |
+| 2 | self-hosting-economics | voiced | | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
+| 3 | preference-tuning | voiced | | openai-marin | |
+| 3 | fine-tuning-data-quality | voiced | | openai-marin | |
+| 3 | distillation-in-depth | voiced | | openai-marin | |
+| 3 | reasoning-model-training | voiced | | openai-marin | |
+| 3 | attention-mechanics | voiced | | openai-marin | |
+| 3 | transformer-block-in-depth | voiced | | openai-marin | |
+| 3 | tokenisation-in-depth | voiced | | openai-marin | |
+| 3 | long-context-in-depth | voiced | | kokoro | first free-voiced lesson |

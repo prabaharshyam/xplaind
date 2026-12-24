@@ -71,3 +71,15 @@ Two lessons need a small correction beside their videos. **serving-capacity-plan
 - Letters are written apart in the narration so they are read as letters: R L H F, D P O, G R P O, K V, A P I, e s t.
 
 Three lessons need a small correction beside their videos. **distillation-in-depth** leaves out the student's cost on the 10% it passes on: it reads every email to know its own confidence, so the bill is $5,400 a month, not $5,220. **reasoning-model-training** counts 7 more errors caught per 100 invoices, but its test measured 7 more per 100 *errors*; the saving of $28,000 holds only if every invoice has an error, and the reasoning model pays for itself above about 11% of invoices, which is what the video says. **fine-tuning-data-quality** ends at "about 30,000 examples" after adding 15% general data; its own steps give about 30,000 chats before that is added, and about 35,000 with it.
+
+## When the OpenAI credit runs out: the free voice (24 Dec 2026)
+
+Owner, 24 Dec: if the OpenAI voice credit runs out, "use 'the best' option in any free version and note it", so the voice can be swapped once credit is bought. The free narrator is **Kokoro-82M** (Apache-2.0, `hexgrad/Kokoro-82M`), voice `af_heart`, a warm female voice close to Marin; word timings come from **faster-whisper** (MIT) with Whisper `small.en` (MIT). Both run on the session's CPU; nothing is paid. Set it up once per session (Python 3.12, because Kokoro's text front end needs spaCy wheels):
+
+```bash
+uv venv -p 3.12 /tmp/tts && VIRTUAL_ENV=/tmp/tts uv pip install --index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match --extra-index-url https://pypi.org/simple "torch==2.7.1+cpu" kokoro soundfile faster-whisper "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+apt-get install -y espeak-ng
+VOICE_ENGINE=kokoro FREE_VOICE_PYTHON=/tmp/tts/bin/python npm run video:voice -- <ids>
+```
+
+A lesson switched to the free voice is re-voiced whole (the clip stamp names the engine), so no video mixes two narrators; the shared YouTube end-card clip stays in Marin's voice. Mark every free-voiced lesson in progress.md. To swap a lesson back to Marin later, run video:voice without VOICE_ENGINE, render and upload again. Check what was said against the script: on the first lessons, 1 to 1.5% of words differed, sound-alikes such as "cache" and "cash", no wrong numbers.
