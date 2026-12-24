@@ -117,6 +117,7 @@ const SHOTS: Shot[] = [
 
 const STILL = "*, *::before, *::after { animation: none !important; transition: none !important; } [popovertarget='focus-timer'], .xp-streak { display: none !important; }";
 
+// RM-17: the map draws its branches as the page scrolls; reduced motion has them drawn from the start.
 async function main() {
   const only = process.argv[2];
   fs.mkdirSync(OUT, { recursive: true });
@@ -125,7 +126,7 @@ async function main() {
   for (const shot of SHOTS) {
     if (only && only !== shot.name) continue;
     for (const theme of ["light", "dark"] as const) {
-      const context = await browser.newContext({ viewport: shot.viewport, deviceScaleFactor: 2 });
+      const context = await browser.newContext({ viewport: shot.viewport, deviceScaleFactor: 2, reducedMotion: "reduce" });
       // The theme the header switch would save (src/lib/browser/theme.ts), set before the page's own script reads it.
       await context.addInitScript(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme] as const);
       const page = await context.newPage();
