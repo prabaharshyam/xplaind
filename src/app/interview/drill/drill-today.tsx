@@ -105,7 +105,7 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-2 rounded-2xl p-4 ring-2 ring-brand-700 dark:ring-brand-300">
                 <span className="self-start rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-900 dark:bg-brand-950 dark:text-brand-200">Most like the real thing</span>
-                <h3 className="text-base font-semibold">A real interview with Zarina</h3>
+                <h3 className="text-base font-semibold">An AI mock interview with Zarina</h3>
                 <p className="text-sm leading-6">
                   Spoken question, follow-ups, a panel-style score and a fix list.
                 </p>

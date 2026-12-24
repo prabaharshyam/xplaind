@@ -204,6 +204,7 @@ test("the daily drill picks one question, a typed answer counts for today, and t
   await expect(page.getByRole("heading", { name: "1-day streak" })).toBeVisible();
   expect((await wcag(page)).violations).toEqual([]);
   // DR-2: the realistic interview leads; the free self-check is the second, clearly different option.
+  await expect(page.getByRole("heading", { name: "An AI mock interview with Zarina" })).toBeVisible(); // HD-11
   await expect(page.getByRole("link", { name: "Start with Zarina" })).toHaveAttribute("href", /drill=1#setup$/);
   const go = page.getByRole("link", { name: "Do a quick self-check" });
   await expect(go).toHaveAttribute("href", /\/interview\/simulator\?question=[a-z0-9-]+&drill=1#warm-up$/);
