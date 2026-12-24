@@ -111,6 +111,14 @@ export function Flight({ t, frame }: { t: Live; frame: number }) {
   );
 }
 
+/** A dot grid's size in world units: square cells, so its height follows from its width, columns and total. */
+function dotsSize(t: Live["def"]): [number, number] {
+  const total = (t.groups ?? []).reduce((n, g) => n + g.n, 0);
+  const cols = t.cols ?? 20;
+  const w = t.w ?? 6;
+  return [w, Math.ceil(total / cols) * (w / cols)];
+}
+
 /** Rough size in world units, for laying arrows between things. */
 export function sizeOf(t: Live["def"]): [number, number] {
   const n = (t.text ?? "").length;
@@ -134,6 +142,10 @@ export function sizeOf(t: Live["def"]): [number, number] {
       return [(t.values?.length ?? 0) * 1.22 + 1.3, 0.9];
     case "label":
       return [n * 0.15, 0.5];
+    case "dots":
+      return dotsSize(t);
+    case "plot":
+      return [t.w ?? 8, (t.h ?? 3) + (t.ticks ? 0.45 : 0)];
     default:
       return [2, 1];
   }
@@ -161,6 +173,8 @@ const ENTER: Record<string, { rise: number; from: number; bounce?: boolean; floa
   card: { rise: 22, from: 0.97, float: true },
   chip: { rise: 0, from: 0.85, bounce: true, float: true },
   icon: { rise: 0, from: 0.9, float: true },
+  dots: { rise: 0, from: 1 },
+  plot: { rise: 0, from: 1 },
   numbers: { rise: 16, from: 0.98 },
   node: { rise: 0, from: 0.92 },
   label: { rise: 0, from: 1 },
@@ -365,6 +379,86 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
             </svg>
             <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 40, color: C.ink, transform: `translateX(${(1 - slide) * -40}px)`, opacity: Math.min(1, slide * 1.4), whiteSpace: "nowrap" }}>{d.text}</div>
           </div>
+        </Placed>
+      );
+    }
+    case "dots": {
+      const [gw, gh] = dotsSize(d);
+      const cols = d.cols ?? 20;
+      const cell = (gw * U) / cols;
+      const tones = (d.groups ?? []).flatMap((g) => Array.from({ length: g.n }, () => g.tone));
+      return (
+        <Placed t={t} k={k} frame={frame} rise={false}>
+          <svg width={gw * U} height={gh * U} style={{ display: "block", overflow: "visible" }}>
+            {tones.map((tone, i) => {
+              // The whole grid fills in about a second, in reading order, however many dots it has.
+              const p = interpolate(age - (i / tones.length) * 30, [0, 7], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+              return <circle key={i} cx={(i % cols) * cell + cell / 2} cy={Math.floor(i / cols) * cell + cell / 2} r={cell * 0.36 * p} fill={tone === "mist" ? "rgba(15,26,28,0.16)" : TONE[tone]} />;
+            })}
+          </svg>
+        </Placed>
+      );
+    }
+    case "plot": {
+      const w = (d.w ?? 8) * U;
+      const h = (d.h ?? 3) * U;
+      const series = d.series ?? [];
+      const lo = d.min ?? 0;
+      const hi = d.max ?? Math.max(...series.flatMap((s) => s.values)) * 1.06;
+      const count = Math.max(...series.map((s) => s.values.length));
+      const step = d.kind === "bars" ? w / count : w / (count - 1);
+      const px = (i: number) => (d.kind === "bars" ? (i + 0.5) * step : i * step);
+      const py = (v: number) => h - ((v - lo) / (hi - lo)) * h;
+      const hot = (i: number) => (d.hot ?? []).some(([a, b]) => i >= a && i <= b);
+      const base = interpolate(age, [0, 14], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+      const draw = interpolate(age, [6, 48], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+      const text = { fontFamily: MONO, fontSize: 26 };
+      return (
+        <Placed t={t} k={k} frame={frame} rise={false}>
+          <svg width={w} height={h} style={{ display: "block", overflow: "visible" }}>
+            <line x1={0} x2={w * base} y1={h} y2={h} stroke="rgba(15,26,28,0.45)" strokeWidth={3} />
+            {d.kind === "bars" &&
+              series[0].values.map((v, i) => {
+                const p = pop(age, 4 + (i / count) * 18);
+                // Bars land in one colour; the hot ones light up when a "tone" op names the plot, or a second in without one.
+                const cue = t.tones[1] ? frame - t.tones[1].f : age - 30;
+                const lit = hot(i) ? interpolate(cue, [0, 12], [0, 1], clamp) : 0;
+                const top = py(v);
+                return <rect key={i} x={px(i) - step * 0.39} width={step * 0.78} y={h - (h - top) * p} height={Math.max(0, (h - top) * p)} rx={Math.min(6, step * 0.15)} fill={interpolateColors(lit, [0, 1], [tint(TONE[series[0].tone ?? "sea"], 38), TONE[t.tones[1]?.tone ?? "brass"]])} />;
+              })}
+            {d.kind === "line" &&
+              series.map((s, j) => {
+                const c = TONE[s.tone ?? "sea"];
+                const last = (s.values.length - 1) * draw;
+                const at = Math.floor(last);
+                const end = s.values[at] + ((s.values[at + 1] ?? s.values[at]) - s.values[at]) * (last - at);
+                const pts = [...s.values.slice(0, at + 1).map((v, i) => `${px(i)},${py(v)}`), `${px(last)},${py(end)}`];
+                return (
+                  <g key={j}>
+                    <polyline points={pts.join(" ")} fill="none" stroke={c} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx={px(last)} cy={py(end)} r={11} fill={c} opacity={base} />
+                    {s.label && (
+                      <text x={px(last) + 24} y={py(end) + 9} style={{ ...text, fill: c }} opacity={interpolate(age, [44, 54], [0, 1], clamp)}>
+                        {s.label}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            {d.rule && (
+              <g opacity={interpolate(age, [20, 32], [0, 1], clamp)}>
+                <line x1={0} x2={w} y1={py(d.rule.at)} y2={py(d.rule.at)} stroke={TONE[d.rule.tone ?? "red"]} strokeWidth={3} strokeDasharray="12 10" />
+                <text x={w + 24} y={py(d.rule.at) + 9} style={{ ...text, fill: TONE[d.rule.tone ?? "red"] }}>
+                  {d.rule.text}
+                </text>
+              </g>
+            )}
+            {(d.ticks ?? []).map((tk) => (
+              <text key={tk.at} x={px(tk.at)} y={h + 40} textAnchor="middle" style={{ ...text, fill: C.soft }} opacity={base}>
+                {tk.text}
+              </text>
+            ))}
+          </svg>
         </Placed>
       );
     }

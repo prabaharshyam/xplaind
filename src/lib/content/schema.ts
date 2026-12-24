@@ -1138,6 +1138,38 @@ const StageThing = z.discriminatedUnion("type", [
     max: z.number().positive().optional(),
     unit: z.string().max(12).optional(),
   }),
+  /**
+   * A grid of dots, one per case (a question, a user, an answer), filled group by group in reading order, so a share is
+   * something you can count. w is the grid's width; rows follow from cols and the total.
+   */
+  z.strictObject({
+    type: z.literal("dots"),
+    id: Id,
+    x: X,
+    y: Y,
+    w: z.number().min(1).max(14),
+    cols: z.number().int().min(2).max(50),
+    groups: z.array(z.strictObject({ n: z.number().int().min(1).max(400), tone: Tone })).min(1).max(6),
+  }),
+  /**
+   * A chart of computed values: bars or lines on a shared scale (0 to max, or the largest value). `hot` lights up bars
+   * [from, to] (indexes, inclusive) when a `tone` op names the plot (in that tone), or a second after it lands; `ticks` label the x axis by index; `rule` is a dashed level line.
+   */
+  z.strictObject({
+    type: z.literal("plot"),
+    id: Id,
+    x: X,
+    y: Y,
+    w: z.number().min(3).max(14),
+    h: z.number().min(1).max(6),
+    kind: z.enum(["bars", "line"]),
+    series: z.array(z.strictObject({ values: z.array(z.number()).min(2).max(60), tone: Tone.optional(), label: Text.max(28).optional() })).min(1).max(3),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    hot: z.array(z.tuple([z.number().int().min(0), z.number().int().min(0)])).max(3).optional(),
+    ticks: z.array(z.strictObject({ at: z.number().min(0), text: Text.max(16) })).max(12).optional(),
+    rule: z.strictObject({ at: z.number(), text: Text.max(28), tone: Tone.optional() }).optional(),
+  }),
   /** One numbered line of the closing summary: its number ticks to a check as it lands. w is the row width. */
   z.strictObject({ type: z.literal("point"), id: Id, x: X, y: Y, n: z.number().int().min(1).max(9), text: Text.max(64), w: z.number().min(4).max(15).optional() }),
   /** A ruler (0 to 1 unless min and max say otherwise) with one band marked. */

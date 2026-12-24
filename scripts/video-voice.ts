@@ -142,7 +142,7 @@ async function main() {
       scenes.push({ ...scene, beats, words, audio: `audio/${id}/${i + 1}.wav`, seconds });
       console.log(`${id} part ${i + 1}: ${seconds.toFixed(1)} s`);
     }
-    const out = { id, title: e.title, lesson: lesson?.title ?? id, level: lesson?.level ?? "", scenes, cta, lotties };
+    const out = { id, title: e.title, lesson: lesson?.title ?? id, level: lesson?.tier === "expert" ? "expert" : (lesson?.level ?? ""), scenes, cta, lotties };
     fs.mkdirSync(path.join(ROOT, "video/public/explainers"), { recursive: true });
     fs.writeFileSync(path.join(ROOT, "video/public/explainers", `${id}.json`), JSON.stringify(out, null, 1));
     console.log(`${id}: ${scenes.reduce((n, s) => n + s.seconds, 0).toFixed(1)} s in total`);
