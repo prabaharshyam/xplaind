@@ -175,9 +175,35 @@ test("phones skip the 3D route and never download three.js (PF-1, HD-8)", async 
   await expect(page.getByRole("region", { name: "From where you are to your AI job" })).toBeHidden();
 });
 
+test("on phones the headline is two lines, \"Move into an AI career\" and \"from any job.\" (HD-10)", async ({ page }) => {
+  await page.goto("/");
+  const h1 = page.getByRole("heading", { level: 1 });
+  for (const width of [320, 344, 360, 375, 390, 412, 430, 540, 639]) {
+    await page.setViewportSize({ width, height: 800 });
+    const m = await h1.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.querySelector("span")!);
+      const mark = el.querySelector(".nb-mark")!.getBoundingClientRect();
+      const job = el.querySelector(".nb-mark")!.parentElement!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return {
+        lines: Math.round(box.height / parseFloat(getComputedStyle(el).lineHeight)),
+        firstLineRight: range.getBoundingClientRect().right,
+        underlineFits: Math.abs(mark.left - job.left) < 1 && Math.abs(mark.right - job.right) < 1 && mark.top > job.top + job.height / 2,
+        lastLineLower: job.top > range.getBoundingClientRect().top + 10,
+      };
+    });
+    expect(m.lines, `lines at ${width}px`).toBe(2);
+    expect(m.firstLineRight, `first line fits at ${width}px`).toBeLessThanOrEqual(width - 16);
+    expect(m.underlineFits, `underline under "any job." at ${width}px`).toBe(true);
+    expect(m.lastLineLower, `"any job." on the second line at ${width}px`).toBe(true);
+  }
+});
+
 test("the home page shows the path into AI and the mock interview above the fold (VI-17, SW-2, HD-6)", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator(".home-hero");
+  await expect(hero.getByText("No AI background? Good. We'll show you what to learn, keep it simple, and get you interview-ready.")).toBeVisible(); // HD-9
   const find = hero.getByRole("link", { name: "Find my path into AI" });
   await expect(find).toHaveAttribute("href", "/switch");
   expect((await find.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);

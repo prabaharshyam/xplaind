@@ -109,15 +109,20 @@ async function exerciseWidgets(page: import("@playwright/test").Page, id: string
   }
 }
 
-test("on every lesson, the flashcards, Try it and key terms respond", async ({ page }) => {
-  test.setTimeout(420_000);
-  const { bundle } = loadContent(path.resolve(__dirname, "../content"));
-  for (const { data: stop } of bundle.stops) {
-    if (!stop.exercise || stop.flashcards.length === 0) continue;
-    await page.goto(`/stop/${stop.id}`);
-    await exerciseWidgets(page, stop.id);
-  }
-});
+// QA-3: in three parts, because one test over every lesson outgrew its seven minutes (24 Dec) and a retry then ran the whole
+// job out of time. Together the parts still open every lesson.
+const PARTS = 3;
+for (let part = 0; part < PARTS; part++) {
+  test(`on every lesson, the flashcards, Try it and key terms respond (part ${part + 1} of ${PARTS})`, async ({ page }) => {
+    test.setTimeout(420_000);
+    const { bundle } = loadContent(path.resolve(__dirname, "../content"));
+    const lessons = bundle.stops.map((s) => s.data).filter((s) => s.exercise && s.flashcards.length > 0);
+    for (const stop of lessons.filter((_, i) => i % PARTS === part)) {
+      await page.goto(`/stop/${stop.id}`);
+      await exerciseWidgets(page, stop.id);
+    }
+  });
+}
 
 test("the lesson widgets still work when the browser blocks storage", async ({ page }) => {
   await page.addInitScript(() => {

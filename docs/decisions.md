@@ -1505,3 +1505,7 @@ After the files lesson, the owner asked to check the other lessons. A search fou
 - **₹1,899, not ₹1,915.20.** An exact 20% off ₹2,394 is ₹1,915.20; the owner chose a round ₹1,899, a little more than 20% off, so the label stays true. `passMinor` in `offer.ts` is the one place that prices a pass after a discount: the page, both order routes and both payment checks use it, because a check that disagreed would take the money and grant nothing.
 - **Referrals keep paying.** An offer replaces the friend's 10%. With an offer that never ends, dropping the referral as the holiday offer does would have ended the sharer's 7 days on the longer passes, so the referral is still recorded.
 - **"Full price" lines changed.** The strip and the pop-up said passes go back to full price after the timer. For a first-time buyer that is no longer true, so they now name the next price.
+
+## 2026-12-24: The line under the home headline (HD-9)
+
+The owner said the old line ("Pick where you are today. Follow one path: ...") did not catch attention. Offered three angles (hook, reassurance, clarity), the owner chose reassurance. It speaks to career switchers, the main audience, and answers their first worry in the first words. The roadmap, lessons and mock interview the old line listed are still in the hero: the buttons and the figure's tabs show them.
