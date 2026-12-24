@@ -181,7 +181,7 @@ test("every review note in the row is the same height, and the mock interview pa
   expect(new Set(heights).size).toBe(1);
   const dark = page.locator('main section[data-theme="dark"]');
   await expect(dark).toHaveCount(1);
-  await expect(dark.locator("#interview-heading")).toHaveCount(1);
+  await expect(dark.locator("#interview-heading")).toHaveText("An AI mock interview that gets you ready for the real one"); // HD-11
   await expect(dark.getByRole("link", { name: "Try 2 questions" })).toHaveAttribute("href", "/interview/simulator");
   await expect(dark.getByRole("link", { name: "See a sample report" })).toHaveAttribute("href", "/interview/sample-report");
 });

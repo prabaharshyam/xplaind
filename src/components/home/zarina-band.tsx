@@ -12,7 +12,8 @@ const WAVE = [8, 14, 22, 12, 28, 18, 34, 20, 26, 12, 30, 16, 22, 10, 18, 8];
 /**
  * HD-6: section 04, the notebook's one dark page (grid on page-deep). The mock interview is the product people pay for
  * (owner's focus point 3). Owner, 2026-12-20: "Don't mention 'Talk to Zarina' - nobody knows what/who is Zarina", so the
- * heading says what it is, a real-like mock interview, and the copy introduces Zarina as the AI interviewer. The report
+ * heading says what it is. HD-11 (owner, 2026-12-24): it says AI and mock in the heading itself, because "Practise a real
+ * interview" read as if a person takes it, and most people don't read the text below. The report
  * figure starts at 768 px, so the phone page stays short (home.spec: under 10.5 screens at 360 px).
  */
 export function ZarinaBand() {
@@ -22,11 +23,10 @@ export function ZarinaBand() {
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-16">
         <div>
           <h2 id="interview-heading" className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-balance text-white md:text-5xl">
-            Practise a real interview before the real one
+            An AI mock interview that gets you ready for the real one
           </h2>
           <p className="mt-4 max-w-xl text-base leading-7 text-brand-100 md:text-lg md:leading-8">
-            Zarina, our AI interviewer, asks, follows up and scores you like a real interview. Then you get a detailed report: a hiring verdict, a score
-            for each skill and a 4-week plan.
+            Zarina asks, follows up and scores your answers. Then you get a detailed report: a hiring verdict, a score for each skill and a 4-week plan.
           </p>
           <div aria-hidden="true" className="mt-7 flex items-center gap-4 rounded-3xl bg-white/5 p-4 ring-1 ring-white/10 md:p-5">
             <ZarinaOrb size="md" state="speaking" />
