@@ -103,7 +103,7 @@ export function ResultView({
         <h1 id="result-heading" className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">
           {result.topOfLadder
             ? `You are at the top of the ladder: ${start?.name}`
-            : `Start at ${levelText(result.startLevel)}: ${start?.name}`}
+            : `Start at ${levelText(result.startLevel).replace(" ", "\u00a0")}: ${start?.name}`}
         </h1>
         <p className="leading-7 text-zinc-700 dark:text-zinc-300">
           {passed
