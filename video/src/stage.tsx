@@ -354,7 +354,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const v = k.value ?? 0;
       // Bars without a tone use the teal, not ink, so mixed sets look even.
       const barColor = d.tone ? color : C.teal;
-      const shown = d.format === "percent" ? `${Math.round(v * 100)}%` : d.format === "count" ? `${Math.round(v * (d.max ?? 1)).toLocaleString("en-US")}${d.unit ? ` ${d.unit}` : ""}` : v.toFixed(2);
+      const shown = d.format === "percent" ? `${Math.round(v * 100)}%` : d.format === "count" ? `${Math.round(v * (d.max ?? 1)).toLocaleString("en-US")}${d.unit ? ` ${d.unit}` : ""}` : (v * (d.max ?? 1)).toFixed(2);
       return (
         <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w }}>
