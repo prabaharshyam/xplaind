@@ -2,7 +2,9 @@
 
 For a session on the "xplaind" environment (or one that already reaches api.openai.com, assets-v2.lottiefiles.com and blob.vercel-storage.com). Never read, print or paste a key: the network adds the real ones. This file stands alone; read CLAUDE.md and the VID-1 notes in docs/HANDOVER.md as well.
 
-**Batch 1:** branch `claude/project-thread-b64h53`, ids `eval-statistics judge-calibration eval-set-design online-experiments`. The owner approved the voice cost for this batch only, on a figure of under US$1; expect about US$0.35. Stop and tell him if it heads past US$1.
+**Batch 1:** branch `claude/project-thread-b64h53`, ids `eval-statistics judge-calibration eval-set-design online-experiments`. The owner approved all 182 on 24 Dec, on an estimate of about US$16 for the voices; batch 1 should be about US$0.35.
+
+**Later batches:** the same steps with that batch's ids; "Where each batch stands" in plan.md says which are ready. What to look at in the stills is listed for each batch at the end of this file.
 
 ```bash
 git fetch origin claude/project-thread-b64h53 && git checkout claude/project-thread-b64h53 && git pull
@@ -46,4 +48,16 @@ npm run content:validate
 
 Watch each video once at normal speed, sound on, before saying it is ready: the voice reads every number correctly, each picture arrives on its word, and nothing sits still for long.
 
-**Then stop.** Commit the `video` blocks to the same branch (message starts `VID-1:`) and push. Open no pull request and merge nothing: the owner watches the batch first. Report the four video links, each length, what the voice cost and anything changed in a script. On his yes, one pull request for the batch, with the PRD row, the docs/decisions.md note and docs/HANDOVER.md brought up to date in it.
+**Then publish.** Commit the `video` blocks (message starts `VID-1:`). The owner asked on 24 Dec for finished batches to go live without waiting for him, so open one pull request for what is finished, about one merge a day to save builds, and merge it once every check passes, with the PRD row, the docs/decisions.md note and docs/HANDOVER.md brought up to date in it.
+
+## Stills to look at, by batch
+
+**Batch 2.** Ids: `retrieval-scoring-internals embedding-models-in-depth rerankers-in-depth index-freshness-and-versioning retrieval-evaluation-in-depth llm-inference-performance quantisation-in-depth serving-capacity-planning self-hosting-economics`
+
+- Bars marked `format: decimal` with a `max` now print value x max to two places (retrieval-evaluation-in-depth part 6 must read 0.95 and 0.68, serving-capacity-planning part 8 must read 0.41, 0.75 and 1.82).
+- Value labels that sit just above chart bars: retrieval-evaluation-in-depth part 5, llm-inference-performance part 7, rerankers-in-depth part 3.
+- Line charts with two lines and names at their right end: retrieval-scoring-internals part 5, self-hosting-economics parts 4 and 5.
+- serving-capacity-planning part 2 (240 dots) and part 3 (five blocks of 48): the dots should be countable, not a solid block.
+- The quantisation-in-depth number rows (parts 2 to 4) must line up column by column.
+
+Two lessons need a small correction beside their videos. **serving-capacity-planning** says 22 GPUs all day average 30% use and cost about $1.38 a million tokens; from its own figures (240 requests in flight on 22 x 48 places) it is 23% and $1.82, which is what the video says. **self-hosting-economics** says break-even is at about half the volume; with whole GPUs the API is cheaper again between about 75% and 81% of today's volume, which the video shows.

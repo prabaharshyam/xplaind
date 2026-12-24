@@ -1133,7 +1133,7 @@ const StageThing = z.discriminatedUnion("type", [
     value: z.number().min(0).max(1),
     w: z.number().min(3).max(14).optional(),
     tone: Tone.optional(),
-    /** How the number beside the bar reads: 0.42 (default), 42% ("percent"), or value × max with a unit ("count"). */
+    /** How the number beside the bar reads: 0.42 (default; value × max when max is given), 42% ("percent"), or value × max with a unit ("count"). */
     format: z.enum(["decimal", "percent", "count"]).optional(),
     max: z.number().positive().optional(),
     unit: z.string().max(12).optional(),

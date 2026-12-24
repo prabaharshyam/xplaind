@@ -1,0 +1,231 @@
+id: llm-inference-performance
+title: "Slow to start, then steady: why AI answers stream that way"
+summary: "Your AI app takes 1.8 seconds to say its first word, then types at a steady pace. Those are two different problems with two different fixes. See what the GPU is really waiting for, work out its speed limit with one division, count how many users fit in memory, and learn which lever moves which number."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/llm-inference-performance.mdx: the 8-billion-parameter model on one 80 GB GPU, 6,000-token prompts and 400-token answers,
+# 1.8 s and 35 tokens a second, 128 KiB a token, 800 MiB a request, 3.35 TB/s. The code in part 5 was run as shown. The guess-ahead
+# chart in part 7 is the expected-tokens formula in Leviathan and others (2023), four guesses a step, worked out in
+# docs/plans/explainer-videos/batch-2-numbers.py.
+scenes:
+  - chapter: "Two kinds of slow"
+    voice: "Recreate the feeling of waiting, then typing. Pause after 'would that fix both?'"
+    say: "You ask an assistant a question. Nothing happens for almost two seconds. Then the answer starts, and the words arrive at a steady pace, thirty five tokens each second. Your team wants it to start sooner, and type faster. Someone suggests a chip that calculates twice as fast. Would that fix both? Take a guess. It depends on what the chip is actually waiting for."
+    beats:
+      - at: "You ask an assistant"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "two kinds of slow", size: 60 } }
+          - { show: { type: ui, id: ch1, x: 4.6, y: 3.6, w: 7.2, kind: chat, title: "Legal assistant", rows: [{ text: "Can we end this contract early?", meta: you }] } }
+      - at: "almost two seconds"
+        do: [{ show: { type: bar, id: w1, x: 11.8, y: 2.9, w: 6.4, value: 0.9, format: decimal, max: 2, tone: red, label: "seconds to the first word" } }]
+      - at: "thirty five tokens"
+        do: [{ show: { type: bar, id: s1, x: 11.8, y: 4.1, w: 6.4, value: 0.7, format: count, max: 50, unit: "/s", tone: brass, label: "tokens, once it starts" } }]
+      - at: "start sooner, and type"
+        do: [{ show: { type: label, id: g1l, x: 11.8, y: 4.75, tone: sea, text: "start sooner, type faster" } }]
+      - at: "calculates twice as fast"
+        do: [{ show: { type: card, id: g1, x: 11.8, y: 5.8, w: 6.4, tone: sea, icon: model, text: "a chip that calculates 2x faster?" } }]
+      - at: "Would that fix both"
+        do: [{ show: { type: lottie, id: th1, x: 4.2, y: 6.2, size: 2.2, name: curious } }]
+      - at: "actually waiting for"
+        do: [{ show: { type: label, id: wt1, x: 11.8, y: 6.9, tone: brass, text: "what is it waiting for?" } }]
+
+  - chapter: "Read it all, then write"
+    voice: "Two clearly different moods: a rush for reading, a slow step for writing."
+    say: "Answering happens in two phases. First the model reads. It takes in your whole prompt at once, with the chip's calculators flat out. This is called prefill, and it's most of the wait before the first word. Then it writes, one token at a time, going back over everything so far. This is called decode. Two phases, and they're slow for two different reasons."
+    beats:
+      - at: "Answering happens"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "reading, then writing", size: 52 } }
+          - { show: { type: label, id: s2, x: 8, y: 2.2, tone: dim, text: "one answer, two phases" } }
+      - at: "It takes in your whole"
+        do:
+          - { show: { type: dots, id: d2, x: 4.4, y: 4.0, w: 5.6, cols: 20, groups: [{ n: 120, tone: sea }] } }
+          - { show: { type: label, id: d2l, x: 4.4, y: 5.2, text: "the whole prompt at once" } }
+      - at: "This is called prefill"
+        do: [{ show: { type: card, id: p2, x: 4.4, y: 6.3, w: 5.6, tone: sea, icon: doc, text: prefill, sub: "sets the wait" } }]
+      - at: "one token at a time"
+        do: [{ show: { type: chip, id: t2a, x: 9.6, y: 4.0, text: we } }]
+      - at: "going back over"
+        do:
+          - { show: { type: chip, id: t2b, x: 11.0, y: 4.0, text: can } }
+          - { show: { type: chip, id: t2c, x: 12.5, y: 4.0, text: end } }
+          - { show: { type: chip, id: t2d, x: 13.9, y: 4.0, text: it } }
+          - { show: { type: label, id: d2m, x: 11.8, y: 5.2, text: "one token at a time" } }
+      - at: "This is called decode"
+        do: [{ show: { type: card, id: q2, x: 11.8, y: 6.3, w: 5.6, tone: brass, icon: chat, text: decode, sub: "sets the typing speed" } }]
+
+  - chapter: "The speed limit"
+    voice: "Build to one simple division. Let 'about two hundred' land."
+    say: "Let's look at writing first. To make one token, the chip must read every weight in the model from memory. Ours is sixteen gigabytes. The sums are easy, but fetching all that isn't. A big data centre chip moves about three thousand three hundred and fifty gigabytes a second. Divide the two, and the limit is about two hundred tokens each second. A faster calculator wouldn't help the typing. Memory is what it's waiting for."
+    beats:
+      - at: "Let's look at writing"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "the speed limit is memory", size: 52 } }
+          - { show: { type: card, id: w3, x: 3.2, y: 3.2, w: 4.8, tone: brass, icon: database, text: "16 GB of weights", sub: "read for every token" } }
+      - at: "Ours is sixteen"
+        do: [{ show: { type: chip, id: sz3, x: 3.2, y: 4.4, tone: dim, text: "8 billion weights" } }]
+      - at: "fetching all that"
+        do:
+          - { show: { type: card, id: m3, x: 12.6, y: 3.2, w: 5, tone: sea, icon: model, text: chip, sub: "waiting for memory" } }
+          - { show: { type: arrow, id: a3, from: w3, to: m3, label: "every token" } }
+      - at: "about three thousand three"
+        do: [{ show: { type: chip, id: b3, x: 8, y: 4.4, text: "3,350 GB a second" } }]
+      - at: "Divide the two"
+        do: [{ show: { type: card, id: f3, x: 8, y: 5.6, w: 7.4, tone: sea, icon: chart, text: "3,350 / 16 = about 209 tokens/s", sub: "the ceiling for one answer" } }]
+      - at: "a faster calculator"
+        do: [{ show: { type: label, id: x3, x: 8, y: 6.8, tone: red, text: "calculating faster doesn't lift it" } }]
+
+  - chapter: "Share the trip"
+    voice: "Warm analogy, like a bus. Slight smile on 'the empty seats'."
+    say: "Here's the lucky part. If the chip has to read all those weights for one user, it can serve thirty two users on the same trip for little extra. That's batching. It's like a bus. The journey costs the same, so fill the empty seats. Good servers go one better, with continuous batching. They let people on and off at every stop, so a short answer never waits for a long one."
+    beats:
+      - at: "Here's the lucky"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "one trip, many passengers", size: 52 } }
+          - { show: { type: label, id: s4, x: 8, y: 2.2, tone: dim, text: "one read of the weights" } }
+      - at: "for one user"
+        do:
+          - { show: { type: dots, id: d4a, x: 4.0, y: 3.6, w: 5.6, cols: 16, groups: [{ n: 1, tone: sea }, { n: 31, tone: mist }] } }
+          - { show: { type: label, id: l4a, x: 4.0, y: 4.5, text: "1 answer a trip" } }
+      - at: "thirty two users"
+        do:
+          - { show: { type: dots, id: d4b, x: 11.8, y: 3.6, w: 5.6, cols: 16, groups: [{ n: 32, tone: sea }] } }
+          - { show: { type: label, id: l4b, x: 11.8, y: 4.5, tone: sea, text: "32 answers, same trip" } }
+      - at: "That's batching"
+        do: [{ show: { type: chip, id: b4, x: 8, y: 5.4, tone: sea, text: batching } }]
+      - at: "fill the empty seats"
+        do: [{ tone: { id: b4, tone: brass } }]
+      - at: "on and off at every stop"
+        do: [{ show: { type: card, id: c4, x: 8, y: 6.5, w: 9.4, tone: sea, icon: user, text: "join and leave at every token", sub: "continuous batching" } }]
+
+  - chapter: "What fills the memory"
+    voice: "Work it out aloud, together. Slow and exact on the last number."
+    say: "So why not take a thousand users? Because each one needs room. The model keeps notes on every token it has seen, so it never works them out again. That's the K V cache. Here, it's a hundred and twenty eight kilobytes a token. So six thousand tokens of prompt and four hundred of answer come to eight hundred megabytes, for one user. With sixty gigabytes free, about seventy five people fit."
+    beats:
+      - at: "So why not"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "how many users fit?", size: 52 } }
+          - { show: { type: label, id: s5, x: 8, y: 2.05, tone: dim, text: "notes on every token: the KV cache" } }
+      - at: "keeps notes on every"
+        do:
+          - show:
+              type: code
+              id: code5
+              x: 5.6
+              y: 4.55
+              code: |-
+                layers, heads, size = 32, 8, 128
+                # a key and a value, 2 bytes per number
+                per_token = 2 * layers * heads * size * 2
+                request = 6400 * per_token
+                print(per_token // 1024, "KiB a token")
+                print(request // 1024**2, "MiB a request")
+              output: "128 KiB a token\n800 MiB a request"
+      - at: "a hundred and twenty eight kilobytes"
+        do: [{ show: { type: label, id: k5, x: 13.0, y: 2.6, tone: dim, text: "128 KiB a token" } }]
+      - at: "for one user"
+        do: [{ show: { type: chip, id: u5, x: 13.0, y: 3.4, tone: brass, text: "800 MiB each" } }]
+      - at: "about seventy five people"
+        do:
+          - { show: { type: dots, id: p5, x: 13.0, y: 4.9, w: 4, cols: 15, groups: [{ n: 75, tone: sea }] } }
+          - { show: { type: label, id: p5l, x: 13.0, y: 5.8, text: "60 GiB: about 75" } }
+
+  - chapter: "Start sooner"
+    voice: "Practical, one lever at a time. Cheerful on the simplest fix."
+    say: "Now fix the slow start. It comes from reading, so give it less to read. A quarter of every prompt here is the same instructions, fifteen hundred tokens. Keep the notes for that part, and never read it again. That's prefix caching. Next, send five retrieved passages instead of twelve. And split long prompts into chunks, so one huge document doesn't hold up everyone else. Often a shorter prompt beats any clever trick."
+    beats:
+      - at: "Now fix the slow"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "fixing the slow start", size: 52 } }
+          - { show: { type: label, id: s6, x: 8, y: 2.2, tone: dim, text: "less to read, sooner to start" } }
+      - at: "A quarter of every"
+        do: [{ show: { type: bar, id: p6, x: 6.4, y: 3.2, w: 10, value: 0.25, format: percent, tone: brass, label: "same instructions: 1,500 of 6,000 tokens" } }]
+      - at: "Keep the notes"
+        do: [{ show: { type: chip, id: c6, x: 13.6, y: 3.2, tone: sea, text: "read once" } }]
+      - at: "five retrieved passages"
+        do: [{ show: { type: bar, id: r6, x: 6.4, y: 4.4, w: 10, value: 1, format: count, max: 12, tone: sea, label: "retrieved passages sent" } }]
+      - at: "instead of twelve"
+        do: [{ move: { id: r6, value: 0.4167 } }]
+      - at: "split long prompts"
+        do:
+          - { show: { type: dots, id: l6, x: 6.4, y: 5.8, w: 10, cols: 24, groups: [{ n: 8, tone: sea }, { n: 8, tone: brass }, { n: 8, tone: sea }] } }
+          - { show: { type: label, id: l6l, x: 6.4, y: 6.4, text: "one long prompt, read in turns" } }
+      - at: "Often a shorter prompt"
+        do: [{ show: { type: chip, id: b6, x: 13.4, y: 5.8, tone: sea, text: "shorter wins" } }]
+
+  - chapter: "Type faster"
+    voice: "Curious on guessing ahead. Honest on the limits."
+    say: "And the typing? The chip is waiting for weights, so make them smaller. In four bits instead of sixteen, there's a quarter as much to fetch. Or guess ahead. A small model suggests four tokens, and the big one checks them all in one trip. If eight guesses in ten are right, you get more than three tokens for the price of one. If two in ten are, you gain almost nothing. So it shines on predictable text."
+    beats:
+      - at: "And the typing"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "fixing the slow typing", size: 52 } }
+          - { show: { type: label, id: s7, x: 8, y: 2.2, tone: dim, text: "tokens per trip, when a small model guesses four" } }
+      - at: "a quarter as much"
+        do: [{ show: { type: card, id: q7, x: 3.0, y: 3.4, w: 4.6, tone: sea, icon: layers, text: "4-bit weights", sub: "a quarter to fetch" } }]
+      - at: "Or guess ahead"
+        do: [{ show: { type: card, id: g7, x: 3.0, y: 5.0, w: 4.6, tone: brass, icon: sparkle, text: "guess ahead", sub: "speculative decoding" } }]
+      - at: "If eight guesses in ten"
+        do: [{ show: { type: plot, id: pl7, x: 10.3, y: 4.75, w: 7.2, h: 3, kind: bars, max: 4.6, series: [{ values: [1.25, 1.65, 2.31, 3.36, 4.1] }], hot: [[3, 3]], ticks: [{ at: 0, text: "20%" }, { at: 1, text: "40%" }, { at: 2, text: "60%" }, { at: 3, text: "80%" }, { at: 4, text: "90%" }], rule: { at: 1, text: "no gain", tone: red } } }]
+      - at: "more than three tokens"
+        do:
+          - { tone: { id: pl7, tone: sea } }
+          - { show: { type: label, id: g7a, x: 11.74, y: 3.8, tone: sea, text: "3.4" } }
+      - at: "If two in ten"
+        do: [{ show: { type: label, id: g7b, x: 7.42, y: 5.15, tone: red, text: "1.25" } }]
+      - at: "shines on predictable"
+        do: [{ show: { type: label, id: g7c, x: 10.3, y: 7.2, text: "share of guesses that are right" } }]
+
+  - chapter: "Measure the busy hour"
+    voice: "Experienced engineer's advice. Slower and firmer on the final sentence."
+    say: "Last, measure it properly. One user at midnight tells you nothing about noon, when requests queue. Track the two numbers apart, and look at the slowest one in twenty, not the average. Watch for prompts that quietly grow, because every extra passage slows the start and fills memory. And after each change, run your own test questions again. A four bit model can chat beautifully, and still misread the numbers in a contract."
+    beats:
+      - at: "Last, measure it"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "measure at the busiest hour", size: 52 } }
+          - { show: { type: lottie, id: an8, x: 13.6, y: 3.3, size: 2.6, name: analyst } }
+      - at: "Track the two numbers"
+        do:
+          - { show: { type: chip, id: t8a, x: 3.6, y: 2.9, tone: sea, text: "time to first word" } }
+          - { show: { type: chip, id: t8b, x: 8.4, y: 2.9, tone: brass, text: "typing speed" } }
+      - at: "the slowest one in twenty"
+        do:
+          - { show: { type: dots, id: d8, x: 6.0, y: 4.1, w: 8, cols: 20, groups: [{ n: 19, tone: mist }, { n: 1, tone: red }] } }
+          - { show: { type: label, id: d8l, x: 6.0, y: 4.7, tone: red, text: "watch the slowest 1 in 20 (p95)" } }
+      - at: "prompts that quietly grow"
+        do: [{ show: { type: chip, id: g8, x: 6.0, y: 5.6, tone: brass, text: "prompts creep up over time" } }]
+      - at: "run your own test questions"
+        do: [{ show: { type: card, id: e8, x: 6.0, y: 6.7, w: 9.6, tone: sea, icon: check, text: "after each change: run your own questions" } }]
+      - at: "still misread the numbers"
+        do: [{ show: { type: chip, id: ms8, x: 13.4, y: 6.7, tone: red, text: "contract numbers?" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So a faster calculator helps the start, and hardly touches the typing. Here's what you learnt. One: the wait comes from reading the prompt. Two: typing speed is limited by memory, not by sums. Three: batching shares each trip between users. Four: every user needs room for the KV cache. And five: send less, shrink the weights, then test again. Now try it: measure your app's first word and its typing speed at its busiest hour."
+    beats:
+      - at: "So a faster"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "The wait comes from reading the prompt" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Typing speed is limited by memory" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Batching shares each trip between users" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Every user needs room for the KV cache" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Send less, shrink the weights, test again" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: time both numbers at your busiest hour", tone: sea, w: 10.1, icon: sparkle } }]

@@ -1,0 +1,218 @@
+id: retrieval-scoring-internals
+title: "Why does search put the wrong passage first?"
+summary: "One passage says \"leave\" six times. The other says it twice. Which should rank first? Score both by hand with BM25 and see why rare words win, why repetition stops paying, how a long document can cheat, what embeddings and approximate indexes miss, and how to merge two rankings without breaking them."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/retrieval-scoring-internals.mdx: chunk A (7.80) and chunk B (1.86), k1 1.2, b 0.75, IDF 4.383 and 1.203, the
+# recall fall from 0.94 to 0.81 and the rank-fusion figures. Recomputed in docs/plans/explainer-videos/batch-2-numbers.py, with the
+# curve in part 5: a 4,000-word handbook that says the rare term 20 times and "leave" 120 times (made-up counts, said on screen).
+scenes:
+  - chapter: "Which one wins?"
+    voice: "Open like a small quiz between friends. A real pause after 'Which one should come first?'"
+    say: "An employee asks an assistant, can I carry forward leave? Two passages are in the running. Passage A is forty words long. It says carry forward once, and leave twice. Passage B is a long overview. It says leave six times, and never mentions carrying anything forward. Which one should come first? Pick one, and we'll score them both by hand."
+    beats:
+      - at: "An employee asks"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "which passage should win?", size: 60 } }
+          - { show: { type: ui, id: ask1, x: 4.6, y: 3.6, w: 7.4, kind: search, title: "HR assistant", query: "carry forward leave", rows: [] } }
+      - at: "Passage A"
+        do: [{ show: { type: card, id: a1, x: 11.8, y: 3.0, w: 5.6, tone: sea, icon: doc, text: "passage A: 40 words", sub: "carry forward x1, leave x2" } }]
+      - at: "Passage B"
+        do: [{ show: { type: card, id: b1, x: 11.8, y: 4.6, w: 5.6, tone: brass, icon: doc, text: "passage B: 250 words", sub: "leave x6" } }]
+      - at: "never mentions carrying"
+        do: [{ show: { type: label, id: no1, x: 11.8, y: 5.6, tone: red, text: "no carry forward at all" } }]
+      - at: "Which one should come"
+        do:
+          - { show: { type: lottie, id: th1, x: 3.6, y: 6.0, size: 2.4, name: curious } }
+          - { show: { type: label, id: q1, x: 9.6, y: 6.7, tone: brass, text: "A or B: which one comes first?" } }
+
+  - chapter: "Rare words count more"
+    voice: "Clear and unhurried. Let the comparison between the two numbers land."
+    say: "Keyword search usually scores with a formula called BM25. It adds up a contribution for each query word it finds. First question: how rare is the word? Out of a thousand passages, carry forward appears in only twelve. Finding it tells you a lot. Leave appears in three hundred, so it tells you little. The formula turns that into weights: about four point four for the rare one, and one point two for the common one."
+    beats:
+      - at: "Keyword search usually"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "rare words count more", size: 52 } }
+          - { show: { type: chip, id: bm, x: 8, y: 2.4, tone: sea, text: "BM25: add up every query word" } }
+      - at: "how rare is the word"
+        do: [{ show: { type: label, id: key2, x: 8, y: 5.3, tone: dim, text: "1 dot = 10 passages" } }]
+      - at: "carry forward appears"
+        do:
+          - { show: { type: label, id: l2a, x: 4.2, y: 3.2, text: "carry forward: 12 of 1,000" } }
+          - { show: { type: dots, id: d2a, x: 4.2, y: 4.4, w: 4.4, cols: 20, groups: [{ n: 1, tone: sea }, { n: 99, tone: mist }] } }
+      - at: "Leave appears"
+        do:
+          - { show: { type: label, id: l2b, x: 11.8, y: 3.2, text: "leave: 300 of 1,000" } }
+          - { show: { type: dots, id: d2b, x: 11.8, y: 4.4, w: 4.4, cols: 20, groups: [{ n: 30, tone: brass }, { n: 70, tone: mist }] } }
+      - at: "about four point four"
+        do: [{ show: { type: card, id: w2a, x: 4.2, y: 6.4, w: 4.6, tone: sea, text: "weight 4.38", sub: rare } }]
+      - at: "one point two"
+        do: [{ show: { type: card, id: w2b, x: 11.8, y: 6.4, w: 4.6, tone: brass, text: "weight 1.20", sub: common } }]
+
+  - chapter: "Repeating stops paying"
+    voice: "Steady, then a hint of satisfaction as the curve flattens."
+    say: "Second question: how often does the word appear? More is better, but only at first. One mention earns one point. Two earn one point four. Five earn one point eight. However often you repeat it, the score can never pass two point two. So a passage can't win by saying one word again and again. That bend is called saturation, and a setting named k one controls it."
+    beats:
+      - at: "Second question"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "repeating a word stops paying", size: 52 } }
+          - { show: { type: label, id: q3, x: 8, y: 2.2, tone: dim, text: "points for one word, by number of mentions" } }
+      - at: "One mention earns"
+        do: [{ show: { type: plot, id: pl3, x: 6.4, y: 4.75, w: 9.2, h: 3.2, kind: bars, max: 2.4, series: [{ values: [1.0, 1.38, 1.57, 1.69, 1.77, 1.83, 1.88, 1.91, 1.94, 1.96, 1.98, 2.0, 2.01, 2.03, 2.04, 2.05, 2.05, 2.06, 2.07, 2.08] }], hot: [[0, 1], [4, 4]], ticks: [{ at: 0, text: "1" }, { at: 4, text: "5" }, { at: 9, text: "10" }, { at: 19, text: "20" }], rule: { at: 2.2, text: "limit: 2.2", tone: red } } }]
+      - at: "Two earn"
+        do: [{ tone: { id: pl3, tone: brass } }]
+      - at: "can never pass"
+        do: [{ show: { type: label, id: cap3, x: 6.8, y: 2.75, tone: red, text: "it flattens out" } }]
+      - at: "That bend is"
+        do: [{ show: { type: chip, id: sat3, x: 13.9, y: 4.6, tone: sea, text: saturation } }]
+      - at: "a setting named"
+        do: [{ show: { type: label, id: k3, x: 13.9, y: 5.5, tone: dim, text: "set by k1" } }]
+
+  - chapter: "Long passages pay a tax"
+    voice: "Like reading out a scoreboard. Slow on the two final scores."
+    say: "Third question: how long is the passage? Long ones mention everything, so BM25 makes them work harder. Now put it together. Passage A is short, and it has the rare word. It scores seven point eight. Passage B is long, its repeats are capped, and its only match is the common word. It scores one point nine. So passage A wins by four to one, with a third of the mentions."
+    beats:
+      - at: "Third question"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "long passages pay a tax", size: 52 } }
+          - { show: { type: label, id: q4, x: 8, y: 2.2, tone: dim, text: "a setting named b decides how much length costs" } }
+      - at: "Long ones mention"
+        do: [{ show: { type: chip, id: tx4, x: 8, y: 2.75, tone: red, text: "long passage: fewer points" } }]
+      - at: "Passage A is short"
+        do:
+          - { show: { type: label, id: a4l, x: 3.0, y: 3.3, text: "carry forward 5.81" } }
+          - { show: { type: label, id: a4m, x: 3.0, y: 4.0, text: "leave 1.99" } }
+      - at: "It scores seven point eight"
+        do: [{ show: { type: bar, id: a4, x: 9.8, y: 3.75, w: 9, value: 0.78, format: decimal, max: 10, tone: sea, label: "passage A" } }]
+      - at: "Passage B is long"
+        do: [{ show: { type: label, id: b4l, x: 3.0, y: 5.5, text: "leave 1.86" } }]
+      - at: "It scores one point nine"
+        do: [{ show: { type: bar, id: b4, x: 9.8, y: 5.5, w: 9, value: 0.186, format: decimal, max: 10, tone: brass, label: "passage B" } }]
+      - at: "with a third of the mentions"
+        do: [{ show: { type: chip, id: fin4, x: 5.4, y: 6.9, tone: sea, text: "2 mentions beat 6" } }]
+
+  - chapter: "How a handbook cheats"
+    voice: "A little conspiratorial: here's how it goes wrong in real systems."
+    say: "So how does the wrong passage ever win? Suppose someone stored the whole handbook as one passage, four thousand words long. It says every word many times. Watch both scores as you change b, the length setting. At zero, length costs nothing, and the handbook buries the forty word answer. At the usual three quarters, the right passage wins. Better still, split the handbook into sections, so there's no giant left to fight."
+    beats:
+      - at: "So how does"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "how a whole handbook cheats", size: 52 } }
+          - { show: { type: lottie, id: cf5, x: 13.2, y: 3.2, size: 2.4, name: confused } }
+      - at: "stored the whole handbook"
+        do:
+          - { hide: cf5 }
+          - { show: { type: card, id: hb5, x: 3.2, y: 3.0, w: 4.8, tone: red, icon: layers, text: "whole handbook", sub: "4,000 words, one passage" } }
+      - at: "Watch both scores"
+        do:
+          - { show: { type: plot, id: pl5, x: 9.5, y: 4.75, w: 6.2, h: 3.3, kind: line, max: 12, series: [{ values: [11.72, 9.63, 8.25, 7.27, 6.52, 5.93, 5.46, 5.06, 4.73], tone: red, label: handbook }, { values: [6.04, 6.27, 6.53, 6.8, 7.1, 7.44, 7.8, 8.2, 8.65], tone: sea, label: "passage A" }], ticks: [{ at: 0, text: "b = 0" }, { at: 6, text: "0.75" }, { at: 8, text: "1" }] } }
+          - { show: { type: label, id: made5, x: 8.9, y: 7.2, tone: dim, text: "handbook word counts made up for the demo" } }
+      - at: "At zero"
+        do: [{ show: { type: chip, id: z5, x: 3.2, y: 4.6, tone: red, text: "b = 0: size is free" } }]
+      - at: "At the usual"
+        do: [{ show: { type: chip, id: u5, x: 3.2, y: 5.6, tone: sea, text: "b = 0.75: A wins" } }]
+      - at: "split the handbook"
+        do: [{ show: { type: chip, id: sp5, x: 3.2, y: 6.5, tone: sea, text: "or split it up" } }]
+
+  - chapter: "What meaning misses"
+    voice: "Balanced: fair to both methods. Slight emphasis on the clause code."
+    say: "The other kind of search compares meaning. It turns texts into embeddings, and looks for ones that point the same way. So cracked screen finds breakage of display, with no words in common. But ask for clause seven point two c, and it may find nothing, because an embedding stores the gist, not exact characters. Keyword search finds that code at once. That's why serious systems run the two together."
+    beats:
+      - at: "The other kind"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "what meaning search misses", size: 52 } }
+          - { show: { type: axes, id: ax6, x: 4.4, y: 4.5, w: 6.4, h: 4.2 } }
+      - at: "point the same way"
+        do: [{ show: { type: vector, id: v6a, on: ax6, angle: 40, length: 2.5, label: "cracked screen" } }]
+      - at: "breakage of display"
+        do: [{ show: { type: vector, id: v6b, on: ax6, angle: 25, length: 2.4, label: "breakage of display", tone: sea } }]
+      - at: "But ask for clause"
+        do: [{ show: { type: card, id: c6, x: 12.2, y: 3.0, w: 5.6, icon: ticket, text: "NDA-7.2(c)", sub: "an exact code" } }]
+      - at: "it may find nothing"
+        do: [{ show: { type: chip, id: m6, x: 12.2, y: 4.3, tone: red, text: "meaning search: may miss it" } }]
+      - at: "Keyword search finds"
+        do: [{ show: { type: chip, id: k6, x: 12.2, y: 5.3, tone: sea, text: "keyword search: finds it" } }]
+      - at: "run the two together"
+        do: [{ show: { type: label, id: b6, x: 12.2, y: 6.5, tone: sea, text: "run both: hybrid search" } }]
+
+  - chapter: "The shortcut in your index"
+    voice: "Like a detective ruling things out. Emphasise 'exact search' as the test."
+    say: "Meaning search also hides a shortcut. Checking millions of vectors is slow, so an index visits only the likely ones, and sometimes skips the right one. One team switched to a fast index, and recall fell from ninety four percent to eighty one, with the same embeddings. How do you know the index is to blame? Run an exact search on the same questions. If the score comes back, let the index look at more candidates, and watch the extra time."
+    beats:
+      - at: "Meaning search also hides"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "the shortcut in your index", size: 52 } }
+          - { show: { type: dots, id: d7, x: 3.8, y: 3.8, w: 5.4, cols: 18, groups: [{ n: 108, tone: mist }] } }
+      - at: "visits only the likely"
+        do:
+          - { hide: d7 }
+          - { show: { type: dots, id: d7b, x: 3.8, y: 3.8, w: 5.4, cols: 18, groups: [{ n: 40, tone: mist }, { n: 14, tone: sea }, { n: 54, tone: mist }] } }
+          - { show: { type: label, id: l7, x: 3.8, y: 5.1, text: "only the likely ones are checked" } }
+      - at: "One team switched"
+        do: [{ show: { type: bar, id: r7a, x: 11.4, y: 2.9, w: 7.4, value: 0.94, format: percent, tone: sea, label: "exact search: recall at 10" } }]
+      - at: "to eighty one"
+        do: [{ show: { type: bar, id: r7b, x: 11.4, y: 4.0, w: 7.4, value: 0.81, format: percent, tone: red, label: "fast index: recall at 10" } }]
+      - at: "How do you know"
+        do: [{ show: { type: label, id: h7, x: 11.4, y: 4.9, tone: brass, text: "same embeddings, so what changed?" } }]
+      - at: "Run an exact search"
+        do: [{ show: { type: chip, id: t7, x: 5.0, y: 6.4, tone: sea, text: "test: exact search" } }]
+      - at: "look at more candidates"
+        do: [{ show: { type: chip, id: f7, x: 11.0, y: 6.4, tone: sea, text: "fix: raise efSearch" } }]
+
+  - chapter: "Never add the scores"
+    voice: "Friendly warning. Then crisp on the three small numbers."
+    say: "Last step: merging the two lists. It's tempting to add the scores. But a BM25 score might be twenty, and a similarity never passes one, so keywords decide everything. Use the ranks instead. Reciprocal rank fusion gives each passage one over sixty plus its rank, from each list. Second in one list and third in the other beats first in only one. When two different methods agree, a passage rises."
+    beats:
+      - at: "Last step"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "never add the raw scores", size: 52 } }
+          - { show: { type: label, id: tm8, x: 12.4, y: 5.0, tone: dim, text: "add them up?" } }
+      - at: "a BM25 score might"
+        do: [{ show: { type: chip, id: s8a, x: 4.2, y: 2.6, text: "BM25: 20" } }]
+      - at: "a similarity never"
+        do: [{ show: { type: chip, id: s8b, x: 8.0, y: 2.6, text: "similarity: 0.8" } }]
+      - at: "keywords decide everything"
+        do:
+          - { show: { type: label, id: ad8, x: 11.9, y: 2.6, tone: red, text: "20.8: keywords win" } }
+          - { strike: ad8 }
+      - at: "Use the ranks instead"
+        do:
+          - { hide: tm8 }
+          - { show: { type: card, id: f8, x: 8, y: 3.8, w: 6.4, tone: sea, text: "1 / (60 + rank), from each list", sub: "reciprocal rank fusion" } }
+      - at: "Second in one list"
+        do: [{ show: { type: bar, id: r8a, x: 8, y: 5.4, w: 11, value: 0.98, format: decimal, tone: sea, label: "2nd and 3rd: 1/62 + 1/63 = 0.0320" } }]
+      - at: "beats first in only one"
+        do:
+          - { show: { type: bar, id: r8b, x: 8, y: 6.4, w: 11, value: 0.5, format: decimal, tone: brass, label: "1st in one list: 1/61 = 0.0164" } }
+          - { show: { type: label, id: sc8, x: 8, y: 7.1, tone: dim, text: "bars: share of the best possible score" } }
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So passage A wins, and now you can say why. Here's what you learnt. One: a rare word outweighs a repeated one. Two: split long documents, so length can't cheat. Three: pair keyword search with meaning search. Four: check a fast index against exact search. And five: merge by rank, never by raw score. Now try it: take one bad ranking from your own search, and name the part that caused it."
+    beats:
+      - at: "So passage A"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Rare words outweigh repeated ones" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Split long documents, so length can't cheat" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Pair keyword search with meaning search" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Check a fast index against exact search" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Merge by rank, never by raw score" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: name the part behind one bad ranking", tone: sea, w: 9.7, icon: sparkle } }]
