@@ -21,9 +21,9 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 2 | index-freshness-and-versioning | uploaded | 238 | openai-marin | |
 | 2 | retrieval-evaluation-in-depth | uploaded | 238 | openai-marin | |
 | 2 | llm-inference-performance | uploaded | 244 | openai-marin | |
-| 2 | quantisation-in-depth | voiced | | openai-marin | |
-| 2 | serving-capacity-planning | voiced | | openai-marin | |
-| 2 | self-hosting-economics | voiced | | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
+| 2 | quantisation-in-depth | uploaded | 246 | openai-marin | |
+| 2 | serving-capacity-planning | uploaded | 232 | openai-marin | |
+| 2 | self-hosting-economics | uploaded | 234 | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
 | 3 | preference-tuning | voiced | | openai-marin | |
 | 3 | fine-tuning-data-quality | voiced | | openai-marin | |
 | 3 | distillation-in-depth | voiced | | openai-marin | |
@@ -38,10 +38,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 4 | llm-gateway-routing | voiced | | kokoro | |
-| 4 | multi-tenant-llm-platforms | script | | kokoro | |
-| 4 | llm-observability-in-depth | script | | kokoro | daily pass rates simulated, labelled so |
-| 4 | llm-incident-response | script | | kokoro | |
-| 4 | ai-system-architecture | script | | kokoro | |
-| 4 | agent-workflows-durable | script | | kokoro | |
-| 4 | ai-security-architecture | script | | kokoro | |
-| 4 | ai-release-engineering | script | | kokoro | |
+| 4 | multi-tenant-llm-platforms | voiced | | kokoro | |
+| 4 | llm-observability-in-depth | voiced | | kokoro | daily pass rates simulated, labelled so |
+| 4 | llm-incident-response | voiced | | kokoro | |
+| 4 | ai-system-architecture | voiced | | kokoro | |
+| 4 | agent-workflows-durable | voiced | | kokoro | |
+| 4 | ai-security-architecture | voiced | | kokoro | |
+| 4 | ai-release-engineering | voiced | | kokoro | |
