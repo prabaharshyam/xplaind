@@ -58,3 +58,8 @@ print("== agent-test-environments")
 for o in (0.70, 0.50):
     print(o, "true", round((o - 0.10) / (0.95 - 0.10), 3))
 print("empty agent", round(11 / 90, 3), "checker", round(29 / 30, 3), round(1 / 30, 3))
+
+print("== failure-attribution")
+print("margin at 50%, 20 replays", round(196 * (0.25 / 20) ** 0.5, 1))
+print("all points", 16 * 20, "binary", 4 * 20 + 20)
+print("causes", [round(n / 120, 3) for n in (46, 31, 18, 25)], "top two", round(77 / 120, 3))
