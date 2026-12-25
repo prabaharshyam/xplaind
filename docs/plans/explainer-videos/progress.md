@@ -25,7 +25,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 2 | serving-capacity-planning | uploaded | 232 | openai-marin | |
 | 2 | self-hosting-economics | uploaded | 234 | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
 | 3 | preference-tuning | uploaded | 245 | openai-marin | |
-| 3 | fine-tuning-data-quality | voiced | | openai-marin | |
+| 3 | fine-tuning-data-quality | uploaded | 239 | openai-marin | |
 | 3 | distillation-in-depth | voiced | | openai-marin | |
 | 3 | reasoning-model-training | voiced | | openai-marin | |
 | 3 | attention-mechanics | voiced | | openai-marin | |
