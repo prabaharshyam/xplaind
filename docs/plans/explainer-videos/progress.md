@@ -76,11 +76,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 8 | roadmaps-when-models-change | voiced | | kokoro | |
 | 9 | confidence-and-citations-in-depth | voiced | | kokoro | |
 | 9 | correction-and-undo | voiced | | kokoro | |
-| 9 | waiting-and-streaming | scripted | | kokoro | |
-| 9 | delegating-to-agents | scripted | | kokoro | |
-| 9 | ai-launch-reviews | scripted | | kokoro | |
-| 9 | staged-launches | scripted | | kokoro | |
-| 9 | post-launch-quality-loop | scripted | | kokoro | |
+| 9 | waiting-and-streaming | voiced | | kokoro | |
+| 9 | delegating-to-agents | voiced | | kokoro | |
+| 9 | ai-launch-reviews | voiced | | kokoro | |
+| 9 | staged-launches | voiced | | kokoro | |
+| 9 | post-launch-quality-loop | voiced | | kokoro | |
 | 10 | agent-reliability-maths | scripted | | kokoro | |
 | 10 | plan-graphs-and-search | scripted | | kokoro | |
 | 10 | verifiers-and-self-correction | scripted | | kokoro | |
