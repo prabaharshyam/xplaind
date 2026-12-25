@@ -39,3 +39,8 @@ The keyword counts are rough, and are ours. The rest is each source's own claim,
 13. Every figure traced to the lesson, a source or the batch's numbers script; mistakes in the lesson are reported, not repeated.
 14. `python3 scripts/video-layout.py <id> --sheet <folder>` is clean or each line is explained, and the sheet has been looked at.
 15. `npm run content:validate` passes. Then stills after voicing, before rendering.
+
+**Learnt while making them**
+16. The last sentence of a part has six words or more: the narrator skips very short endings ("Will that number move?" was skipped five times).
+17. Leave at least 1.2 grid units between two things joined by an arrow, or the arrow can't be seen.
+18. A `scale` band is drawn as the answer: start it empty (`band: [0, 0]`) and fill it when the voice gives the number.

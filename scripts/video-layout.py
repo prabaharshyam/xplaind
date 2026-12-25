@@ -94,8 +94,15 @@ def check(e):
     seen, out = set(), []
     def say(key, msg):
         if key not in seen: seen.add(key); out.append(msg)
+    busy = 0
     for i, b, gap, live, _ in play(e):
+        # Code types itself (48 characters a second), and a chart or a dot grid takes a moment to fill: that is motion too.
+        gap -= busy
+        busy = max([len(o["show"]["code"]) / 48 + 1 if o["show"]["type"] == "code" else 2 if o["show"]["type"] in ("plot", "dots") else 0 for o in b["do"] if "show" in o] or [0]) if b else 0
         where = f"part {i}, at {b['at']!r}" if b else f"part {i}, end"
+        if not b:
+            tail = re.split(r"(?<=[.?!])\s+", e["scenes"][i - 1]["say"].strip())[-1]
+            if len(tail.split()) < 6: say((i, "tail"), f"part {i}: ends on a very short sentence, which the narrator may skip: {tail!r}")
         if gap > 7: say((i, where, "gap"), f"{where}: about {gap:.0f} s with no change on the stage")
         cover = any(t["type"] == "statement" for t in live.values())
         flat = {k: t for k, t in live.items() if t["type"] not in ("arrow", "vector", "angle", "mark", "statement", "space", "axes")}
@@ -176,7 +183,7 @@ def sheet(e, folder):
             elif k == "point": x0 = box(t)[0] * S; d.ellipse([x0, y0, x0 + 34, y0 + 34], fill="#0E7C74"); txt(x0 / S + 0.8, t["y"], t["text"], font("sans", 40), "#0F1A1C", "lm")
             elif k == "bar":
                 d.rounded_rectangle([x0, y1 - 11, x1, y1], radius=5, fill="#eee"); d.rounded_rectangle([x0, y1 - 11, x0 + (x1 - x0) * max(0.01, t["value"]), y1], radius=5, fill=c if t.get("tone") else "#0E7C74")
-                v = t["value"]; s = f"{round(v * 100)}%" if t.get("format") == "percent" else f"{round(v * t.get('max', 1)):,} {t.get('unit', '')}" if t.get("format") == "count" else f"{v:.2f}"
+                v = t["value"]; s = f"{round(v * 100)}%" if t.get("format") == "percent" else f"{round(v * t.get('max', 1)):,} {t.get('unit', '')}" if t.get("format") == "count" else f"{v * t.get('max', 1):.2f}"
                 txt(x0 / S, y0 / S + 0.12, t["label"], font("sans", 32), "#0F1A1C", "lm"); txt(x1 / S, y0 / S + 0.12, s, font("mono", 32), c, "rm")
             elif k == "dots":
                 cell = (x1 - x0) / t["cols"]; n = 0

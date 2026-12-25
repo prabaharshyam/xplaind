@@ -1,0 +1,223 @@
+id: agent-workflows-durable
+title: "Durable agent workflows: replay, waiting and sagas"
+summary: "A refund agent waits hours for approval, and every deploy drops 12,500 runs mid-flight, so some customers are refunded twice. See how durable execution records each step and replays instead of restarting, waits for people without holding a process, retries safely with idempotency keys, and undoes work with sagas."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/agent-workflows-durable.mdx: its worked example (50,000 runs a day, classify, plan, a 6-hour average
+# approval, refund, email; 4 deploys a day; 6 external calls failing 2% of the time; a 48-hour approval timer; up to 3 retries).
+# Figures are recomputed in docs/plans/explainer-videos/batch-4-numbers.py.
+scenes:
+  - chapter: "Refunded twice, again"
+    voice: "Set the scene simply, then pose the choice. Pause after 'or a different way to run the work?'"
+    say: "A refund agent runs fifty thousand times a day. It classifies the request, drafts a plan, waits about six hours for a manager to approve, pays the refund and emails the customer. The team deploys four times a day, and after deploys, some customers get refunded twice. Do you write a smarter recovery script, or a different way to run the work? Make your choice now, before we look inside."
+    beats:
+      - at: "A refund agent runs"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "the deploy that refunds twice", size: 60 } }
+          - { show: { type: chip, id: n1, x: 8, y: 2.4, tone: dim, text: "50,000 runs a day" } }
+      - at: "classifies the request"
+        do: [{ show: { type: chip, id: s1a, x: 2.0, y: 3.4, tone: sea, text: "classify" } }]
+      - at: "drafts a plan"
+        do:
+          - { show: { type: chip, id: s1b, x: 4.9, y: 3.4, tone: sea, text: "plan" } }
+          - { show: { type: arrow, id: a1a, from: s1a, to: s1b } }
+      - at: "waits about six hours"
+        do:
+          - { show: { type: chip, id: s1c, x: 8.0, y: 3.4, tone: brass, text: "wait 6 h" } }
+          - { show: { type: arrow, id: a1b, from: s1b, to: s1c } }
+      - at: "pays the refund"
+        do:
+          - { show: { type: chip, id: s1d, x: 11.1, y: 3.4, tone: sea, text: "refund" } }
+          - { show: { type: arrow, id: a1c, from: s1c, to: s1d } }
+      - at: "emails the customer"
+        do:
+          - { show: { type: chip, id: s1e, x: 14.0, y: 3.4, tone: sea, text: "email" } }
+          - { show: { type: arrow, id: a1d, from: s1d, to: s1e } }
+      - at: "deploys four times a day"
+        do: [{ show: { type: card, id: d1, x: 8, y: 4.7, w: 8, tone: red, icon: warning, text: "4 deploys a day: some refunded twice" } }]
+      - at: "a smarter recovery script"
+        do:
+          - { show: { type: chip, id: c1a, x: 5.6, y: 6.2, text: "smarter recovery script" } }
+          - { show: { type: chip, id: c1b, x: 10.6, y: 6.2, text: "run the work differently" } }
+
+  - chapter: "Twelve thousand in flight"
+    voice: "Clear arithmetic, then the uncomfortable consequence."
+    say: "How many runs are in progress at any moment? Fifty thousand a day, each waiting about a quarter of a day: around twelve and a half thousand, nearly all of them waiting for a manager. Each deploy dropped every one of those processes. Four deploys meant fifty thousand interruptions a day, and a recovery script that had to guess which run was where. Sometimes it guessed wrong, and paid again."
+    beats:
+      - at: "How many runs are in progress"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "12,500 runs in flight", size: 52 } }
+      - at: "a quarter of a day"
+        do: [{ show: { type: label, id: l2, x: 8, y: 2.2, tone: dim, text: "50,000 a day x 0.25 days" } }]
+      - at: "twelve and a half thousand"
+        do:
+          - { show: { type: dots, id: d2, x: 6.4, y: 3.6, w: 9, cols: 25, groups: [{ n: 1, tone: sea }, { n: 124, tone: brass }] } }
+          - { show: { type: label, id: d2l, x: 6.4, y: 4.75, tone: dim, text: "1 dot = 100 runs; amber = waiting" } }
+      - at: "Each deploy dropped"
+        do: [{ show: { type: chip, id: x2, x: 13.4, y: 3.6, tone: red, text: "a deploy drops them all" } }]
+      - at: "fifty thousand interruptions"
+        do: [{ show: { type: card, id: i2, x: 6.4, y: 5.8, w: 8.6, tone: red, icon: chart, text: "4 x 12,500 = 50,000 interruptions a day" } }]
+      - at: "had to guess"
+        do: [{ show: { type: chip, id: g2, x: 13.4, y: 5.8, tone: red, text: "recovery by guessing" } }]
+
+  - chapter: "Record every step"
+    voice: "Calm and clear: two kinds of code, one rule."
+    say: "Durable execution splits the work in two. Workflow code decides what happens next: the order of steps, the branches, the waits. Activities do the real work: model calls, tool calls, payments, emails. And before the workflow moves on, each activity's result is written to an event history. That history, not a process in memory, is where the run lives."
+    beats:
+      - at: "splits the work in two"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "record every step", size: 52 } }
+      - at: "Workflow code decides"
+        do: [{ show: { type: card, id: w3, x: 4.4, y: 2.9, w: 6.6, tone: sea, icon: code, text: "workflow code", sub: "decides what's next" } }]
+      - at: "Activities do the real work"
+        do: [{ show: { type: card, id: a3, x: 11.6, y: 2.9, w: 6.6, tone: brass, icon: play, text: "activities", sub: "model, tools, payments, email" } }]
+      - at: "written to an event history"
+        do: [{ show: { type: ui, id: h3, x: 8, y: 5.2, w: 9.4, kind: inbox, title: "event history, run 4817", rows: [{ text: "classify: refund request", meta: "done", tone: sea }, { text: "plan: refund $30", meta: "done", tone: sea }, { text: "waiting for approval", meta: "6 h", tone: brass }] } }]
+      - at: "where the run lives"
+        do: [{ show: { type: label, id: l3, x: 8, y: 6.95, tone: sea, text: "the run lives in its history, not in memory" } }]
+
+  - chapter: "Replay"
+    voice: "A little wonder at how fast replay is, then careful on the rule."
+    say: "Now when a deploy kills the worker, the engine simply replays. It runs the workflow code from the start, but feeds it the recorded results instead of calling anything again. In milliseconds it's back where it stopped, and carries on. That's why workflow code must be deterministic: no reading the clock, no random numbers, no network calls. On replay, those would give different answers."
+    beats:
+      - at: "kills the worker"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "replay, don't restart", size: 52 } }
+          - { show: { type: chip, id: k4, x: 3.4, y: 2.5, tone: red, text: "worker killed" } }
+      - at: "replays"
+        do:
+          - { show: { type: chip, id: r4a, x: 3.0, y: 3.8, tone: dim, text: "classify: recorded" } }
+          - { show: { type: chip, id: r4b, x: 8.0, y: 3.8, tone: dim, text: "plan: recorded" } }
+          - { show: { type: arrow, id: a4a, from: r4a, to: r4b } }
+      - at: "instead of calling anything again"
+        do: [{ show: { type: label, id: l4, x: 5.5, y: 4.6, tone: dim, text: "results read back, nothing called again" } }]
+      - at: "back where it stopped"
+        do:
+          - { show: { type: chip, id: r4c, x: 13.0, y: 3.8, tone: brass, text: "waiting: resumed" } }
+          - { show: { type: arrow, id: a4b, from: r4b, to: r4c } }
+      - at: "must be deterministic"
+        do: [{ show: { type: card, id: d4, x: 8, y: 5.6, w: 8, tone: sea, icon: code, text: "workflow code: deterministic" } }]
+      - at: "no reading the clock"
+        do:
+          - { show: { type: chip, id: n4a, x: 4.0, y: 6.8, tone: red, text: "clock" } }
+          - { show: { type: chip, id: n4b, x: 8.0, y: 6.8, tone: red, text: "random numbers" } }
+          - { show: { type: chip, id: n4c, x: 12.0, y: 6.8, tone: red, text: "network calls" } }
+
+  - chapter: "Wait without waiting"
+    voice: "Light and pleased: waiting costs nothing."
+    say: "Waiting is the part ordinary servers do worst. A durable workflow waits for a signal, like the manager's approval, or for a timer, without holding a process at all. The wait is written down, and compute comes back only when the signal arrives. Give every wait a timeout: if nobody approves within forty eight hours, escalate, instead of leaving a run stuck forever."
+    beats:
+      - at: "Waiting is the part"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "wait without holding a process", size: 52 } }
+      - at: "waits for a signal"
+        do: [{ show: { type: card, id: s5, x: 4.6, y: 2.9, w: 6.6, tone: brass, icon: user, text: "signal: manager approves" } }]
+      - at: "or for a timer"
+        do: [{ show: { type: card, id: t5a, x: 11.4, y: 2.9, w: 6.6, tone: brass, icon: chart, text: "timer: try again tomorrow" } }]
+      - at: "without holding a process"
+        do: [{ show: { type: bar, id: b5, x: 8, y: 4.3, w: 11, value: 0.0, format: percent, tone: sea, label: "compute used while waiting" } }]
+      - at: "only when the signal arrives"
+        do: [{ show: { type: lottie, id: rb5, x: 8, y: 5.6, size: 1.8, name: robot } }]
+      - at: "Give every wait a timeout"
+        do: [{ show: { type: chip, id: o5, x: 3.6, y: 6.7, tone: sea, text: "every wait: a timeout" } }]
+      - at: "within forty eight hours"
+        do: [{ show: { type: chip, id: e5, x: 12.0, y: 6.7, tone: brass, text: "48 h: escalate" } }]
+
+  - chapter: "Retries, safely"
+    voice: "Let the two numbers contrast: worrying, then reassuring."
+    say: "Activities also retry, with backoff. Here there are six outside calls, each failing two percent of the time. With no retries, only about eighty nine runs in a hundred finish cleanly. With up to three retries, a call fails only if all four tries fail, and runs finish ninety nine point nine nine nine nine percent of the time. But a timed out call may have worked, so every change carries a key: the workflow ID and the step name."
+    beats:
+      - at: "Activities also retry"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "retries, made safe", size: 52 } }
+      - at: "six outside calls"
+        do: [{ show: { type: dots, id: d6, x: 8, y: 2.5, w: 3.6, cols: 6, groups: [{ n: 6, tone: brass }] } }]
+      - at: "two percent of the time"
+        do: [{ show: { type: label, id: d6l, x: 8, y: 3.15, tone: dim, text: "6 calls, each fails 2% of the time" } }]
+      - at: "eighty nine runs in a hundred"
+        do: [{ show: { type: bar, id: b6a, x: 8, y: 4.15, w: 11, value: 0.886, format: percent, tone: red, label: "runs that finish, no retries" } }]
+      - at: "all four tries fail"
+        do: [{ show: { type: card, id: b6b, x: 8, y: 5.1, w: 11, tone: sea, icon: check, text: "up to 3 retries: 99.9999% of runs finish" } }]
+      - at: "may have worked"
+        do: [{ show: { type: chip, id: w6, x: 4.6, y: 6.3, tone: red, text: "timed out, but it worked" } }]
+      - at: "the workflow ID and the step name"
+        do: [{ show: { type: card, id: k6, x: 11.4, y: 6.3, w: 6.6, tone: sea, icon: ticket, text: "key: run 4817 + refund" } }]
+
+  - chapter: "Sagas"
+    voice: "Thoughtful, like planning a trip carefully."
+    say: "Some work spans systems no single transaction can cover, like booking a trip. A saga pairs each step with a way to undo it. Hold a seat, and the undo releases it. Book a hotel, and the undo cancels it. Charge the card, and the undo refunds it. If a later step fails for good, the undos run in reverse. Some things can't be undone, like a sent email. Put those last, behind an approval."
+    beats:
+      - at: "Some work spans systems"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "sagas: every step has an undo", size: 52 } }
+      - at: "A saga pairs"
+        do: [{ show: { type: label, id: l7, x: 8, y: 2.2, tone: dim, text: "step, and the step that undoes it" } }]
+      - at: "Hold a seat"
+        do: [{ show: { type: card, id: s7a, x: 4.6, y: 3.0, w: 6, tone: sea, icon: check, text: "hold a seat", sub: "undo: release it" } }]
+      - at: "Book a hotel"
+        do: [{ show: { type: card, id: s7b, x: 4.6, y: 4.1, w: 6, tone: sea, icon: check, text: "book a hotel", sub: "undo: cancel it" } }]
+      - at: "Charge the card"
+        do: [{ show: { type: card, id: s7c, x: 4.6, y: 5.2, w: 6, tone: sea, icon: card, text: "charge the card", sub: "undo: refund it" } }]
+      - at: "undos run in reverse"
+        do: [{ show: { type: chip, id: r7, x: 11.4, y: 4.1, tone: brass, text: "undo in reverse order" } }]
+      - at: "can't be undone"
+        do: [{ show: { type: card, id: s7d, x: 4.6, y: 6.3, w: 6, tone: red, icon: mail, text: "send the email", sub: "no undo" } }]
+      - at: "behind an approval"
+        do: [{ show: { type: chip, id: p7, x: 11.4, y: 6.3, tone: red, text: "last, after approval" } }]
+
+  - chapter: "Agents inside"
+    voice: "Practical and quick, two rules and a warning."
+    say: "An agent fits neatly inside a workflow. Each model turn is an activity, each tool call is an activity, and the loop, with its step limit, lives in workflow code. Record the model's choices once, so replay follows the same path. Keep the history small: store long documents elsewhere, and record only a reference. And when you change the code, version it, because last week's runs replay against today's code."
+    beats:
+      - at: "An agent fits neatly"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "an agent inside a workflow", size: 52 } }
+          - { show: { type: lottie, id: rh8, x: 13.6, y: 3.4, size: 2.4, name: robot-helper } }
+      - at: "Each model turn"
+        do:
+          - { show: { type: chip, id: m8, x: 3.4, y: 2.8, tone: brass, text: "model turn" } }
+          - { show: { type: chip, id: t8a, x: 7.4, y: 2.8, tone: brass, text: "tool call" } }
+          - { show: { type: arrow, id: a8, from: m8, to: t8a } }
+      - at: "with its step limit"
+        do: [{ show: { type: card, id: l8, x: 5.4, y: 3.9, w: 7.6, tone: sea, icon: code, text: "loop and step limit: workflow code" } }]
+      - at: "Record the model's choices"
+        do: [{ show: { type: chip, id: r8, x: 3.6, y: 5.2, tone: sea, text: "choices recorded once" } }]
+      - at: "Keep the history small"
+        do: [{ show: { type: chip, id: s8, x: 8.6, y: 5.2, tone: sea, text: "big documents: a reference" } }]
+      - at: "version it"
+        do: [{ show: { type: card, id: v8, x: 8, y: 6.5, w: 9.4, tone: brass, icon: layers, text: "version changes: old runs, old path" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So, a smarter recovery script? No. A different way to run the work, where deploys replay runs instead of dropping them. Here's what you learnt. One: record every step's result in a history. Two: keep workflow code deterministic, and do real work in activities. Three: wait for people with signals and timeouts, not open processes. Four: retry, with an idempotency key on every change. And five: give every step an undo, and put the irreversible ones last. Now try it: draw your longest AI task as steps, and mark the ones you can't undo."
+    beats:
+      - at: "So, a smarter recovery script"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "A different way to run the work"
+        do: [{ show: { type: label, id: ans9, x: 8, y: 6.95, tone: sea, text: "durable runs: deploys replay, nothing dropped" } }]
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Record every step's result" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Deterministic workflows; work in activities" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Wait with signals and timeouts" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Retry, with a key on every change" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "An undo per step; irreversible last" } }]
+      - at: "Now try it"
+        do:
+          - { hide: ans9 }
+          - { show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: mark the no-undo steps in your task", tone: sea, w: 9.7, icon: sparkle } }

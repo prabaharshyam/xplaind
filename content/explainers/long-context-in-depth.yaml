@@ -1,0 +1,229 @@
+id: long-context-in-depth
+title: "It fits in the window. Should you send it?"
+summary: "Your model accepts 131,000 tokens, so a whole bundle of contracts fits in one prompt. Work out what that costs: how many users one GPU can still serve, why reading time grows with the square of the length, and where answers go missing in the middle. Then design something faster, cheaper and more accurate."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/long-context-in-depth-d14cbcb01d.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/long-context-in-depth-d14cbcb01d.jpg"
+  seconds: 224
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/long-context-in-depth.mdx: the 8-billion model with 32 layers, 8 KV heads of 128, 60 GiB free. Position results in part 6: Liu
+# and others (2024), Table 7, GPT-3.5-Turbo (16K), 30 documents, 56.0% with no documents, read on 24 Dec 2026 at
+# ar5iv.labs.arxiv.org/html/2307.03172. The reading curves are worked out in docs/plans/explainer-videos/batch-3-numbers.py.
+# The code in part 2 was run as shown.
+scenes:
+  - chapter: "It fits, so send it?"
+    voice: "Tempting shortcut. Pause after 'Do you send it?'"
+    say: "Your team answers questions about contracts. The model accepts a hundred and thirty one thousand tokens, and a customer's whole bundle fits. Someone says, forget search, just send everything, every time. It works in the demo. Do you send it? Decide now. Three things change as a prompt grows: memory, time, and how well the model reads."
+    beats:
+      - at: "Your team answers"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "it fits, so send it?", size: 60 } }
+          - { show: { type: card, id: a1, x: 3.6, y: 3.0, w: 5.4, tone: sea, icon: doc, text: "the whole bundle", sub: "131,000 tokens" } }
+      - at: "a customer's whole bundle"
+        do:
+          - { show: { type: node, id: m1, x: 12.6, y: 3.0, tone: sea, icon: model, text: "the model" } }
+          - { show: { type: arrow, id: r1, from: a1, to: m1, label: "it fits" } }
+      - at: "just send everything"
+        do: [{ show: { type: label, id: q1, x: 9.6, y: 4.4, tone: brass, text: "send everything, every time?" } }]
+      - at: "Do you send it"
+        do: [{ show: { type: lottie, id: th1, x: 3.2, y: 5.6, size: 2.2, name: curious } }]
+      - at: "memory, time"
+        do:
+          - { show: { type: chip, id: b1, x: 7.0, y: 5.6, tone: dim, text: memory } }
+          - { show: { type: chip, id: c1, x: 9.6, y: 5.6, tone: dim, text: time } }
+      - at: "how well the model"
+        do: [{ show: { type: chip, id: d1, x: 12.6, y: 5.6, tone: dim, text: "reading well" } }]
+
+  - chapter: "What memory costs"
+    voice: "Quick, confident arithmetic with the code."
+    say: "First, memory. For every token it reads, the model keeps a key and a value, in every layer. This store is called the K V cache. For our model it comes to a hundred and twenty eight kilobytes a token. That sounds tiny. But a contract of thirty two thousand tokens needs four gigabytes. The whole bundle needs sixteen. That's for one user, and it's held until the answer is finished."
+    beats:
+      - at: "First, memory"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "first, count the memory", size: 52 } }
+          - show:
+              type: code
+              id: code2
+              x: 5.6
+              y: 4.3
+              code: |-
+                def gib(tokens, layers=32, heads=8, size=128):
+                    # a key and a value, 2 bytes per number
+                    per_token = 2 * layers * heads * size * 2
+                    return tokens * per_token / 1024**3
+                
+                print(gib(32768))
+                print(gib(131072))
+              output: "4.0\n16.0"
+      - at: "hundred and twenty eight kilobytes"
+        do: [{ show: { type: chip, id: a2, x: 13.2, y: 2.9, tone: dim, text: "128 KB a token" } }]
+      - at: "needs four gigabytes"
+        do: [{ show: { type: bar, id: b2, x: 13.0, y: 4.1, w: 4.6, value: 0.25, format: count, max: 16, unit: "GB", tone: sea, label: "one contract" } }]
+      - at: "The whole bundle needs"
+        do: [{ show: { type: bar, id: c2, x: 13.0, y: 5.2, w: 4.6, value: 1, format: count, max: 16, unit: "GB", tone: red, label: "the bundle" } }]
+      - at: "held until the answer"
+        do: [{ show: { type: label, id: d2, x: 13.0, y: 6.4, tone: red, text: "for one user" } }]
+
+  - chapter: "Fewer people fit"
+    voice: "Let the drop from fifteen to three be felt."
+    say: "Now think of everyone else. The graphics card has about sixty gigabytes free for this. Send single contracts, and fifteen people can be served at once. Send whole bundles, and it's three. Same card, same rent, a fifth of the users. The fourth person waits in a queue, even with a ten word question. So a few long prompts slow down everybody."
+    beats:
+      - at: "Now think of everyone"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "so fewer people fit", size: 52 } }
+          - { show: { type: bar, id: a3, x: 8, y: 2.9, w: 12, value: 1, format: count, max: 60, unit: "GB", tone: dim, label: "free for the cache" } }
+      - at: "fifteen people"
+        do:
+          - { show: { type: dots, id: b3, x: 5.4, y: 4.4, w: 8, cols: 15, groups: [{ n: 15, tone: sea }] } }
+          - { show: { type: label, id: b3l, x: 12.6, y: 4.4, tone: sea, text: "one contract each: 15" } }
+      - at: "it's three"
+        do:
+          - { show: { type: dots, id: c3, x: 5.4, y: 5.6, w: 8, cols: 15, groups: [{ n: 3, tone: red }, { n: 12, tone: mist }] } }
+          - { show: { type: label, id: c3l, x: 12.6, y: 5.6, tone: red, text: "whole bundles: 3" } }
+      - at: "The fourth person"
+        do: [{ show: { type: label, id: d3, x: 5.4, y: 6.7, tone: brass, text: "the 4th person waits" } }]
+      - at: "a few long prompts"
+        do: [{ show: { type: label, id: e3, x: 12.0, y: 6.7, tone: red, text: "long prompts slow everybody" } }]
+
+  - chapter: "Reading gets slower"
+    voice: "Follow the two lines. Emphasis on 'the square'."
+    say: "Second, time. Before the first word, the model reads the whole prompt. Most of that work grows in a straight line. But attention compares tokens with each other, so it grows with the square of the length. For our model the two are equal at about sixty one thousand tokens. At a hundred thousand, attention is sixty two percent of the work, and still climbing. Ten times the prompt takes over twenty times the effort."
+    beats:
+      - at: "Second, time"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "reading time bends upwards", size: 52 } }
+          - { show: { type: label, id: s4, x: 8, y: 2.2, tone: dim, text: "work to read a prompt, up to 130,000 tokens" } }
+      - at: "grows in a straight line"
+        do: [{ show: { type: plot, id: p4a, x: 6.2, y: 4.7, w: 9.4, h: 3.4, kind: line, max: 4.6, series: [{ values: [0, 0.16, 0.32, 0.48, 0.64, 0.8, 0.96, 1.12, 1.28, 1.44, 1.6, 1.76, 1.92, 2.08], tone: sea, label: "the rest" }], ticks: [{ at: 0, text: "0" }, { at: 5, text: "50,000" }, { at: 10, text: "100,000" }] } }]
+      - at: "the square of the length"
+        do: [{ show: { type: plot, id: p4b, x: 6.2, y: 4.7, w: 9.4, h: 3.4, kind: line, max: 4.6, series: [{ values: [0, 0.03, 0.1, 0.24, 0.42, 0.66, 0.94, 1.28, 1.68, 2.12, 2.62, 3.17, 3.77, 4.43], tone: red, label: attention }] } }]
+      - at: "equal at about sixty one"
+        do: [{ show: { type: chip, id: a4, x: 13.9, y: 4.0, tone: brass, text: "equal at 61,000" } }]
+      - at: "sixty two percent"
+        do: [{ show: { type: chip, id: b4, x: 13.9, y: 6.0, tone: red, text: "62% at 100,000" } }]
+      - at: "Ten times the prompt"
+        do: [{ show: { type: label, id: c4, x: 8, y: 7.1, tone: red, text: "10,000 to 100,000 tokens: over 20x the work" } }]
+
+  - chapter: "How windows get stretched"
+    voice: "Clear analogy with a ruler. Light on the names."
+    say: "How can a model read a hundred thousand tokens at all, if it trained on eight thousand? Position is stored as an angle, and it has never seen angles that large. So engineers squeeze the ruler. Four times the length is mapped back into the range it knows. Better methods squeeze the far distances more, and the near ones less. But a stretched window isn't the same as a native one."
+    beats:
+      - at: "How can a model"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "how a window gets stretched", size: 52 } }
+          - { show: { type: scale, id: a5, x: 8, y: 3.0, w: 12, min: 0, max: 32, band: [0, 8], label: "trained on: 8,000 tokens" } }
+      - at: "Position is stored"
+        do: [{ show: { type: label, id: g5, x: 4.0, y: 3.9, tone: dim, text: "position is an angle" } }]
+      - at: "never seen angles"
+        do: [{ show: { type: label, id: b5, x: 11.2, y: 3.9, tone: red, text: "never seen" } }]
+      - at: "squeeze the ruler"
+        do: [{ show: { type: scale, id: c5, x: 8, y: 5.0, w: 12, min: 0, max: 32, band: [0, 32], label: "32,000, squeezed to fit" } }]
+      - at: "the far distances more"
+        do: [{ show: { type: chip, id: d5, x: 4.6, y: 6.1, tone: brass, text: "far: squeezed more" } }]
+      - at: "the near ones less"
+        do: [{ show: { type: chip, id: e5, x: 11.4, y: 6.1, tone: sea, text: "near: kept sharp" } }]
+      - at: "isn't the same"
+        do: [{ show: { type: label, id: f5, x: 8, y: 7.1, tone: red, text: "stretched isn't the same as native" } }]
+
+  - chapter: "Lost in the middle"
+    voice: "The big finding. Pause before 'worse than'."
+    say: "Third, does it read well? Researchers gave a model thirty documents, with the answer in only one, and moved that one around. When it came first, the model was right seventy three percent of the time. Last, sixty four. In the middle, about fifty. And here's the shock. With no documents at all, it scored fifty six. In the middle, the answer was right there, and the model did worse than guessing from memory. That was an older model, so test your own."
+    beats:
+      - at: "Third, does it read"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "lost in the middle", size: 52 } }
+          - { show: { type: label, id: s6, x: 8, y: 2.2, tone: dim, text: "right answers, by where the answer sat (Liu et al.)" } }
+      - at: "with the answer in only"
+        do: [{ show: { type: dots, id: z6, x: 6.2, y: 4.4, w: 9, cols: 15, groups: [{ n: 15, tone: mist }, { n: 1, tone: sea }, { n: 14, tone: mist }] } }]
+      - at: "When it came first"
+        do:
+          - { hide: z6 }
+          - { show: { type: plot, id: pl6, x: 6.2, y: 4.7, w: 9.4, h: 3.3, kind: bars, max: 85, series: [{ values: [73.4, 55.1, 50.5, 50.9, 51.8, 54.9, 63.7] }], hot: [[2, 4]], ticks: [{ at: 0, text: "1st" }, { at: 3, text: "15th" }, { at: 6, text: "30th" }] } }
+          - { show: { type: chip, id: a6, x: 13.8, y: 3.0, tone: sea, text: "first: 73%" } }
+      - at: "Last, sixty four"
+        do: [{ show: { type: chip, id: b6, x: 13.8, y: 3.9, tone: sea, text: "last: 64%" } }]
+      - at: "In the middle, about"
+        do:
+          - { tone: { id: pl6, tone: red } }
+          - { show: { type: chip, id: c6, x: 13.8, y: 4.8, tone: red, text: "middle: about 50%" } }
+      - at: "it scored fifty six"
+        do: [{ show: { type: chip, id: d6, x: 13.8, y: 5.9, tone: brass, text: "no documents: 56%" } }]
+      - at: "worse than guessing"
+        do: [{ show: { type: label, id: e6, x: 8, y: 7.1, tone: red, text: "worse than not reading at all" } }]
+
+  - chapter: "Don't trust the easy test"
+    voice: "Friendly warning. A light touch on the needle."
+    say: "So how do you find the real limit? Many people hide one odd sentence in a long text, and ask for it back. This needle in a haystack test is too easy. Your users ask harder things. Which of these contracts ends first, and what does it cost to leave? That needs several facts, from different places, put together. Test questions like that, at your real lengths. The useful window is often much smaller than the advertised one."
+    beats:
+      - at: "So how do you"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "don't trust the easy test", size: 52 } }
+          - { show: { type: lottie, id: an7, x: 13.6, y: 3.3, size: 2.4, name: analyst } }
+      - at: "hide one odd sentence"
+        do:
+          - { show: { type: dots, id: a7, x: 5.0, y: 3.0, w: 8, cols: 30, groups: [{ n: 44, tone: mist }, { n: 1, tone: red }, { n: 45, tone: mist }] } }
+          - { show: { type: label, id: a7l, x: 5.0, y: 3.9, tone: dim, text: "find one sentence: too easy" } }
+      - at: "Your users ask harder"
+        do: [{ tone: { id: a7, tone: dim } }]
+      - at: "Which of these contracts"
+        do: [{ show: { type: card, id: b7, x: 5.0, y: 5.0, w: 8, tone: brass, icon: chat, text: "which one ends first, and at what cost?" } }]
+      - at: "several facts"
+        do: [{ show: { type: dots, id: c7, x: 5.0, y: 6.1, w: 8, cols: 30, groups: [{ n: 10, tone: mist }, { n: 1, tone: sea }, { n: 28, tone: mist }, { n: 1, tone: sea }, { n: 19, tone: mist }, { n: 1, tone: sea }] } }]
+      - at: "The useful window"
+        do: [{ show: { type: label, id: d7, x: 12.6, y: 6.1, tone: red, text: "usable: often less" } }]
+
+  - chapter: "A better design"
+    voice: "Calm resolution. Each choice has a reason."
+    say: "So what should this team build? For many questions about one contract, keep the contract at the very start of the prompt, unchanged, and cache it. Then it's read once, not every time. Put a date or a name in front of it, and the cache is lost. For questions across thousands of contracts, search first, and send only the clauses that matter. And put the most important one first or last, never in the middle."
+    beats:
+      - at: "So what should"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "so what should they build?", size: 52 } }
+      - at: "about one contract"
+        do: [{ show: { type: card, id: a8, x: 4.2, y: 2.9, w: 6.4, tone: sea, icon: doc, text: "one contract", sub: "many questions" } }]
+      - at: "and cache it"
+        do:
+          - { show: { type: card, id: b8, x: 12.0, y: 2.9, w: 6, tone: sea, icon: database, text: "cache it", sub: "read once" } }
+          - { show: { type: arrow, id: r8a, from: a8, to: b8 } }
+      - at: "Put a date"
+        do: [{ show: { type: label, id: c8, x: 8, y: 4.0, tone: red, text: "a date in front breaks the cache" } }]
+      - at: "across thousands"
+        do: [{ show: { type: card, id: d8, x: 4.2, y: 5.2, w: 6.4, tone: brass, icon: layers, text: "thousands of contracts" } }]
+      - at: "search first"
+        do:
+          - { show: { type: card, id: e8, x: 12.0, y: 5.2, w: 6, tone: brass, icon: search, text: "search, send a few clauses" } }
+          - { show: { type: arrow, id: r8b, from: d8, to: e8 } }
+      - at: "first or last"
+        do: [{ show: { type: label, id: f8, x: 8, y: 6.7, tone: sea, text: "the key clause goes first or last" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So it fits, and you still shouldn't send it all. Here's what you learnt. One: every token takes memory, so long prompts mean fewer users. Two: reading grows with the square of the length. Three: the middle of a prompt gets less attention. Four: test with questions that need several facts. And five: cache what repeats, and search the rest. Now try it: move one key fact from the end to the middle, and ask again."
+    beats:
+      - at: "So it fits"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Long prompts mean fewer users" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Reading grows with the square" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "The middle gets less attention" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Test questions that need several facts" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Cache what repeats, search the rest" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: move a key fact to the middle, ask again", tone: sea, w: 10.5, icon: sparkle } }]
