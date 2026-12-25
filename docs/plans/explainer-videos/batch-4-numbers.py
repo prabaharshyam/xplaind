@@ -89,3 +89,20 @@ attempts = 10_000 * 200 / 1000
 through = attempts * 0.01
 wins = through * 0.10
 print(f"attempts {attempts:,.0f}/day; past a 99% classifier {through:.0f}; followed 10%: {wins:.0f}/day, {wins * 365:,.0f}/year")
+
+print("\n== ai-release-engineering (content/stops/P3/ai-release-engineering.mdx)")
+from math import erf
+def mcnemar(b, c):
+    stat = (b - c) ** 2 / (b + c)
+    p = 1 - erf(sqrt(stat / 2))  # chi-square with 1 degree of freedom
+    return stat, p
+print(f"400 cases at 92%: +/- {1.96 * sqrt(0.92 * 0.08 / 400) * 100:.1f} points")
+for b, c in ((18, 9), (30, 9), (18, 4)):
+    s, p = mcnemar(b, c)
+    print(f"fixed {b}, broken {c}: statistic {s:.1f}, p {p:.3f}")
+p1, p2 = 0.04, 0.05
+pb = (p1 + p2) / 2
+n = (1.96 * sqrt(2 * pb * (1 - pb)) + 0.84 * sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2 / (p2 - p1) ** 2
+print(f"canary 4% -> 5%: {n:,.0f} a side; 5% of 200,000 = {0.05 * 200_000:,.0f} a day")
+for share in (0.01, 0.05, 1.0):
+    print(f"bad version (10% vs 4%) at {share:.0%}: {200_000 * share * 0.06:,.0f} extra failures a day")
