@@ -60,3 +60,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 6 | air-gapped-releases | voiced | | kokoro | |
 | 6 | one-codebase-many-customers | voiced | | kokoro | |
 | 6 | supporting-systems-you-cannot-see | voiced | | kokoro | |
+| 7 | golden-sets-with-experts | voiced | | kokoro | |
+| 7 | weekly-error-analysis | voiced | | kokoro | |
+| 7 | customer-incidents-in-depth | voiced | | kokoro | |
+| 7 | adoption-and-renewal | voiced | | kokoro | |
+| 7 | ai-metric-trees | voiced | | kokoro | |
+| 7 | cost-of-errors-and-thresholds | voiced | | kokoro | |
+| 7 | measuring-trust-and-reliance | voiced | | kokoro | |
