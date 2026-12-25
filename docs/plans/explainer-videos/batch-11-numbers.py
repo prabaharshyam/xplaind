@@ -18,3 +18,14 @@ print("precision", round(150 / 167, 3), "recall", 150 / 200)
 for p in (0.90, 0.98):
     print(p, "wrong of 30", round(30 * (1 - p), 1), "no error", round(p ** 30, 3))
 print("wrong changes", 19 + 3, round(22 / 80, 3), "moves", 52 + 19 + 6 + 3)
+
+print("== context-compaction-in-depth")
+for r in (0.95, 0.90, 0.80):
+    print(r, [round(r ** k, 2) for k in (1, 3, 5, 8)])
+print("six constraints, four compactions", round(0.95 ** 24, 3))
+for t in (60000, 120000, 180000):
+    between = (t - 12000) // 4000
+    n = 200 // between
+    avg = 12000 + between * 4000 / 2
+    print(t, between, n, avg, 200 * avg / 1e6, round(0.95 ** n, 2))
+print("summary of summaries", round(0.9 ** 7, 3), "input cut", round(1 - 13.2 / 19.2, 3))
