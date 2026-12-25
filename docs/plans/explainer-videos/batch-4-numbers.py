@@ -50,3 +50,16 @@ for s in range(61):
     want = 10_000 if s < 20 else 0
     level = min(100_000, level + 641 - min(want, level + 641))
 print("bucket, thousands of tokens every 5 s:", left)
+
+print("\n== llm-observability-in-depth (content/stops/P3/llm-observability-in-depth.mdx, illustrative price)")
+from math import sqrt
+for days, rate, label in ((1 / 24, 14.4, "fast"), (6 / 24, 6, "medium"), (3, 1, "slow")):
+    print(f"{label} burn {rate}x for {days * 24:g} h uses {rate * days / 30:.0%} of 30 days' budget")
+for n in (10_000, 500):
+    print(f"{n} judged a day at 90%: 95% interval +/- {1.96 * sqrt(0.9 * 0.1 / n) * 100:.1f} points")
+print(f"full text {1e6 * 12e3 / 1e9:.0f} GB/day; plan {1e6 * 1e3 / 1e9 + 0.1 * 1e6 * 12e3 / 1e9:.1f} GB/day")
+print(f"judge 1%: ${10_000 * 3500 / 1e6:.0f}/day = ${10_000 * 3500 / 1e6 * 30:,.0f}/month; all: ${1e6 * 3500 / 1e6 * 30:,.0f}/month")
+# A daily judged pass rate around 90% (10,000 a day, so about +/-0.6 points), then 86% after the model update on day 8.
+random.seed(8)
+daily = [round(90 + random.gauss(0, 0.3), 1) for _ in range(7)] + [round(86 + random.gauss(0, 0.3), 1) for _ in range(3)]
+print("daily pass rate:", daily)

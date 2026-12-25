@@ -1,0 +1,222 @@
+id: llm-observability-in-depth
+title: "LLM observability: traces, live quality scores and alerts that matter"
+summary: "Dashboards stay green while a quiet model update makes answers worse, because a worse answer raises no error. Learn what a trace and its spans should record, how much text to keep, how to score quality on live traffic with enough samples, and how error budgets turn all of it into alerts worth waking up for."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/llm-observability-in-depth.mdx: its worked example (1 million requests a day, 12 KB of text and 1 KB of
+# metadata each, a 10% text sample kept 14 days, judging 1% at 3,500 tokens and an illustrative $1 per million tokens, a 99.5%
+# success SLO, burn rates 14.4, 6 and 1, the pass rate falling from 90% to 86% after a model update). Figures, and the simulated
+# daily pass rates (fixed seed, labelled simulated), are in docs/plans/explainer-videos/batch-4-numbers.py.
+scenes:
+  - chapter: "All green"
+    voice: "Calm at first, then a quiet twist. Pause after 'Would your monitoring notice?'"
+    say: "Your dashboards are green. Errors are flat, and latency is normal. But two weeks ago your provider quietly updated its model, and your answers have been getting worse ever since. Would your monitoring notice? Make your call now. For most teams, the answer is no, because a worse answer doesn't raise an error."
+    beats:
+      - at: "Your dashboards are green"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "all green, still wrong", size: 60 } }
+          - { show: { type: lottie, id: db1, x: 13.4, y: 3.6, size: 2.6, name: dashboard } }
+      - at: "Errors are flat"
+        do: [{ show: { type: card, id: e1, x: 5.2, y: 2.9, w: 7, tone: sea, icon: check, text: "errors: flat" } }]
+      - at: "latency is normal"
+        do: [{ show: { type: card, id: l1, x: 5.2, y: 4.0, w: 7, tone: sea, icon: check, text: "latency: normal" } }]
+      - at: "quietly updated its model"
+        do: [{ show: { type: chip, id: u1, x: 5.2, y: 5.0, tone: brass, text: "provider updates the model" } }]
+      - at: "getting worse ever since"
+        do: [{ show: { type: card, id: w1, x: 5.2, y: 6.0, w: 7, tone: red, icon: warning, text: "answers: getting worse" } }]
+      - at: "Would your monitoring notice"
+        do:
+          - { show: { type: chip, id: y1, x: 11.6, y: 6.0, text: "it would notice" } }
+          - { show: { type: chip, id: n1, x: 14.6, y: 6.0, text: "it wouldn't" } }
+      - at: "doesn't raise an error"
+        do: [{ show: { type: label, id: q1, x: 12.8, y: 6.9, tone: red, text: "a worse answer raises no error" } }]
+
+  - chapter: "Traces and spans"
+    voice: "Clear and visual, like laying cards on a table."
+    say: "Start with what to record. One user request becomes a trace. Each step inside it is a span: the search, each model call, each tool call, each retry. A model call span should carry the model and its exact version, the prompt version, tokens and cost, the time to the first token, why it stopped, and which feature and customer it served. Without versions, you can't tie a drop to a change."
+    beats:
+      - at: "Start with what to record"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "a trace, and its spans", size: 52 } }
+      - at: "becomes a trace"
+        do: [{ show: { type: node, id: tr2, x: 8, y: 2.5, tone: sea, icon: layers, text: "one request: a trace" } }]
+      - at: "the search"
+        do: [{ show: { type: chip, id: s2a, x: 2.4, y: 3.6, text: "search" } }]
+      - at: "each model call"
+        do:
+          - { show: { type: chip, id: s2b, x: 5.6, y: 3.6, tone: sea, text: "model call" } }
+          - { show: { type: arrow, id: a2a, from: s2a, to: s2b } }
+      - at: "each tool call"
+        do:
+          - { show: { type: chip, id: s2c, x: 9.0, y: 3.6, text: "tool call" } }
+          - { show: { type: arrow, id: a2b, from: s2b, to: s2c } }
+      - at: "each retry"
+        do:
+          - { show: { type: chip, id: s2d, x: 12.4, y: 3.6, tone: brass, text: "retry" } }
+          - { show: { type: arrow, id: a2c, from: s2c, to: s2d } }
+      - at: "the model and its exact version"
+        do: [{ show: { type: chip, id: m2a, x: 3.4, y: 5.0, tone: sea, text: "model + exact version" } }]
+      - at: "the prompt version"
+        do: [{ show: { type: chip, id: m2b, x: 8.0, y: 5.0, tone: sea, text: "prompt version" } }]
+      - at: "tokens and cost"
+        do: [{ show: { type: chip, id: m2c, x: 12.4, y: 5.0, text: "tokens and cost" } }]
+      - at: "the time to the first token"
+        do: [{ show: { type: chip, id: m2d, x: 5.4, y: 5.9, text: "first token, why it stopped" } }]
+      - at: "which feature and customer"
+        do: [{ show: { type: chip, id: m2e, x: 10.8, y: 5.9, text: "feature, customer" } }]
+      - at: "Without versions"
+        do: [{ show: { type: chip, id: v2, x: 8, y: 6.85, tone: red, text: "no version, no cause" } }]
+
+  - chapter: "What to keep"
+    voice: "Practical and careful, a little serious on 'possibly personal'."
+    say: "But don't keep every word. A million requests a day, at twelve kilobytes of text each, is twelve gigabytes of possibly personal data every day. Keep all the small metadata. Keep the full text for a random ten percent, plus every error and every low score, with personal data removed, for two weeks. That's about two gigabytes a day, and you still have every number you need."
+    beats:
+      - at: "But don't keep every word"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "what to keep", size: 52 } }
+      - at: "twelve gigabytes"
+        do: [{ show: { type: bar, id: b3a, x: 8, y: 2.9, w: 11, value: 1, format: count, max: 12000, unit: "MB", tone: red, label: "every word, every day" } }]
+      - at: "all the small metadata"
+        do: [{ show: { type: chip, id: k3a, x: 3.2, y: 4.2, tone: sea, text: "all metadata" } }]
+      - at: "a random ten percent"
+        do: [{ show: { type: chip, id: k3b, x: 7.0, y: 4.2, tone: sea, text: "text: 10% sample" } }]
+      - at: "every error and every low score"
+        do: [{ show: { type: chip, id: k3c, x: 11.6, y: 4.2, tone: brass, text: "+ errors, low scores" } }]
+      - at: "personal data removed"
+        do: [{ show: { type: chip, id: k3d, x: 8, y: 5.05, tone: sea, text: "redacted, kept 14 days" } }]
+      - at: "about two gigabytes"
+        do: [{ show: { type: bar, id: b3b, x: 8, y: 6.05, w: 11, value: 0.1833, format: count, max: 12000, unit: "MB", tone: sea, label: "what you keep, every day" } }]
+
+  - chapter: "Score live quality"
+    voice: "Upbeat on finding the missing signal; let the two costs contrast."
+    say: "Now the missing signal: quality. Measure it on live traffic, the way you test offline. Rule checks for format and citations. A judge model, calibrated against people, on a sample. And user signals, like retries and thumbs down. Judging every request would cost about a hundred and five thousand dollars a month. Judging one percent costs about a thousand."
+    beats:
+      - at: "Now the missing signal"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "score quality on live traffic", size: 52 } }
+      - at: "Rule checks"
+        do: [{ show: { type: card, id: c4a, x: 2.9, y: 3.0, w: 5, tone: sea, icon: check, text: "rule checks", sub: "format, citations" } }]
+      - at: "A judge model"
+        do: [{ show: { type: card, id: c4b, x: 8, y: 3.0, w: 5, tone: brass, icon: model, text: "a judge model", sub: "calibrated, on a sample" } }]
+      - at: "user signals"
+        do: [{ show: { type: card, id: c4c, x: 13.1, y: 3.0, w: 5, tone: sea, icon: user, text: "user signals", sub: "retries, thumbs down" } }]
+      - at: "Judging every request"
+        do: [{ show: { type: bar, id: b4a, x: 8, y: 4.9, w: 11, value: 1, format: count, max: 105000, unit: "dollars", tone: red, label: "judge everything, a month (example price)" } }]
+      - at: "Judging one percent"
+        do: [{ show: { type: bar, id: b4b, x: 8, y: 5.9, w: 11, value: 0.01, format: count, max: 105000, unit: "dollars", tone: sea, label: "judge 1%, a month" } }]
+
+  - chapter: "Enough samples"
+    voice: "Thoughtful, like checking your working. Slow down on the two intervals."
+    say: "But is one percent enough? Ten thousand judged answers a day, at a ninety percent pass rate, gives an interval of about plus or minus zero point six points. A two point drop shows up within a day. With only five hundred a day, the interval is plus or minus two point six, and the same drop vanishes into the noise. So sample within each feature, or your small features get too few."
+    beats:
+      - at: "is one percent enough"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "enough samples to see a drop", size: 52 } }
+          - { show: { type: label, id: s5, x: 8, y: 2.2, tone: dim, text: "daily pass rate, with its 95% interval" } }
+      - at: "Ten thousand judged answers"
+        do: [{ show: { type: scale, id: sc5a, x: 8, y: 3.6, w: 12, min: 85, max: 95, band: [89.4, 90.6], label: "10,000 a day: 90% +/- 0.6" } }]
+      - at: "A two point drop"
+        do: [{ show: { type: chip, id: d5a, x: 8, y: 4.65, tone: sea, text: "a 2-point drop: visible" } }]
+      - at: "only five hundred"
+        do: [{ show: { type: scale, id: sc5b, x: 8, y: 5.6, w: 12, min: 85, max: 95, band: [87.4, 92.6], label: "500 a day: 90% +/- 2.6" } }]
+      - at: "vanishes into the noise"
+        do: [{ show: { type: chip, id: d5b, x: 5.2, y: 6.75, tone: red, text: "the same drop: lost" } }]
+      - at: "sample within each feature"
+        do: [{ show: { type: chip, id: f5, x: 11.2, y: 6.75, tone: brass, text: "sample per feature" } }]
+
+  - chapter: "Error budgets"
+    voice: "Confident and clear, like a calm on-call lead."
+    say: "Then alerts. Don't page someone for a single error. Set an objective people feel: say, ninety nine and a half percent of requests succeed over thirty days. That allows half a percent to fail: your error budget. Then watch how fast it burns. Burning fourteen times too fast for an hour uses two percent of the month's budget: page someone. Burning at the normal pace for three days uses ten percent: open a ticket."
+    beats:
+      - at: "Then alerts"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "alert on the error budget", size: 52 } }
+          - { show: { type: chip, id: x6, x: 8, y: 2.25, tone: red, text: "page on every error" } }
+      - at: "for a single error"
+        do: [{ strike: x6 }]
+      - at: "ninety nine and a half percent"
+        do: [{ show: { type: card, id: o6, x: 4.6, y: 3.4, w: 6.6, tone: sea, icon: check, text: "99.5% succeed, over 30 days", sub: "the objective" } }]
+      - at: "your error budget"
+        do: [{ show: { type: card, id: b6, x: 11.4, y: 3.4, w: 6.6, tone: brass, icon: chart, text: "0.5% may fail", sub: "the error budget" } }]
+      - at: "fourteen times too fast"
+        do: [{ show: { type: bar, id: f6, x: 6.4, y: 4.9, w: 8.4, value: 0.02, format: percent, tone: red, label: "14x the pace for 1 hour: budget used" } }]
+      - at: "page someone"
+        do: [{ show: { type: chip, id: p6, x: 13.4, y: 4.9, tone: red, text: "page now" } }]
+      - at: "for three days"
+        do: [{ show: { type: bar, id: s6, x: 6.4, y: 6.0, w: 8.4, value: 0.1, format: percent, tone: brass, label: "normal pace for 3 days: budget used" } }]
+      - at: "open a ticket"
+        do: [{ show: { type: chip, id: k6, x: 13.4, y: 6.0, tone: brass, text: "open a ticket" } }]
+
+  - chapter: "Budgets for everything"
+    voice: "Brisk list, lively."
+    say: "The same idea works for anything users feel. Ninety five percent of answers start appearing within two seconds. Ninety percent of judged answers pass. Each has its own budget, and its own alerts. And give cost an alarm too: fire when the cost per hour reaches one and a half times the same hour last week. Spend can't hide if every span names its feature and its customer."
+    beats:
+      - at: "The same idea works"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "a budget for each thing users feel", size: 52 } }
+      - at: "within two seconds"
+        do: [{ show: { type: card, id: c7a, x: 4.6, y: 2.9, w: 6.6, tone: sea, icon: play, text: "95% start within 2 seconds", sub: "speed" } }]
+      - at: "judged answers pass"
+        do: [{ show: { type: card, id: c7b, x: 11.4, y: 2.9, w: 6.6, tone: sea, icon: check, text: "90% of judged answers pass", sub: "quality" } }]
+      - at: "its own alerts"
+        do: [{ show: { type: label, id: l7, x: 8, y: 3.95, tone: dim, text: "each with its own budget and alerts" } }]
+      - at: "one and a half times"
+        do: [{ show: { type: card, id: c7c, x: 8, y: 5.0, w: 8.4, tone: brass, icon: chart, text: "cost per hour: alarm at 1.5x last week" } }]
+      - at: "names its feature"
+        do: [{ show: { type: chip, id: k7, x: 8, y: 6.2, tone: sea, text: "spans name feature, customer" } }]
+
+  - chapter: "The drop, caught"
+    voice: "Tell the payoff with quiet satisfaction."
+    say: "Back to that model update. Errors stay flat. Latency stays normal. But the next day, the judged pass rate falls from ninety to eighty six percent, far outside its interval. Because every span carries the model version, the drop lines up exactly with the change. The team pins the previous version, and the fix is live within hours, long before most users notice."
+    beats:
+      - at: "Back to that model update"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "the drop, caught in a day", size: 52 } }
+          - { show: { type: label, id: s8, x: 5.4, y: 2.2, tone: dim, text: "judged pass rate, by day (simulated)" } }
+      - at: "Errors stay flat"
+        do: [{ show: { type: chip, id: e8, x: 13.9, y: 2.9, tone: sea, text: "errors: flat" } }]
+      - at: "Latency stays normal"
+        do: [{ show: { type: chip, id: l8, x: 13.9, y: 3.7, tone: sea, text: "latency: normal" } }]
+      - at: "the judged pass rate falls"
+        do: [{ show: { type: plot, id: pl8, x: 5.4, y: 4.3, w: 7.8, h: 2.7, kind: line, min: 84, max: 92, series: [{ values: [90.1, 90.8, 90.3, 90.3, 90.2, 90.1, 90.2, 86.0, 85.8, 85.7], tone: red }], ticks: [{ at: 0, text: "day 1" }, { at: 7, text: "day 8" }], rule: { at: 89.4, text: "interval floor", tone: dim } } }]
+      - at: "carries the model version"
+        do: [{ show: { type: chip, id: v8, x: 13.9, y: 4.7, tone: brass, text: "day 8: new version" } }]
+      - at: "pins the previous version"
+        do: [{ show: { type: card, id: p8, x: 5.9, y: 6.6, w: 8, tone: sea, icon: check, text: "pin the previous version" } }]
+      - at: "live within hours"
+        do: [{ show: { type: chip, id: h8, x: 13.4, y: 6.6, tone: sea, text: "fixed within hours" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So, would your monitoring notice? Only if quality is measured like everything else. Here's what you learnt. One: trace every step, with model and prompt versions. Two: keep all the metadata, but only a redacted sample of the text. Three: score quality on live traffic, with enough samples per feature. Four: alert on error budgets, not on single errors. And five: give speed, quality and cost a budget each. Now try it: write one quality objective for a feature you run."
+    beats:
+      - at: "So, would your monitoring"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "Only if quality is measured"
+        do: [{ show: { type: label, id: ans9, x: 8, y: 6.95, tone: sea, text: "only if quality is measured like errors and speed" } }]
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Trace every step, with versions" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "All metadata, a redacted text sample" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Score live quality, enough per feature" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Alert on error budgets, not single errors" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "A budget for speed, quality and cost" } }]
+      - at: "Now try it"
+        do:
+          - { hide: ans9 }
+          - { show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: one quality objective for your feature", tone: sea, w: 9.7, icon: sparkle } }
