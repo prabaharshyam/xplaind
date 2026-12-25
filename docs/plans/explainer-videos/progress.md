@@ -26,10 +26,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 2 | self-hosting-economics | uploaded | 234 | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
 | 3 | preference-tuning | uploaded | 245 | openai-marin | |
 | 3 | fine-tuning-data-quality | uploaded | 239 | openai-marin | |
-| 3 | distillation-in-depth | voiced | | openai-marin | |
-| 3 | reasoning-model-training | voiced | | openai-marin | |
-| 3 | attention-mechanics | voiced | | openai-marin | |
-| 3 | transformer-block-in-depth | voiced | | openai-marin | |
+| 3 | distillation-in-depth | uploaded | 244 | openai-marin | |
+| 3 | reasoning-model-training | uploaded | 237 | openai-marin | |
+| 3 | attention-mechanics | uploaded | 251 | openai-marin | |
+| 3 | transformer-block-in-depth | uploaded | 244 | openai-marin | |
 | 3 | tokenisation-in-depth | voiced | | openai-marin | |
 | 3 | long-context-in-depth | voiced | | kokoro | first free-voiced lesson |
 
