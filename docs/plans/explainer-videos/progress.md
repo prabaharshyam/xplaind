@@ -45,9 +45,9 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 4 | agent-workflows-durable | uploaded | 239 | kokoro | |
 | 4 | ai-security-architecture | uploaded | 236 | kokoro | |
 | 4 | ai-release-engineering | uploaded | 235 | kokoro | |
-| 5 | ai-unit-economics | voiced | | kokoro | |
-| 5 | capacity-and-pricing-plans | voiced | | kokoro | |
-| 5 | ai-spend-forecasting | voiced | | kokoro | |
+| 5 | ai-unit-economics | uploaded | 222 | kokoro | |
+| 5 | capacity-and-pricing-plans | uploaded | 224 | kokoro | |
+| 5 | ai-spend-forecasting | uploaded | 224 | kokoro | |
 | 5 | process-mining-for-discovery | voiced | | kokoro | |
 | 5 | value-models-with-ranges | voiced | | kokoro | |
 | 5 | estimating-uncertain-work | voiced | | kokoro | |
