@@ -155,3 +155,13 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** agent-run-statistics uses the population variance (divide by 50), as the lesson does; the sample variance gives 12.8/10.2/9.7 rather than 12.7/10.1/9.6. simulated-users-in-depth's cooperative mix is 83.15%, which the lesson rounds to 83.2% and the video shows as 83%. Its ranking part shows the order of versions only, because the lesson gives no scores for them.
 
+
+**Batch 12.** Ids: `when-more-agents-help shared-state-for-agents agent-voting-and-debate agents-across-organisations workflow-states-and-patterns idempotency-in-depth recovery-and-reconciliation changing-live-workflows`. Written in the making session on 25 Dec; figures in batch-12-numbers.py.
+
+- A bar chart with one lit bar: when-more-agents-help part 3. `hot` takes a range of bar indices, so `[[3, 3]]` lights the fourth bar only; `[[0, 3]]` lights the first four.
+- Count bars with dollar totals: idempotency-in-depth part 3 (max 2,200), recovery-and-reconciliation part 8 (634 and 633 of 640).
+- Decimal bars for small percentages that would round to whole numbers: changing-live-workflows part 5 (3.00, 1.00, 0.30 with max 4).
+- Dot grids of 240 to 400: agents-across-organisations part 8, workflow-states-and-patterns part 5, changing-live-workflows part 4. `cols` is at most 50; leave about 1.7 units of height for 8 rows.
+- A bar that moves and changes colour on one cue: when-more-agents-help part 8 (`move`, then `tone` with `tone:` as the key).
+
+**Review notes, not changed:** agent-voting-and-debate's table gives 76.9% for five voters with half the answers shared; the arithmetic gives 76.8%. The video shows only the nine-voter column. Its 68.5% (all three agree, half shared) is said as "just over two thirds", because a percent bar shows 68.
