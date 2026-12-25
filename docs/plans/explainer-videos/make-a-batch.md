@@ -126,3 +126,13 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - choosing-models-as-a-pm: the lesson's language example is told as "one of the languages", for viewers everywhere.
 
 **Corrected in the lesson:** vendor-and-model-lock-in finished its change "in week seven, four months before the date", but the date was five months away, so about 15 weeks were left. It now says "more than three months before the date".
+
+**Batch 9.** Ids: `confidence-and-citations-in-depth correction-and-undo waiting-and-streaming delegating-to-agents ai-launch-reviews staged-launches post-launch-quality-loop`. Written in the making session on 25 Dec, after the script session was archived; figures in batch-9-numbers.py.
+
+- Bars that shrink on a cue (`move` and `tone`): correction-and-undo part 4 (notice and repair fall), waiting-and-streaming part 4 (the first line falls to 2 s), post-launch-quality-loop part 7 (23 to 6 days).
+- A ruler replaced by a filled one: correction-and-undo part 7 (guess above 87%).
+- Five nodes in one row: ai-launch-reviews part 3, staged-launches part 3.
+- Many dots: delegating-to-agents part 8 (214), staged-launches part 1 (200).
+- A line chart above two bars: post-launch-quality-loop part 4.
+
+**For the human review, not changed:** waiting-and-streaming's budget section says putting places first "saves four seconds", but its worked example goes from 5.2 s to about 2 s, so the video says about three. post-launch-quality-loop shows seven weekly numbers (93 to 89) and then "93% to 88%" from four-week averages; those seven weeks alone average 92.25 and 90.25, so the video says the 88% compares launch with the latest four weeks, months later.
