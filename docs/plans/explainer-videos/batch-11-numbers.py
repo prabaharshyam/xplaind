@@ -53,3 +53,8 @@ print("effective n", round(m * (1 - m) / (between / 50 + within / 250)))
 print("pass^3", round(sum(p ** 3 for p in ps) / 50, 3), "cube", round(m ** 3, 3))
 print("pass@3", round(1 - sum((1 - p) ** 3 for p in ps) / 50, 3), "simple", round(1 - (1 - m) ** 3, 3))
 print("4 of 5", 0.8 ** 3, comb(4, 3) / comb(5, 3))
+
+print("== agent-test-environments")
+for o in (0.70, 0.50):
+    print(o, "true", round((o - 0.10) / (0.95 - 0.10), 3))
+print("empty agent", round(11 / 90, 3), "checker", round(29 / 30, 3), round(1 / 30, 3))
