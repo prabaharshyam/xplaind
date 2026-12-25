@@ -42,9 +42,9 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 4 | llm-observability-in-depth | uploaded | 224 | kokoro | daily pass rates simulated, labelled so |
 | 4 | llm-incident-response | uploaded | 231 | kokoro | |
 | 4 | ai-system-architecture | uploaded | 226 | kokoro | |
-| 4 | agent-workflows-durable | voiced | | kokoro | |
-| 4 | ai-security-architecture | voiced | | kokoro | |
-| 4 | ai-release-engineering | voiced | | kokoro | |
+| 4 | agent-workflows-durable | uploaded | 239 | kokoro | |
+| 4 | ai-security-architecture | uploaded | 236 | kokoro | |
+| 4 | ai-release-engineering | uploaded | 235 | kokoro | |
 | 5 | ai-unit-economics | voiced | | kokoro | |
 | 5 | capacity-and-pricing-plans | voiced | | kokoro | |
 | 5 | ai-spend-forecasting | voiced | | kokoro | |
