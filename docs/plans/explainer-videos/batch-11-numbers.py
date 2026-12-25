@@ -12,3 +12,9 @@ print("one of top 20 is theirs", round(1 - (1999 / 2000) ** 20, 4))
 print("recall", 91 / 140, 113 / 140, 124 / 140)
 lo, hi = 0.80, 0.86
 print("rescaled", [round((x - lo) / (hi - lo), 2) for x in (0.80, 0.82, 0.86)])
+
+print("== memory-extraction-updates")
+print("precision", round(150 / 167, 3), "recall", 150 / 200)
+for p in (0.90, 0.98):
+    print(p, "wrong of 30", round(30 * (1 - p), 1), "no error", round(p ** 30, 3))
+print("wrong changes", 19 + 3, round(22 / 80, 3), "moves", 52 + 19 + 6 + 3)
