@@ -24,7 +24,7 @@ flashcards:
   - q: "What is the minimum footprint of a self-hosted service?"
     a: "At least two instances for redundancy, whatever the traffic, plus a share of an engineer. That floor is why self-hosting rarely pays at low volume."
   - q: "How do you find the break-even volume?"
-    a: "Find the volume where the API's monthly bill equals the self-hosted fixed floor plus the GPUs that volume needs; above it self-hosting is cheaper, below it the API is."
+    a: "Compare the API's monthly bill with the fixed floor plus the whole GPUs each volume needs. Each extra GPU makes the self-hosted cost jump, so the two can cross more than once: look for the volume above which self-hosting stays cheaper."
   - q: "Why does spiky traffic favour APIs?"
     a: "Self-hosted capacity must cover the peak, so most of the time GPUs sit partly idle, while an API bills only for tokens actually used."
   - q: "What non-cost reasons justify self-hosting?"
@@ -42,7 +42,7 @@ exercise:
     - q: "What happens at a quarter of the volume?"
       a: "API: $3,000. Self-hosted still needs 2 GPUs plus engineering: about $6,100. The API is about half the cost."
     - q: "Roughly where is the break-even?"
-      a: "The self-hosted floor is about $6,100, which the API bill reaches at about half the current volume; above that, self-hosting saves money if quality and operations hold."
+      a: "Not at one point, because GPUs come whole. At half the volume the two are about level ($6,000 against $6,100). Then a third GPU is needed, and self-hosting pulls ahead only at about 66% of the current volume. At 75% a fourth GPU puts it behind again, until about 81%. Above that it stays cheaper, if quality and operations hold."
     - q: "What else would you check before switching?"
       a: "Quality by slice on your own evaluation set, data-control requirements, latency at peak, how spiky traffic is, and whether the team can run GPUs reliably."
 ask:
@@ -50,7 +50,7 @@ ask:
   - "What does self-hosting really cost?"
   - "How do I compare an open model with an API model fairly?"
 explain_in_interview:
-  answer: "I compare full monthly costs at real volume. The API is variable: tokens times price. Self-hosting is mostly fixed: GPUs sized for the peak with redundancy, plus engineering, monitoring and the work of evaluating and upgrading models. That gives a floor below which the API is cheaper and a break-even volume above which self-hosting wins, if the open model matches quality on our evaluation set. Then I weigh data control, latency and the team's ability to operate GPUs. Spiky or low traffic favours APIs; high, steady volume with data constraints favours self-hosting."
+  answer: "I compare full monthly costs at real volume. The API is variable: tokens times price. Self-hosting is mostly fixed: GPUs sized for the peak with redundancy, plus engineering, monitoring and the work of evaluating and upgrading models. That gives a floor below which the API is cheaper and a volume above which self-hosting stays cheaper (whole GPUs make its cost climb in steps, so I check a range of volumes, not one point), if the open model matches quality on our evaluation set. Then I weigh data control, latency and the team's ability to operate GPUs. Spiky or low traffic favours APIs; high, steady volume with data constraints favours self-hosting."
   follow_up: "Self-hosting is 20% cheaper on paper. Would you switch?"
   follow_up_answer: "Not on that alone. I'd check the estimate includes redundancy, engineering and idle time, that quality holds by slice on our evaluation set, and that the saving survives a volume drop. A 20% margin can disappear with one forgotten cost."
 drafted_with_ai: true
@@ -93,12 +93,16 @@ Against an API bill of $12,000 for 2 billion input and 400 million output tokens
 
 ### The floor and the break-even
 
-Self-hosting has a **floor**: two GPUs for redundancy plus engineering and operations, about $6,100 a month in this example, whatever the traffic. The API bill reaches that floor at about half the current volume. Below it the API is cheaper; above it self-hosting gains, and the gain grows with volume because the fixed costs are shared over more tokens.
+Self-hosting has a **floor**: two GPUs for redundancy plus engineering and operations, about $6,100 a month in this example, whatever the traffic. The API bill comes level with that floor at about half the current volume. Below that the API is cheaper.
+
+Above it, there is no single break-even point, because you can't rent part of a GPU. If the GPUs needed grow in line with volume (4 at today's), a third is needed just above 50% and a fourth just above 75%, and each one lifts the self-hosted bill by $1,800. So self-hosting pulls ahead at about 66% of the current volume, falls behind again just above 75%, and stays ahead only above about 81%. From there the gain grows with volume, because the fixed costs are shared over more tokens.
 
 | Volume (share of current) | API bill | Self-hosted | Cheaper |
 | --- | --- | --- | --- |
 | 25% | $3,000 | $6,100 | API |
-| 50% | $6,000 | $6,100 | About even |
+| 50% | $6,000 | $6,100 (2 GPUs) | About even |
+| 70% | $8,400 | $7,900 (3 GPUs) | Self-hosted |
+| 80% | $9,600 | $9,700 (4 GPUs) | About even |
 | 100% | $12,000 | $9,700 | Self-hosted |
 | 200% | $24,000 | $16,900 | Self-hosted |
 
@@ -127,7 +131,7 @@ A company spends $12,000 a month on an API: 2 billion input tokens at $3 per mil
 1. **Quality.** An open 70B model, int8, scores within 1 point overall on the 400-question evaluation set and the same on every slice that matters.
 2. **Capacity.** A load test and Little's law give 4 GPUs at peak, 2 minimum.
 3. **Full cost.** 4 × $1,800 + $2,000 engineering + $500 operations = $9,700 a month: 19% less than the API.
-4. **Sensitivity.** If volume halves, the API costs $6,000 and self-hosting about $6,100: the saving disappears. If volume doubles, the API costs $24,000 and self-hosting about $16,900.
+4. **Sensitivity.** If volume halves, the API costs $6,000 and self-hosting about $6,100: the saving disappears. It is already gone at 80% of today's volume ($9,600 against $9,700), because the fourth GPU is still needed. If volume doubles, the API costs $24,000 and self-hosting about $16,900.
 5. **Decision.** Volume has grown steadily for a year and customer contracts require data to stay in-region, so the team self-hosts the high-volume summarisation feature and keeps the API for the low-volume, hardest feature.
 
 ## How it fails in production
@@ -156,7 +160,7 @@ A company spends $12,000 a month on an API: 2 billion input tokens at $3 per mil
 
 1. Compute your own monthly API bill by feature from token logs and current prices (with their date).
 2. Estimate the full self-hosted cost for the same volume: GPUs at peak with redundancy, engineering, operations.
-3. Find your break-even volume and how far your traffic is from it.
+3. Compute both bills at several volumes, with whole GPUs, find the volume above which self-hosting stays cheaper, and see how far your traffic is from it.
 4. Run your evaluation set on the open model you would serve, by slice, and write the decision with both numbers.
 
-**You are done when you can** compute the full cost of both options at your real volume, state the break-even point, and justify the choice with quality, data and operational factors.
+**You are done when you can** compute the full cost of both options at your real volume, state the volume above which self-hosting stays cheaper, and justify the choice with quality, data and operational factors.
