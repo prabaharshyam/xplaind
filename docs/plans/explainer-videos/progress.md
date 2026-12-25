@@ -99,8 +99,8 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 11 | simulated-users-in-depth | uploaded | 233 | kokoro | |
 | 12 | when-more-agents-help | uploaded | 235 | kokoro | |
 | 12 | shared-state-for-agents | uploaded | 226 | kokoro | |
-| 12 | agent-voting-and-debate | voiced | | kokoro | |
-| 12 | agents-across-organisations | voiced | | kokoro | |
+| 12 | agent-voting-and-debate | uploaded | 230 | kokoro | |
+| 12 | agents-across-organisations | uploaded | 237 | kokoro | |
 | 12 | workflow-states-and-patterns | voiced | | kokoro | |
 | 12 | idempotency-in-depth | voiced | | kokoro | |
 | 12 | recovery-and-reconciliation | voiced | | kokoro | |
