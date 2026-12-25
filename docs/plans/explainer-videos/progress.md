@@ -20,7 +20,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 2 | rerankers-in-depth | re-rendering | | openai-marin | teacher leaves a beat before the bars arrive |
 | 2 | index-freshness-and-versioning | uploaded | 238 | openai-marin | |
 | 2 | retrieval-evaluation-in-depth | uploaded | 238 | openai-marin | |
-| 2 | llm-inference-performance | voiced | | openai-marin | |
+| 2 | llm-inference-performance | uploaded | 244 | openai-marin | |
 | 2 | quantisation-in-depth | voiced | | openai-marin | |
 | 2 | serving-capacity-planning | voiced | | openai-marin | |
 | 2 | self-hosting-economics | voiced | | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
@@ -32,3 +32,16 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 3 | transformer-block-in-depth | voiced | | openai-marin | |
 | 3 | tokenisation-in-depth | voiced | | openai-marin | |
 | 3 | long-context-in-depth | voiced | | kokoro | first free-voiced lesson |
+
+**25 Dec, 00:10 UTC:** the script session had not pushed batch 4 for over two hours and its parent chat had ended, so batch 4's eight scripts were written here (docs/plans/explainer-videos/batch-4-numbers.py holds every figure). All eight use the free voice.
+
+| Batch | Lesson | State | Seconds | Voice | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 4 | llm-gateway-routing | voiced | | kokoro | |
+| 4 | multi-tenant-llm-platforms | script | | kokoro | |
+| 4 | llm-observability-in-depth | script | | kokoro | daily pass rates simulated, labelled so |
+| 4 | llm-incident-response | script | | kokoro | |
+| 4 | ai-system-architecture | script | | kokoro | |
+| 4 | agent-workflows-durable | script | | kokoro | |
+| 4 | ai-security-architecture | script | | kokoro | |
+| 4 | ai-release-engineering | script | | kokoro | |
