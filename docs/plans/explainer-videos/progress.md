@@ -95,10 +95,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 11 | memory-evaluation | uploaded | 231 | kokoro | |
 | 11 | agent-run-statistics | uploaded | 229 | kokoro | |
 | 11 | agent-test-environments | uploaded | 233 | kokoro | |
-| 11 | failure-attribution | voiced | | kokoro | |
-| 11 | simulated-users-in-depth | voiced | | kokoro | |
-| 12 | when-more-agents-help | voiced | | kokoro | |
-| 12 | shared-state-for-agents | voiced | | kokoro | |
+| 11 | failure-attribution | uploaded | 227 | kokoro | |
+| 11 | simulated-users-in-depth | uploaded | 233 | kokoro | |
+| 12 | when-more-agents-help | uploaded | 235 | kokoro | |
+| 12 | shared-state-for-agents | uploaded | 226 | kokoro | |
 | 12 | agent-voting-and-debate | voiced | | kokoro | |
 | 12 | agents-across-organisations | voiced | | kokoro | |
 | 12 | workflow-states-and-patterns | voiced | | kokoro | |
