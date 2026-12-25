@@ -64,10 +64,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 7 | weekly-error-analysis | uploaded | 224 | kokoro | |
 | 7 | customer-incidents-in-depth | uploaded | 219 | kokoro | |
 | 7 | adoption-and-renewal | uploaded | 217 | kokoro | |
-| 7 | ai-metric-trees | voiced | | kokoro | |
-| 7 | cost-of-errors-and-thresholds | voiced | | kokoro | |
-| 7 | measuring-trust-and-reliance | voiced | | kokoro | |
-| 8 | writing-eval-first-specs | voiced | | kokoro | |
+| 7 | ai-metric-trees | uploaded | 222 | kokoro | |
+| 7 | cost-of-errors-and-thresholds | uploaded | 217 | kokoro | |
+| 7 | measuring-trust-and-reliance | uploaded | 228 | kokoro | |
+| 8 | writing-eval-first-specs | uploaded | 221 | kokoro | |
 | 8 | rubrics-and-error-taxonomies | voiced | | kokoro | |
 | 8 | quality-bars-and-launch-thresholds | voiced | | kokoro | |
 | 8 | choosing-models-as-a-pm | voiced | | kokoro | |
