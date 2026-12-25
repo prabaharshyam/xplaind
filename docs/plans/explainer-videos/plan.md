@@ -8,10 +8,14 @@ One session writes the scripts in the plan's order and another voices, renders a
 
 | Batch | Scripts |
 | --- | --- |
-| 1 | ready, being made |
-| 2 | ready to voice (24 Dec) |
-| 3 | ready to voice (24 Dec) |
-| 4 | not started |
+| 1 | live |
+| 2 | uploaded |
+| 3 | uploaded, the last one voiced |
+| 4 | written and voiced by the making session |
+| 5 | being written by the script session (25 Dec, 04:20 UTC) |
+| 6 | next for the script session |
+
+progress.md has the state of each video.
 
 ## How the batches are sized
 
