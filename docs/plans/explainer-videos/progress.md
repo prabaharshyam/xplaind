@@ -75,8 +75,8 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 8 | build-or-buy-as-staged-bets | uploaded | 223 | kokoro | |
 | 8 | roadmaps-when-models-change | uploaded | 231 | kokoro | |
 | 9 | confidence-and-citations-in-depth | uploaded | 226 | kokoro | |
-| 9 | correction-and-undo | voiced | | kokoro | |
-| 9 | waiting-and-streaming | voiced | | kokoro | |
+| 9 | correction-and-undo | uploaded | 229 | kokoro | |
+| 9 | waiting-and-streaming | uploaded | 216 | kokoro | |
 | 9 | delegating-to-agents | voiced | | kokoro | |
 | 9 | ai-launch-reviews | voiced | | kokoro | |
 | 9 | staged-launches | voiced | | kokoro | |
