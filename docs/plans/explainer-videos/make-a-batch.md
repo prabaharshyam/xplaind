@@ -165,3 +165,14 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - A bar that moves and changes colour on one cue: when-more-agents-help part 8 (`move`, then `tone` with `tone:` as the key).
 
 **Review notes, not changed:** agent-voting-and-debate's table gives 76.9% for five voters with half the answers shared; the arithmetic gives 76.8%. The video shows only the nine-voter column. Its 68.5% (all three agree, half shared) is said as "just over two thirds", because a percent bar shows 68.
+
+**Batch 13.** Ids: `rate-limits-and-backfills webhooks-in-production matching-and-master-records running-n8n-at-scale rules-model-or-agent confidence-and-review-queues extraction-accuracy-in-depth safe-ai-steps-in-workflows`. Written in the making session on 25 Dec; figures in batch-13-numbers.py.
+
+- Count bars for dollar sums: rules-model-or-agent part 4 (max 6,500), confidence-and-review-queues part 4 (max 2,200).
+- Count bars that move on a cue: running-n8n-at-scale part 8 (21 to 8 places), confidence-and-review-queues part 8 (15 to 6 to 5 hours).
+- Decimal bars with `max: 1` for similarity scores: matching-and-master-records part 4.
+- A ruler for a likely range: extraction-accuracy-in-depth part 7 (80 to 90%).
+- Four nodes in a square, so arrows have room: running-n8n-at-scale part 5.
+- No invented figures: matching-and-master-records part 2 first had bars for "strength" that the lesson never measured; they became labelled cards.
+
+**Review notes, not changed:** running-n8n-at-scale's planned places (4, 16, 39) round 65% up (3.1, 15.4, 38.5); the video uses the lesson's numbers. rate-limits-and-backfills says "about five minutes" for 100 records per call at 60% of the speed limit (5 minutes); the real run took 9 minutes, as the lesson says.
