@@ -32,3 +32,21 @@ for _ in range(100):
         jitter[min(int(t / 0.25), bins - 1)] += 1
 print("no jitter:", plain)
 print("jitter:   ", jitter, "peak", max(jitter))
+
+print("\n== multi-tenant-llm-platforms (content/stops/P3/multi-tenant-llm-platforms.mdx, illustrative figures)")
+limit = 2_000_000
+weights = 4 * 4 + 36 * 1
+std, ent = limit / weights, 4 * limit / weights
+print(f"total weight {weights}; standard {std:,.0f}/min ({std / 2500:.1f} requests), enterprise {ent:,.0f}/min ({ent / 2500:.1f} requests)")
+print(f"refill: standard {std / 60:.0f}/s, enterprise {ent / 60:.0f}/s")
+print(f"heavy job 1.5M of 2M a minute = {1.5e6 / limit:.0%}")
+print(f"median tenant 10M tokens = ${10e6 * 4 / 1e6:.0f}; batch tenant 300M = ${300e6 * 4 / 1e6:,.0f}; loss on a $500 plan ${300e6 * 4 / 1e6 - 500:,.0f}")
+# A standard tenant's bucket: 100,000-token burst, refilling at 641 a second. It sends a burst of 10,000 tokens a second for
+# 20 seconds, then quiet. Tokens left, every 5 seconds, for a minute (what it asks for beyond the bucket waits).
+level, left = 100_000.0, []
+for s in range(61):
+    if s % 5 == 0:
+        left.append(round(level / 1000))
+    want = 10_000 if s < 20 else 0
+    level = min(100_000, level + 641 - min(want, level + 641))
+print("bucket, thousands of tokens every 5 s:", left)
