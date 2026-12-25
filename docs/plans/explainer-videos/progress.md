@@ -59,11 +59,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 6 | customer-cloud-architectures | uploaded | 221 | kokoro | |
 | 6 | air-gapped-releases | uploaded | 221 | kokoro | |
 | 6 | one-codebase-many-customers | uploaded | 224 | kokoro | |
-| 6 | supporting-systems-you-cannot-see | voiced | | kokoro | |
-| 7 | golden-sets-with-experts | voiced | | kokoro | |
-| 7 | weekly-error-analysis | voiced | | kokoro | |
-| 7 | customer-incidents-in-depth | voiced | | kokoro | |
-| 7 | adoption-and-renewal | voiced | | kokoro | |
+| 6 | supporting-systems-you-cannot-see | uploaded | 219 | kokoro | |
+| 7 | golden-sets-with-experts | uploaded | 226 | kokoro | |
+| 7 | weekly-error-analysis | uploaded | 224 | kokoro | |
+| 7 | customer-incidents-in-depth | uploaded | 219 | kokoro | |
+| 7 | adoption-and-renewal | uploaded | 217 | kokoro | |
 | 7 | ai-metric-trees | voiced | | kokoro | |
 | 7 | cost-of-errors-and-thresholds | voiced | | kokoro | |
 | 7 | measuring-trust-and-reliance | voiced | | kokoro | |
