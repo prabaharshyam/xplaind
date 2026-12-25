@@ -89,12 +89,12 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 10 | tool-contracts | uploaded | 231 | kokoro | |
 | 10 | code-as-tool-caller | uploaded | 231 | kokoro | |
 | 10 | mcp-in-production | uploaded | 232 | kokoro | |
-| 11 | memory-recall-scoring | voiced | | kokoro | |
-| 11 | memory-extraction-updates | voiced | | kokoro | |
-| 11 | context-compaction-in-depth | voiced | | kokoro | |
-| 11 | memory-evaluation | voiced | | kokoro | |
-| 11 | agent-run-statistics | voiced | | kokoro | |
-| 11 | agent-test-environments | voiced | | kokoro | |
+| 11 | memory-recall-scoring | uploaded | 234 | kokoro | |
+| 11 | memory-extraction-updates | uploaded | 228 | kokoro | |
+| 11 | context-compaction-in-depth | uploaded | 239 | kokoro | |
+| 11 | memory-evaluation | uploaded | 231 | kokoro | |
+| 11 | agent-run-statistics | uploaded | 229 | kokoro | |
+| 11 | agent-test-environments | uploaded | 233 | kokoro | |
 | 11 | failure-attribution | voiced | | kokoro | |
 | 11 | simulated-users-in-depth | voiced | | kokoro | |
 | 12 | when-more-agents-help | voiced | | kokoro | |
