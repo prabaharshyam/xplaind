@@ -144,3 +144,14 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - Bars that move on a cue: tool-contracts part 3 (the mask doubles "full"), part 7 (the refund left falls to $240); tool-selection-at-scale part 4.
 - A code card: code-as-tool-caller part 3.
 - Count bars with long numbers (tokens, dollars): plan-graphs-and-search part 5, tool-selection-at-scale part 8, code-as-tool-caller part 2.
+
+**Batch 11.** Ids: `memory-recall-scoring memory-extraction-updates context-compaction-in-depth memory-evaluation agent-run-statistics agent-test-environments failure-attribution simulated-users-in-depth`. Written in the making session on 25 Dec; figures in batch-11-numbers.py.
+
+- Decimal bars with a `max` for scores and margins: memory-recall-scoring parts 3 and 4 (max 2.5), agent-run-statistics parts 3 and 5 (max 15), context-compaction-in-depth part 6 (max 20).
+- Bars that move on a cue: context-compaction-in-depth part 8 (three probes rise), failure-attribution part 8 (22% to 9%), simulated-users-in-depth parts 4 and 8.
+- Rulers with a negative minimum: agent-run-statistics part 8 (a difference that crosses zero). Check these on the render.
+- `strike` takes the id alone (`{ strike: f5 }`); cues must appear in narration order, so a beat for a later phrase cannot come first.
+- Percent bars show whole numbers: 78.5% shows as 78. memory-evaluation uses count bars out of 200 instead, and failure-attribution says "just over half" for 53.5%.
+
+**Review notes, not changed:** agent-run-statistics uses the population variance (divide by 50), as the lesson does; the sample variance gives 12.8/10.2/9.7 rather than 12.7/10.1/9.6. simulated-users-in-depth's cooperative mix is 83.15%, which the lesson rounds to 83.2% and the video shows as 83%. Its ranking part shows the order of versions only, because the lesson gives no scores for them.
+
