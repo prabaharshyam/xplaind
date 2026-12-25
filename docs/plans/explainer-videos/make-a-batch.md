@@ -114,3 +114,15 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - Dot groups swapped on a cue: golden-sets part 2, measuring-trust-and-reliance parts 2 and 4, cost-of-errors part 7.
 
 **Corrected in the lesson:** customer-incidents-in-depth showed the first message, sent at 14:15, saying that fee answers "are switched off since 14:25". It now says they "will be switched off by 14:25".
+
+**Batch 8.** Ids: `writing-eval-first-specs rubrics-and-error-taxonomies quality-bars-and-launch-thresholds choosing-models-as-a-pm vendor-and-model-lock-in build-or-buy-as-staged-bets roadmaps-when-models-change`
+
+- Rulers: rubrics-and-error-taxonomies part 8, quality-bars-and-launch-thresholds parts 3 and 5, choosing-models-as-a-pm part 4 (two side by side).
+- Chat windows: quality-bars-and-launch-thresholds part 5, vendor-and-model-lock-in part 1.
+- Tall code blocks that come close to the title: choosing-models-as-a-pm part 3, build-or-buy-as-staged-bets part 4.
+- Nodes close together: choosing-models-as-a-pm part 6 (two models on the right), vendor-and-model-lock-in part 3 (two providers).
+- Dot groups swapped on a cue: vendor-and-model-lock-in part 3, build-or-buy-as-staged-bets part 3.
+- A line and a bar chart above cards: roadmaps-when-models-change parts 7 and 8.
+- choosing-models-as-a-pm: the lesson's language example is told as "one of the languages", for viewers everywhere.
+
+**Corrected in the lesson:** vendor-and-model-lock-in finished its change "in week seven, four months before the date", but the date was five months away, so about 15 weeks were left. It now says "more than three months before the date".

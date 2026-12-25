@@ -15,7 +15,7 @@ One session writes the scripts in the plan's order and another voices, renders a
 | 5 | ready to voice (25 Dec) |
 | 6 | ready to voice (25 Dec) |
 | 7 | ready to voice (25 Dec) |
-| 8 | being written by the script session (25 Dec) |
+| 8 | ready to voice (25 Dec) |
 | 9 | next for the script session |
 
 progress.md has the state of each video.
