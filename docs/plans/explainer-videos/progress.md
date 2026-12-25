@@ -16,8 +16,8 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 2 | retrieval-scoring-internals | uploaded | 257 | openai-marin | NDA card moved clear of the vector label |
-| 2 | embedding-models-in-depth | re-rendering | | openai-marin | right-passage arrow shortened so its label clears "question" |
-| 2 | rerankers-in-depth | re-rendering | | openai-marin | teacher leaves a beat before the bars arrive |
+| 2 | embedding-models-in-depth | uploaded | 250 | openai-marin | right-passage arrow shortened so its label clears "question" |
+| 2 | rerankers-in-depth | uploaded | 239 | openai-marin | teacher leaves a beat before the bars arrive |
 | 2 | index-freshness-and-versioning | uploaded | 238 | openai-marin | |
 | 2 | retrieval-evaluation-in-depth | uploaded | 238 | openai-marin | |
 | 2 | llm-inference-performance | uploaded | 244 | openai-marin | |
