@@ -29,3 +29,11 @@ for t in (60000, 120000, 180000):
     avg = 12000 + between * 4000 / 2
     print(t, between, n, avg, 200 * avg / 1e6, round(0.95 ** n, 2))
 print("summary of summaries", round(0.9 ** 7, 3), "input cut", round(1 - 13.2 / 19.2, 3))
+
+print("== memory-evaluation")
+print("success", 142 / 200, 157 / 200, "net", 24 - 9, "paired", round((24 - 9) ** 2 / (24 + 9), 2))
+p = 9 / 150
+se = (p * (1 - p) / 150) ** 0.5
+print("stale", p, "interval", round(p - 1.96 * se, 3), round(p + 1.96 * se, 3))
+print("rule of three", 3 / 300, 3 / 3000, "of 40,000", 40000 * 0.01, "abstention", 3 / 40)
+print("rerun", (142 + 25 - 2) / 200)
