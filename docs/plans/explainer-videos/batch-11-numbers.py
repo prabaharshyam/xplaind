@@ -1,0 +1,14 @@
+"""Recompute every figure used in the batch 11 explainer scripts (VID-1)."""
+
+def h(age, half):
+    return 0.5 ** (age / half)
+
+print("== memory-recall-scoring")
+mem = {"window": (0.80, 0.5, 10), "upgrade": (0.86, 0.2, 3), "dubai": (0.55, 0.95, 300), "aisle": (0.82, 0.6, 200)}
+for half in (30, 180):
+    print(half, {k: round(r + i + h(a, half), 2) for k, (r, i, a) in mem.items()})
+print("paper half-life hours", round(__import__("math").log(0.5) / __import__("math").log(0.995)))
+print("one of top 20 is theirs", round(1 - (1999 / 2000) ** 20, 4))
+print("recall", 91 / 140, 113 / 140, 124 / 140)
+lo, hi = 0.80, 0.86
+print("rescaled", [round((x - lo) / (hi - lo), 2) for x in (0.80, 0.82, 0.86)])
