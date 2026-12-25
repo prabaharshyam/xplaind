@@ -105,3 +105,12 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 **Corrected in the lesson:** testing-and-cutover gave "more than 2% of the orders need correction by hand" as the limit for turning back, but its first Monday has 3 of 88 (3.4%) and goes on. The limit is now 5%.
 
 **For the human review, not changed:** acting-as-the-user-across-systems tells learners never to link people by email, but its code uses the email address as the key. legacy-system-integration explains one extra character a line as a new tax number field, which would need more than one.
+
+**Batch 7.** Ids: `golden-sets-with-experts weekly-error-analysis customer-incidents-in-depth adoption-and-renewal ai-metric-trees cost-of-errors-and-thresholds measuring-trust-and-reliance`
+
+- Rulers that change in place (a second `scale` replaces the first): golden-sets-with-experts part 3, cost-of-errors-and-thresholds part 1. Other rulers: golden-sets part 6, weekly-error-analysis part 5, cost-of-errors part 8.
+- Three lines on one chart: adoption-and-renewal part 3.
+- Short bar charts under other things: weekly-error-analysis part 6, ai-metric-trees part 7.
+- Dot groups swapped on a cue: golden-sets part 2, measuring-trust-and-reliance parts 2 and 4, cost-of-errors part 7.
+
+**Corrected in the lesson:** customer-incidents-in-depth showed the first message, sent at 14:15, saying that fee answers "are switched off since 14:25". It now says they "will be switched off by 14:25".
