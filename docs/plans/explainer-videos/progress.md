@@ -97,11 +97,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 11 | agent-test-environments | voiced | | kokoro | |
 | 11 | failure-attribution | voiced | | kokoro | |
 | 11 | simulated-users-in-depth | voiced | | kokoro | |
-| 12 | when-more-agents-help | written | | | |
-| 12 | shared-state-for-agents | written | | | |
-| 12 | agent-voting-and-debate | written | | | |
-| 12 | agents-across-organisations | written | | | |
-| 12 | workflow-states-and-patterns | written | | | |
-| 12 | idempotency-in-depth | written | | | |
-| 12 | recovery-and-reconciliation | written | | | |
-| 12 | changing-live-workflows | written | | | |
+| 12 | when-more-agents-help | voiced | | kokoro | |
+| 12 | shared-state-for-agents | voiced | | kokoro | |
+| 12 | agent-voting-and-debate | voiced | | kokoro | |
+| 12 | agents-across-organisations | voiced | | kokoro | |
+| 12 | workflow-states-and-patterns | voiced | | kokoro | |
+| 12 | idempotency-in-depth | voiced | | kokoro | |
+| 12 | recovery-and-reconciliation | voiced | | kokoro | |
+| 12 | changing-live-workflows | voiced | | kokoro | |
