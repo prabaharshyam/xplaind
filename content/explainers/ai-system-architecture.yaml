@@ -1,0 +1,241 @@
+id: ai-system-architecture
+title: "Production AI architecture: the model proposes, the system decides"
+summary: "A refund assistant pays one customer twice, and the model did nothing wrong. Learn the patterns that make an unreliable model call safe to build on: structured decisions checked by code, background jobs, idempotency keys taken from the intent, durable state that survives a crash, and guardrails at both edges."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/ai-system-architecture.mdx: its worked example (a refund assistant allowed up to $50, the model proposing
+# $65, a $30 refund for order-123 with the idempotency key refund:order-123, a payments API that times out after taking the money,
+# an outbox row written with the status update, a 10-step agent killed at step 7 by a deploy). No computed figures.
+scenes:
+  - chapter: "Paid twice"
+    voice: "A puzzle told plainly. Pause after 'Where was the bug?'"
+    say: "Your refund assistant worked perfectly in the demo. In production, one customer gets refunded twice for the same order. You check the logs: the model made exactly the right decision, once. So where was the bug? In the model, in the prompt, or in the plumbing around them? Pick one now. The answer changes how you build every AI feature."
+    beats:
+      - at: "Your refund assistant"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "one order, refunded twice", size: 60 } }
+          - { show: { type: node, id: a1, x: 3.4, y: 3.0, tone: sea, icon: chat, text: "refund assistant" } }
+      - at: "refunded twice"
+        do:
+          - { show: { type: ui, id: u1, x: 10.4, y: 3.4, w: 7.2, kind: inbox, title: "payments", rows: [{ text: "refund, order-123", meta: "$30" }, { text: "refund, order-123", meta: "$30", tone: red }] } }
+      - at: "exactly the right decision"
+        do: [{ show: { type: chip, id: d1, x: 3.4, y: 4.4, tone: sea, text: "model: right, once" } }]
+      - at: "In the model, in the prompt"
+        do:
+          - { show: { type: chip, id: c1a, x: 3.6, y: 6.0, text: "the model" } }
+          - { show: { type: chip, id: c1b, x: 7.0, y: 6.0, text: "the prompt" } }
+      - at: "in the plumbing"
+        do: [{ show: { type: chip, id: c1c, x: 10.6, y: 6.0, text: "the plumbing" } }]
+      - at: "every AI feature"
+        do: [{ show: { type: lottie, id: cu1, x: 14.0, y: 5.8, size: 1.8, name: curious } }]
+
+  - chapter: "Propose, then decide"
+    voice: "Clear principle, said with conviction. Slow on 'a request, not a control'."
+    say: "Start with the rule that makes AI safe to build on: the model proposes, and the system decides. Don't let the model act. Ask it for a structured decision: a small piece of JSON, with a decision, an order, an amount and a reason. Then your code decides whether anything happens. Writing never refund more than fifty dollars in the prompt is a request, not a control."
+    beats:
+      - at: "Start with the rule"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "the model proposes, the system decides", size: 52 } }
+      - at: "Don't let the model act"
+        do:
+          - { show: { type: node, id: m2, x: 2.8, y: 3.2, icon: model, text: "model" } }
+          - { show: { type: node, id: x2, x: 2.8, y: 5.2, tone: red, icon: card, text: "payments" } }
+          - { show: { type: arrow, id: ax2, from: m2, to: x2 } }
+      - at: "a structured decision"
+        do:
+          - { hide: [ax2, x2] }
+          - { show: { type: code, id: j2, x: 8.4, y: 3.6, code: "{\n  \"decision\": \"refund\",\n  \"order_id\": \"order-123\",\n  \"amount\": 30,\n  \"reason\": \"arrived damaged\"\n}" } }
+          - { show: { type: arrow, id: a2a, from: m2, to: j2 } }
+      - at: "your code decides"
+        do: [{ show: { type: node, id: s2, x: 13.6, y: 3.6, tone: sea, icon: code, text: "your code" } }]
+      - at: "in the prompt"
+        do: [{ show: { type: chip, id: p2, x: 5.6, y: 6.4, text: "\"never refund over $50\"" } }]
+      - at: "a request, not a control"
+        do:
+          - { strike: p2 }
+          - { show: { type: label, id: l2, x: 11.4, y: 6.4, tone: red, text: "a request, not a control" } }
+
+  - chapter: "Valid isn't right"
+    voice: "Careful and precise. A small turn on 'It does not stop'."
+    say: "Structured output makes the JSON parse. It does not make it right. Here the model proposes sixty five dollars. So code checks every field. Does this customer own the order? Is the amount at most fifty, and no more than the order total? Has it been refunded already? Sixty five breaks the limit, so the case goes to a person. A failed check isn't a crash. It's an ordinary outcome, with its own path."
+    beats:
+      - at: "Structured output makes"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "parsed is not the same as right", size: 52 } }
+      - at: "sixty five dollars"
+        do: [{ show: { type: code, id: j3, x: 4.4, y: 3.4, code: "{\n  \"decision\": \"refund\",\n  \"amount\": 65\n}" } }]
+      - at: "own the order"
+        do: [{ show: { type: chip, id: v3a, x: 11.6, y: 2.6, tone: sea, text: "owns the order: yes" } }]
+      - at: "at most fifty"
+        do: [{ show: { type: chip, id: v3b, x: 11.6, y: 3.4, tone: red, text: "at most $50: no" } }]
+      - at: "the order total"
+        do: [{ show: { type: chip, id: v3c, x: 11.6, y: 4.2, tone: sea, text: "within the total: yes" } }]
+      - at: "refunded already"
+        do: [{ show: { type: chip, id: v3d, x: 11.6, y: 5.0, tone: sea, text: "no earlier refund: yes" } }]
+      - at: "goes to a person"
+        do: [{ show: { type: card, id: e3, x: 4.4, y: 5.4, w: 6, tone: brass, icon: user, text: "escalate to a person" } }]
+      - at: "an ordinary outcome"
+        do: [{ show: { type: label, id: l3, x: 8, y: 6.6, tone: sea, text: "a failed check is an outcome, not a crash" } }]
+
+  - chapter: "Background jobs"
+    voice: "Practical, a little wry about the timeout spiral."
+    say: "Next, time. A model call takes seconds, and an agent can take minutes. Run that inside the web request, and the page times out. The browser retries, and now the server is doing the same expensive work twice. Instead, accept the request, store it as a job, and answer at once. A worker does the job, while the page shows checking your order, and waits for the result."
+    beats:
+      - at: "Next, time"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "long work runs in the background", size: 52 } }
+      - at: "inside the web request"
+        do: [{ show: { type: chip, id: w4, x: 4.4, y: 2.6, tone: red, text: "inside the request" } }]
+      - at: "the page times out"
+        do:
+          - { show: { type: chip, id: t4a, x: 4.4, y: 3.9, tone: red, text: "timeout" } }
+          - { show: { type: arrow, id: a4a, from: w4, to: t4a } }
+      - at: "the same expensive work twice"
+        do:
+          - { show: { type: chip, id: t4b, x: 4.4, y: 5.2, tone: red, text: "retry: work done twice" } }
+          - { show: { type: arrow, id: a4b, from: t4a, to: t4b } }
+      - at: "store it as a job"
+        do:
+          - { show: { type: node, id: r4, x: 9.2, y: 2.8, icon: chat, text: "request" } }
+          - { show: { type: node, id: j4, x: 14.0, y: 2.8, tone: sea, icon: database, text: "job-771" } }
+          - { show: { type: arrow, id: a4c, from: r4, to: j4 } }
+      - at: "answer at once"
+        do: [{ show: { type: chip, id: o4, x: 9.2, y: 4.0, tone: sea, text: "answered at once" } }]
+      - at: "A worker does the job"
+        do:
+          - { show: { type: node, id: k4, x: 14.0, y: 4.9, icon: code, text: "worker" } }
+          - { show: { type: arrow, id: a4d, from: j4, to: k4 } }
+      - at: "checking your order"
+        do: [{ show: { type: ui, id: u4, x: 11.8, y: 6.55, w: 6.6, kind: chat, rows: [{ text: "Checking your order...", tone: sea }] } }]
+
+  - chapter: "Retries are everywhere"
+    voice: "Reveal the culprit with quiet drama."
+    say: "Now the double refund. Retries are everywhere: browsers retry timeouts, queues deliver a message again, workflows replay steps after a crash. Here, the payments service timed out, after it had already sent the money. The job couldn't tell, so it tried again. Second refund. A network can't promise a message arrives exactly once. It can only promise at least once. So the receiver must ignore repeats."
+    beats:
+      - at: "Now the double refund"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "retries are everywhere", size: 52 } }
+      - at: "browsers retry timeouts"
+        do: [{ show: { type: chip, id: r5a, x: 3.4, y: 2.6, text: "browsers retry" } }]
+      - at: "queues deliver a message again"
+        do: [{ show: { type: chip, id: r5b, x: 8.0, y: 2.6, text: "queues redeliver" } }]
+      - at: "workflows replay steps"
+        do: [{ show: { type: chip, id: r5c, x: 12.6, y: 2.6, text: "workflows replay" } }]
+      - at: "the payments service timed out"
+        do:
+          - { show: { type: node, id: j5, x: 3.4, y: 4.2, tone: sea, icon: code, text: "job" } }
+          - { show: { type: node, id: p5, x: 9.4, y: 4.2, icon: card, text: "payments" } }
+          - { show: { type: arrow, id: a5a, from: j5, to: p5 } }
+      - at: "already sent the money"
+        do: [{ show: { type: chip, id: m5, x: 13.6, y: 4.2, tone: sea, text: "$30 sent" } }]
+      - at: "Second refund"
+        do: [{ show: { type: chip, id: m5b, x: 13.6, y: 5.0, tone: red, text: "$30 sent again" } }]
+      - at: "at least once"
+        do: [{ show: { type: card, id: l5, x: 6.4, y: 6.2, w: 8.6, tone: brass, icon: mail, text: "delivery is at least once", sub: "never exactly once" } }]
+      - at: "ignore repeats"
+        do: [{ show: { type: chip, id: i5, x: 13.2, y: 6.2, tone: sea, text: "receivers ignore repeats" } }]
+
+  - chapter: "An idempotency key"
+    voice: "Satisfying, step by step, like a lock clicking shut."
+    say: "That's what an idempotency key does. Build it from the intent: refund, for order one two three. In one database transaction, record that key as pending; a second copy is refused. Pass the same key to the payments service. Store the result under it. When the retry comes, the key already exists, payments returns the original refund, and the customer is paid once. A random key per attempt would undo all of it."
+    beats:
+      - at: "an idempotency key does"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "a key from the intent", size: 52 } }
+      - at: "Build it from the intent"
+        do: [{ show: { type: card, id: k6, x: 8, y: 2.6, w: 7.6, tone: sea, icon: ticket, text: "refund:order-123", sub: "the idempotency key" } }]
+      - at: "record that key as pending"
+        do: [{ show: { type: chip, id: s6a, x: 3.4, y: 3.9, tone: sea, text: "1 record it: pending" } }]
+      - at: "a second copy is refused"
+        do: [{ show: { type: chip, id: s6x, x: 3.4, y: 4.7, tone: red, text: "copy refused" } }]
+      - at: "Pass the same key"
+        do: [{ show: { type: chip, id: s6b, x: 8.0, y: 3.9, tone: sea, text: "2 same key to payments" } }]
+      - at: "Store the result"
+        do: [{ show: { type: chip, id: s6c, x: 12.6, y: 3.9, tone: sea, text: "3 store the result" } }]
+      - at: "When the retry comes"
+        do: [{ show: { type: card, id: r6, x: 8, y: 5.6, w: 9.4, tone: sea, icon: check, text: "retry: key found, original refund returned", sub: "paid once" } }]
+      - at: "A random key per attempt"
+        do: [{ show: { type: chip, id: x6, x: 8, y: 6.9, tone: red, text: "random key per attempt: useless" } }]
+
+  - chapter: "Survive a crash"
+    voice: "Matter-of-fact, with a little relief at the outbox."
+    say: "Crashes need the same care. A deploy kills a ten step agent at step seven. If its progress lived only in memory, it starts again from step one, and repeats every action. Store each step's input, output and status, and it resumes at step eight. One more trap: a refund recorded, then the email sent separately. Write the email into an outbox table in the same transaction, and they can never drift apart."
+    beats:
+      - at: "Crashes need the same care"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "survive a crash halfway", size: 52 } }
+      - at: "kills a ten step agent"
+        do:
+          - { show: { type: dots, id: d7, x: 6.0, y: 2.6, w: 9, cols: 10, groups: [{ n: 7, tone: sea }, { n: 3, tone: dim }] } }
+          - { show: { type: chip, id: k7, x: 12.8, y: 2.6, tone: red, text: "killed at step 7" } }
+      - at: "starts again from step one"
+        do: [{ show: { type: chip, id: m7, x: 6.0, y: 3.6, tone: red, text: "memory only: step 1 again" } }]
+      - at: "resumes at step eight"
+        do: [{ show: { type: chip, id: g7, x: 12.8, y: 3.6, tone: sea, text: "stored: resume at step 8" } }]
+      - at: "the email sent separately"
+        do:
+          - { show: { type: node, id: db7, x: 3.4, y: 5.3, icon: database, text: "refund recorded" } }
+          - { show: { type: node, id: em7, x: 8.6, y: 5.3, tone: red, icon: mail, text: "email sent" } }
+          - { show: { type: arrow, id: a7, from: db7, to: em7 } }
+      - at: "an outbox table"
+        do: [{ show: { type: card, id: o7, x: 8, y: 6.7, w: 9.4, tone: sea, icon: database, text: "outbox: one transaction, never apart" } }]
+
+  - chapter: "Guardrails at both edges"
+    voice: "Steady and protective."
+    say: "Last, guard both edges. Before the model sees a request, check that it's in scope and safe, and strip out secrets. Before anything leaves, check the schema, the policy and, where you can, that every claim is backed by a source. Rules written in the prompt are hopes. Checks in code at both edges are controls."
+    beats:
+      - at: "guard both edges"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "guardrails at both edges", size: 52 } }
+          - { show: { type: node, id: m8, x: 8, y: 3.6, tone: sea, icon: model, text: "model" } }
+      - at: "Before the model sees"
+        do:
+          - { show: { type: card, id: i8, x: 3.2, y: 3.6, w: 4.8, tone: brass, icon: search, text: "input checks", sub: "scope, safety" } }
+          - { show: { type: arrow, id: a8a, from: i8, to: m8 } }
+      - at: "strip out secrets"
+        do: [{ show: { type: chip, id: s8, x: 3.2, y: 4.9, tone: brass, text: "secrets removed" } }]
+      - at: "Before anything leaves"
+        do:
+          - { show: { type: card, id: o8, x: 12.8, y: 3.6, w: 4.8, tone: brass, icon: check, text: "output checks", sub: "schema, policy" } }
+          - { show: { type: arrow, id: a8b, from: m8, to: o8 } }
+      - at: "backed by a source"
+        do: [{ show: { type: chip, id: c8, x: 12.8, y: 4.9, tone: brass, text: "claims have sources" } }]
+      - at: "Rules written in the prompt"
+        do: [{ show: { type: chip, id: h8, x: 5.6, y: 6.3, tone: dim, text: "prompt rules: hopes" } }]
+      - at: "Checks in code"
+        do: [{ show: { type: chip, id: k8, x: 10.4, y: 6.3, tone: sea, text: "code checks: controls" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So, where was the bug? In the plumbing: a retry with nothing to stop a repeat. Here's what you learnt. One: let the model propose, and let code decide. Two: validate every field, not just the format. Three: run long work as background jobs. Four: give every action an idempotency key built from the intent. And five: store progress, so a crash resumes instead of repeating. Now try it: list one AI action you run, and write down its key."
+    beats:
+      - at: "So, where was the bug"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "In the plumbing"
+        do: [{ show: { type: label, id: ans9, x: 8, y: 6.95, tone: sea, text: "the plumbing: a retry with nothing to stop it" } }]
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "The model proposes; code decides" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Validate every field, not just the format" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Run long work as background jobs" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "An idempotency key from the intent" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Store progress; resume after a crash" } }]
+      - at: "Now try it"
+        do:
+          - { hide: ans9 }
+          - { show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: one AI action, and its key", tone: sea, w: 9.7, icon: sparkle } }
