@@ -77,12 +77,12 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 9 | confidence-and-citations-in-depth | uploaded | 226 | kokoro | |
 | 9 | correction-and-undo | uploaded | 229 | kokoro | |
 | 9 | waiting-and-streaming | uploaded | 216 | kokoro | |
-| 9 | delegating-to-agents | voiced | | kokoro | |
-| 9 | ai-launch-reviews | voiced | | kokoro | |
-| 9 | staged-launches | voiced | | kokoro | |
-| 9 | post-launch-quality-loop | voiced | | kokoro | |
-| 10 | agent-reliability-maths | voiced | | kokoro | |
-| 10 | plan-graphs-and-search | voiced | | kokoro | |
+| 9 | delegating-to-agents | uploaded | 226 | kokoro | |
+| 9 | ai-launch-reviews | uploaded | 219 | kokoro | |
+| 9 | staged-launches | uploaded | 232 | kokoro | |
+| 9 | post-launch-quality-loop | uploaded | 230 | kokoro | |
+| 10 | agent-reliability-maths | uploaded | 232 | kokoro | |
+| 10 | plan-graphs-and-search | uploaded | 229 | kokoro | |
 | 10 | verifiers-and-self-correction | voiced | | kokoro | |
 | 10 | agent-stopping-and-escalation | voiced | | kokoro | |
 | 10 | tool-selection-at-scale | voiced | | kokoro | |
