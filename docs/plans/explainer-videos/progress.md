@@ -104,7 +104,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 12 | workflow-states-and-patterns | uploaded | 223 | kokoro | |
 | 12 | idempotency-in-depth | uploaded | 227 | kokoro | |
 | 12 | recovery-and-reconciliation | uploaded | 225 | kokoro | |
-| 12 | changing-live-workflows | voiced | | kokoro | |
+| 12 | changing-live-workflows | uploaded | 228 | kokoro | |
 | 13 | rate-limits-and-backfills | voiced | | kokoro | |
 | 13 | webhooks-in-production | voiced | | kokoro | |
 | 13 | matching-and-master-records | voiced | | kokoro | |
