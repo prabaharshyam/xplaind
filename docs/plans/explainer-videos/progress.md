@@ -81,3 +81,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 9 | ai-launch-reviews | scripted | | kokoro | |
 | 9 | staged-launches | scripted | | kokoro | |
 | 9 | post-launch-quality-loop | scripted | | kokoro | |
+| 10 | agent-reliability-maths | scripted | | kokoro | |
+| 10 | plan-graphs-and-search | scripted | | kokoro | |
+| 10 | verifiers-and-self-correction | scripted | | kokoro | |
+| 10 | agent-stopping-and-escalation | scripted | | kokoro | |
+| 10 | tool-selection-at-scale | scripted | | kokoro | |
+| 10 | tool-contracts | scripted | | kokoro | |
+| 10 | code-as-tool-caller | scripted | | kokoro | |
+| 10 | mcp-in-production | scripted | | kokoro | |

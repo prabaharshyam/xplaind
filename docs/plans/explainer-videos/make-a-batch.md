@@ -136,3 +136,11 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - A line chart above two bars: post-launch-quality-loop part 4.
 
 **For the human review, not changed:** waiting-and-streaming's budget section says putting places first "saves four seconds", but its worked example goes from 5.2 s to about 2 s, so the video says about three. post-launch-quality-loop shows seven weekly numbers (93 to 89) and then "93% to 88%" from four-week averages; those seven weeks alone average 92.25 and 90.25, so the video says the 88% compares launch with the latest four weeks, months later.
+
+**Batch 10.** Ids: `agent-reliability-maths plan-graphs-and-search verifiers-and-self-correction agent-stopping-and-escalation tool-selection-at-scale tool-contracts code-as-tool-caller mcp-in-production`. Written in the making session on 25 Dec; figures in batch-10-numbers.py.
+
+- Bar charts with a dashed rule or a lit bar: agent-reliability-maths part 5, agent-stopping-and-escalation part 2 (the 15-cent line).
+- Rows of five nodes or chips: plan-graphs-and-search parts 1 to 3, agent-reliability-maths part 4.
+- Bars that move on a cue: tool-contracts part 3 (the mask doubles "full"), part 7 (the refund left falls to $240); tool-selection-at-scale part 4.
+- A code card: code-as-tool-caller part 3.
+- Count bars with long numbers (tokens, dollars): plan-graphs-and-search part 5, tool-selection-at-scale part 8, code-as-tool-caller part 2.
