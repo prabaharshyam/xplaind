@@ -83,3 +83,9 @@ clean = 0.98 ** 6
 call_fail = 0.02 ** 4
 print(f"no retries: {clean:.1%} clean; 3 retries: a call fails {call_fail:.2e} ({call_fail * 100:.6f}%), run finishes {(1 - call_fail) ** 6:.7%}")
 print(f"failed runs a day: no retries {50_000 * (1 - clean):,.0f}, with retries {50_000 * (1 - (1 - call_fail) ** 6):.2f}")
+
+print("\n== ai-security-architecture (content/stops/P3/ai-security-architecture.mdx)")
+attempts = 10_000 * 200 / 1000
+through = attempts * 0.01
+wins = through * 0.10
+print(f"attempts {attempts:,.0f}/day; past a 99% classifier {through:.0f}; followed 10%: {wins:.0f}/day, {wins * 365:,.0f}/year")
