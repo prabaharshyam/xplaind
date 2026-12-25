@@ -68,7 +68,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 7 | cost-of-errors-and-thresholds | uploaded | 217 | kokoro | |
 | 7 | measuring-trust-and-reliance | uploaded | 228 | kokoro | |
 | 8 | writing-eval-first-specs | uploaded | 221 | kokoro | |
-| 8 | rubrics-and-error-taxonomies | voiced | | kokoro | |
+| 8 | rubrics-and-error-taxonomies | uploaded | 230 | kokoro | |
 | 8 | quality-bars-and-launch-thresholds | voiced | | kokoro | |
 | 8 | choosing-models-as-a-pm | voiced | | kokoro | |
 | 8 | vendor-and-model-lock-in | voiced | | kokoro | |
