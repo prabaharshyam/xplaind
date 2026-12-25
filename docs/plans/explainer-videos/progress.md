@@ -56,9 +56,9 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 6 | acting-as-the-user-across-systems | uploaded | 223 | kokoro | |
 | 6 | legacy-system-integration | uploaded | 224 | kokoro | |
 | 6 | testing-and-cutover | uploaded | 223 | kokoro | |
-| 6 | customer-cloud-architectures | voiced | | kokoro | |
-| 6 | air-gapped-releases | voiced | | kokoro | |
-| 6 | one-codebase-many-customers | voiced | | kokoro | |
+| 6 | customer-cloud-architectures | uploaded | 221 | kokoro | |
+| 6 | air-gapped-releases | uploaded | 221 | kokoro | |
+| 6 | one-codebase-many-customers | uploaded | 224 | kokoro | |
 | 6 | supporting-systems-you-cannot-see | voiced | | kokoro | |
 | 7 | golden-sets-with-experts | voiced | | kokoro | |
 | 7 | weekly-error-analysis | voiced | | kokoro | |
