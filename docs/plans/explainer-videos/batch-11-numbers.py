@@ -63,3 +63,9 @@ print("== failure-attribution")
 print("margin at 50%, 20 replays", round(196 * (0.25 / 20) ** 0.5, 1))
 print("all points", 16 * 20, "binary", 4 * 20 + 20)
 print("causes", [round(n / 120, 3) for n in (46, 31, 18, 25)], "top two", round(77 / 120, 3))
+
+print("== simulated-users-in-depth")
+print("invalid counted as failure", 0.80 * (1 - 0.08))
+s = (0.88, 0.70, 0.45)
+for name, mix in (("cooperative", (0.80, 0.15, 0.05)), ("equal", (1 / 3,) * 3), ("real", (0.55, 0.30, 0.15))):
+    print(name, round(sum(w * x for w, x in zip(mix, s)), 4), [round(w * (1 - x) * 100, 2) for w, x in zip(mix, s)])
