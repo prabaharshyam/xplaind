@@ -1,0 +1,239 @@
+id: llm-gateway-routing
+title: "LLM gateways: routing, caching and fallbacks that survive an outage"
+summary: "Five features on one large model: a $12,000 bill and a 40-minute outage that took them all down. See why switching everything to a cheaper model is the wrong fix, and how a gateway routes by evaluation, caches safely, falls back, retries without a stampede and keeps cost and quality visible."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-25
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/llm-gateway-routing.mdx: its worked example (five features, 1 million requests a month, 1,500 tokens
+# in and 300 out, example prices $4 / $20 and $0.10 / $0.50 per million), 70% of traffic passing on the small model, 20% cache
+# hits, 99.5% availability, a circuit breaker after 5 errors in 30 seconds. Figures and the retry simulation (fixed seed) are in
+# docs/plans/explainer-videos/batch-4-numbers.py.
+scenes:
+  - chapter: "Cheaper everywhere?"
+    voice: "Pose it like a real decision at work. Pause after 'Would you just switch?'"
+    say: "Five features run on one large model, from one provider. The bill is twelve thousand dollars a month, and last month a forty minute outage took every feature down at once. Your manager says: move everything to a cheaper model. Would you just switch? Make up your mind now. The real fix is one new piece in the middle of your system."
+    beats:
+      - at: "Five features run"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "cheaper everywhere?", size: 60 } }
+          - { show: { type: chip, id: f1a, x: 2.2, y: 2.7, text: "support" } }
+          - { show: { type: chip, id: f1b, x: 5.0, y: 2.7, text: "drafts" } }
+          - { show: { type: chip, id: f1c, x: 8.0, y: 2.7, text: "tagging" } }
+          - { show: { type: chip, id: f1d, x: 11.0, y: 2.7, text: "summaries" } }
+          - { show: { type: chip, id: f1e, x: 13.8, y: 2.7, text: "coding" } }
+      - at: "one large model"
+        do: [{ show: { type: node, id: m1, x: 8, y: 3.9, tone: sea, icon: model, text: "one large model" } }]
+      - at: "twelve thousand dollars"
+        do: [{ show: { type: card, id: c1, x: 4.4, y: 5.3, w: 5.6, tone: brass, icon: chart, text: "$12,000 a month" } }]
+      - at: "forty minute outage"
+        do: [{ show: { type: card, id: o1, x: 11.6, y: 5.3, w: 5.6, tone: red, icon: warning, text: "40-minute outage", sub: "every feature down" } }]
+      - at: "Would you just switch"
+        do:
+          - { show: { type: chip, id: y1, x: 6.2, y: 6.6, text: "switch everything" } }
+          - { show: { type: chip, id: n1, x: 10.2, y: 6.6, text: "not yet" } }
+      - at: "one new piece"
+        do: [{ show: { type: lottie, id: cu1, x: 14.5, y: 3.85, size: 1.3, name: curious } }]
+
+  - chapter: "One door"
+    voice: "Clear and calm, like drawing a box on a whiteboard."
+    say: "That piece is a gateway. Every app calls it, instead of calling the providers directly. It checks who is asking, and whether they have budget left. It may answer straight from a cache. A router picks the model. If that model fails, it falls back to a second one. And it logs every request. One place to control cost, outages and quality."
+    beats:
+      - at: "That piece is a gateway"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "one door for every request", size: 52 } }
+          - { show: { type: node, id: g2, x: 8, y: 3.2, tone: sea, icon: layers, text: "gateway" } }
+      - at: "Every app calls it"
+        do:
+          - { show: { type: node, id: a2, x: 2.8, y: 3.2, icon: chat, text: "your apps" } }
+          - { show: { type: arrow, id: a2a, from: a2, to: g2 } }
+      - at: "who is asking"
+        do: [{ show: { type: chip, id: k2, x: 8, y: 4.4, tone: brass, text: "who, budget, limits" } }]
+      - at: "from a cache"
+        do: [{ show: { type: chip, id: c2, x: 3.6, y: 5.4, tone: sea, text: "cache" } }]
+      - at: "A router picks"
+        do:
+          - { show: { type: node, id: r2, x: 13.2, y: 3.2, icon: search, text: "router" } }
+          - { show: { type: arrow, id: a2b, from: g2, to: r2 } }
+      - at: "falls back"
+        do: [{ show: { type: chip, id: f2, x: 13.2, y: 4.4, tone: brass, text: "fallback model" } }]
+      - at: "logs every request"
+        do: [{ show: { type: chip, id: l2, x: 9.4, y: 5.4, tone: sea, text: "log: cost, speed, quality" } }]
+      - at: "One place to control"
+        do: [{ show: { type: label, id: p2, x: 8, y: 6.6, tone: sea, text: "one place for cost, outages and quality" } }]
+
+  - chapter: "What a request costs"
+    voice: "Brisk arithmetic. Let 'forty times less' land."
+    say: "Start with cost. Each request here sends fifteen hundred tokens in and gets three hundred back. At example prices, the large model charges just over a cent a request. A small model charges three hundredths of a cent, forty times less. For a million requests a month, that's twelve thousand dollars against three hundred."
+    beats:
+      - at: "Start with cost"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "what one request costs", size: 52 } }
+          - { show: { type: label, id: s3, x: 8, y: 2.2, tone: dim, text: "tokens in x price + tokens out x price" } }
+      - at: "fifteen hundred tokens in"
+        do:
+          - { show: { type: chip, id: t3a, x: 5.4, y: 3.0, text: "1,500 tokens in" } }
+          - { show: { type: chip, id: t3b, x: 10.6, y: 3.0, text: "300 tokens out" } }
+      - at: "the large model charges"
+        do: [{ show: { type: card, id: c3a, x: 4.6, y: 4.2, w: 6.4, tone: brass, icon: model, text: "large: $0.012 a request" } }]
+      - at: "forty times less"
+        do:
+          - { show: { type: card, id: c3b, x: 11.4, y: 4.2, w: 6.4, tone: sea, icon: model, text: "small: $0.0003 a request" } }
+          - { show: { type: chip, id: x3, x: 8, y: 5.05, tone: sea, text: "40x cheaper" } }
+      - at: "For a million requests"
+        do: [{ show: { type: bar, id: b3a, x: 8, y: 5.85, w: 11, value: 1, format: count, max: 12000, unit: "dollars", tone: brass, label: "a million requests, large model" } }]
+      - at: "against three hundred"
+        do: [{ show: { type: bar, id: b3b, x: 8, y: 6.75, w: 11, value: 0.025, format: count, max: 12000, unit: "dollars", tone: sea, label: "a million requests, small model" } }]
+
+  - chapter: "Route by evaluation"
+    voice: "Firm on 'That's the trap.' Then patient, step by step."
+    say: "So, switch everything to the small one? That's the trap. First run each feature's own evaluation on both models. Tagging and email drafts score the same. Support, summaries and the coding helper get worse. Tagging and drafts are seventy percent of the traffic. Route only those, and the bill falls to about three thousand eight hundred. Every route needs a test it has passed."
+    beats:
+      - at: "So, switch everything"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "route by evaluation", size: 52 } }
+          - { show: { type: chip, id: w4, x: 8, y: 2.3, tone: red, text: "everything to small?" } }
+      - at: "That's the trap"
+        do: [{ strike: w4 }]
+      - at: "each feature's own evaluation"
+        do: [{ show: { type: label, id: e4, x: 8, y: 3.0, tone: dim, text: "each feature's test, on both models" } }]
+      - at: "score the same"
+        do:
+          - { show: { type: chip, id: p4a, x: 2.8, y: 3.8, tone: sea, text: "tagging: same" } }
+          - { show: { type: chip, id: p4b, x: 2.8, y: 4.6, tone: sea, text: "drafts: same" } }
+      - at: "get worse"
+        do:
+          - { show: { type: chip, id: d4a, x: 13.2, y: 3.6, tone: red, text: "support: worse" } }
+          - { show: { type: chip, id: d4b, x: 13.2, y: 4.3, tone: red, text: "summaries: worse" } }
+          - { show: { type: chip, id: d4c, x: 13.2, y: 5.0, tone: red, text: "coding: worse" } }
+      - at: "seventy percent of the traffic"
+        do:
+          - { show: { type: dots, id: q4, x: 8, y: 4.2, w: 5, cols: 20, groups: [{ n: 70, tone: sea }, { n: 30, tone: brass }] } }
+          - { show: { type: label, id: q4l, x: 8, y: 5.15, tone: sea, text: "70 in 100 requests pass on small" } }
+      - at: "Route only those"
+        do: [{ show: { type: bar, id: b4a, x: 8, y: 5.9, w: 10, value: 1, format: count, max: 12000, unit: "dollars", tone: dim, label: "a month, everything on large" } }]
+      - at: "three thousand eight hundred"
+        do: [{ show: { type: bar, id: b4b, x: 8, y: 6.8, w: 10, value: 0.3175, format: count, max: 12000, unit: "dollars", tone: sea, label: "a month, tagging and drafts on small" } }]
+
+  - chapter: "Cache with care"
+    voice: "Pleased at the saving, then a clear warning in the voice."
+    say: "A cache can take a little more off. Many tickets are duplicates, and tagging the same text twice is waste. With one request in five served from the cache, the bill drops to about three thousand and fifty. But never cache support answers. They depend on the customer's order. A cached refund policy can outlive the policy, or be shown to the wrong customer."
+    beats:
+      - at: "A cache can take"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "cache only what's safe", size: 52 } }
+      - at: "Many tickets are duplicates"
+        do: [{ show: { type: card, id: y5, x: 4.4, y: 2.8, w: 6.6, tone: sea, icon: check, text: "cache: tagging", sub: "same text, same tag" } }]
+      - at: "one request in five"
+        do:
+          - { show: { type: bar, id: b5a, x: 8, y: 4.3, w: 10, value: 0.3175, format: count, max: 12000, unit: "dollars", tone: dim, label: "a month, routed" } }
+          - { show: { type: bar, id: b5b, x: 8, y: 5.2, w: 10, value: 0.254, format: count, max: 12000, unit: "dollars", tone: sea, label: "a month, routed, plus 20% from the cache" } }
+      - at: "never cache support"
+        do: [{ show: { type: card, id: n5, x: 11.6, y: 2.8, w: 6.6, tone: red, icon: warning, text: "no cache: support", sub: "depends on the customer" } }]
+      - at: "outlive the policy"
+        do: [{ show: { type: chip, id: s5, x: 5.2, y: 6.4, tone: red, text: "an out-of-date policy" } }]
+      - at: "the wrong customer"
+        do: [{ show: { type: chip, id: w5, x: 10.8, y: 6.4, tone: red, text: "someone else's answer" } }]
+
+  - chapter: "Survive the outage"
+    voice: "Measured. A little dry on 'in theory'."
+    say: "Now the outage. A provider that's up ninety nine and a half percent of the time is still down about three and a half hours a month. Add a second provider as a fallback, and in theory both are down together for about a minute. In practice, outages are partly linked, so prove it in a drill. And if the fallback formats its answers differently, the first real outage breaks every parser."
+    beats:
+      - at: "Now the outage"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "survive the outage", size: 52 } }
+          - { show: { type: node, id: g6, x: 3.2, y: 3.2, tone: sea, icon: layers, text: "gateway" } }
+          - { show: { type: node, id: p6a, x: 8.6, y: 2.7, icon: model, text: "provider A" } }
+          - { show: { type: arrow, id: a6a, from: g6, to: p6a } }
+      - at: "ninety nine and a half percent"
+        do: [{ show: { type: chip, id: u6, x: 13.0, y: 2.7, tone: sea, text: "up 99.5%" } }]
+      - at: "three and a half hours"
+        do: [{ show: { type: bar, id: d6a, x: 8, y: 5.0, w: 10, value: 1, format: count, max: 219, unit: "min", tone: red, label: "one provider: down, a month" } }]
+      - at: "as a fallback"
+        do:
+          - { show: { type: node, id: p6b, x: 8.6, y: 3.9, tone: brass, icon: model, text: "provider B" } }
+          - { show: { type: arrow, id: a6b, from: g6, to: p6b } }
+      - at: "about a minute"
+        do: [{ show: { type: bar, id: d6b, x: 8, y: 5.9, w: 10, value: 0.005, format: count, max: 219, unit: "min", tone: sea, label: "both down together, in theory" } }]
+      - at: "prove it in a drill"
+        do: [{ show: { type: chip, id: r6, x: 13.0, y: 3.9, tone: brass, text: "test it in a drill" } }]
+      - at: "breaks every parser"
+        do: [{ show: { type: label, id: x6, x: 8, y: 6.8, tone: red, text: "untested fallback: new format, broken parsers" } }]
+
+  - chapter: "Retry without a stampede"
+    voice: "Vivid on the stampede, then calm and methodical."
+    say: "When errors arrive, don't retry all at once. If every client waits one, two and then four seconds, the retries land together, just as the provider tries to recover. Add a random jitter to each wait, and they spread out. Retry only errors that can succeed, like timeouts and rate limits, and cap the total wait. After five errors in thirty seconds, a circuit breaker sends traffic straight to the fallback."
+    beats:
+      - at: "When errors arrive"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "retry without a stampede", size: 52 } }
+      - at: "one, two and then four"
+        do:
+          - { show: { type: label, id: l7a, x: 5.0, y: 2.15, tone: red, text: "100 clients, no jitter" } }
+          - { show: { type: plot, id: pl7a, x: 5.0, y: 3.3, w: 7.6, h: 1.7, kind: bars, max: 100, series: [{ values: [0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100], tone: red }], ticks: [{ at: 4, text: "1 s" }, { at: 12, text: "3 s" }, { at: 27, text: "7 s" }] } }
+      - at: "the retries land together"
+        do: [{ show: { type: chip, id: s7, x: 12.8, y: 3.3, tone: red, text: "spikes as it recovers" } }]
+      - at: "a random jitter"
+        do:
+          - { show: { type: label, id: l7b, x: 5.0, y: 4.9, tone: sea, text: "with jitter: spread out" } }
+          - { show: { type: plot, id: pl7b, x: 5.0, y: 6.1, w: 7.6, h: 1.7, kind: bars, max: 100, series: [{ values: [27, 28, 24, 42, 17, 19, 11, 21, 15, 19, 15, 6, 7, 6, 4, 4, 3, 7, 1, 7, 5, 4, 4, 1, 1, 2, 0, 0], tone: sea }], ticks: [{ at: 4, text: "1 s" }, { at: 12, text: "3 s" }, { at: 27, text: "7 s" }] } }
+      - at: "Retry only errors"
+        do: [{ show: { type: chip, id: e7, x: 12.8, y: 4.3, tone: sea, text: "timeouts, rate limits" } }]
+      - at: "cap the total wait"
+        do: [{ show: { type: chip, id: c7, x: 12.8, y: 5.2, tone: sea, text: "cap the total wait" } }]
+      - at: "a circuit breaker"
+        do: [{ show: { type: card, id: b7, x: 12.8, y: 6.3, w: 5.4, tone: brass, icon: warning, text: "circuit breaker", sub: "5 errors in 30 s: fall back" } }]
+
+  - chapter: "Make it visible"
+    voice: "Practical and steady. A small warning on 'overnight'."
+    say: "Last, make it visible. For every request, log the feature, the pinned model version, tokens, cost, latency, any cache hit or fallback, and a quality signal. Pin versions, because an alias like latest can change overnight. And give each team its own budget and rate limit, so one batch job can't use up the provider's limit and starve the support bot."
+    beats:
+      - at: "Last, make it visible"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "make cost and quality visible", size: 52 } }
+          - { show: { type: lottie, id: an8, x: 14.0, y: 3.6, size: 2.2, name: analyst } }
+      - at: "log the feature"
+        do: [{ show: { type: ui, id: u8, x: 6.2, y: 3.7, w: 9.6, kind: inbox, title: "gateway log", rows: [{ text: "support, large model, 1.2 s", meta: "$0.012" }, { text: "tagging, small model, cache hit", meta: "$0", tone: sea }, { text: "drafts, small model, fallback used", meta: "$0.0003", tone: brass }] } }]
+      - at: "a quality signal"
+        do: [{ show: { type: chip, id: q8, x: 6.2, y: 5.5, tone: sea, text: "+ a quality signal" } }]
+      - at: "Pin versions"
+        do: [{ show: { type: chip, id: v8, x: 3.2, y: 6.5, tone: sea, text: "pin exact versions" } }]
+      - at: "an alias like latest"
+        do: [{ show: { type: chip, id: l8, x: 7.2, y: 6.5, tone: red, text: "latest" } }]
+      - at: "change overnight"
+        do: [{ strike: l8 }]
+      - at: "its own budget"
+        do: [{ show: { type: card, id: b8, x: 12.4, y: 6.3, w: 5.6, tone: brass, icon: user, text: "budget and limit per team" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So, would you move everything to the cheaper model? No. You'd route each feature to the cheapest model that passes its own test. Here's what you learnt. One: put a gateway between your apps and your providers. Two: route by evaluation, never by guesswork. Three: cache only stable answers that aren't personal. Four: test your fallback, and retry with backoff and jitter. And five: log cost and quality for every feature. Now try it yourself: list your features, and work out what each request costs."
+    beats:
+      - at: "So, would you move"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "the cheapest model that passes"
+        do: [{ show: { type: label, id: ans9, x: 8, y: 6.95, tone: sea, text: "each feature: the cheapest model that passes its test" } }]
+      - at: "One"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Put a gateway in front of your providers" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Route by evaluation, never by guesswork" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Cache only stable, non-personal answers" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Test the fallback; retry with jitter" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Log cost and quality per feature" } }]
+      - at: "Now try it"
+        do:
+          - { hide: ans9 }
+          - { show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: what does each feature's request cost?", tone: sea, w: 9.7, icon: sparkle } }
