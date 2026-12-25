@@ -105,11 +105,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 12 | idempotency-in-depth | voiced | | kokoro | |
 | 12 | recovery-and-reconciliation | voiced | | kokoro | |
 | 12 | changing-live-workflows | voiced | | kokoro | |
-| 13 | rate-limits-and-backfills | written | | | |
-| 13 | webhooks-in-production | written | | | |
-| 13 | matching-and-master-records | written | | | |
-| 13 | running-n8n-at-scale | written | | | |
-| 13 | rules-model-or-agent | written | | | |
-| 13 | confidence-and-review-queues | written | | | |
-| 13 | extraction-accuracy-in-depth | written | | | |
-| 13 | safe-ai-steps-in-workflows | written | | | |
+| 13 | rate-limits-and-backfills | voiced | | kokoro | |
+| 13 | webhooks-in-production | voiced | | kokoro | |
+| 13 | matching-and-master-records | voiced | | kokoro | |
+| 13 | running-n8n-at-scale | voiced | | kokoro | |
+| 13 | rules-model-or-agent | voiced | | kokoro | |
+| 13 | confidence-and-review-queues | voiced | | kokoro | |
+| 13 | extraction-accuracy-in-depth | voiced | | kokoro | |
+| 13 | safe-ai-steps-in-workflows | voiced | | kokoro | |
