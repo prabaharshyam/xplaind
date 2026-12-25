@@ -30,7 +30,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 3 | reasoning-model-training | uploaded | 237 | openai-marin | |
 | 3 | attention-mechanics | uploaded | 251 | openai-marin | |
 | 3 | transformer-block-in-depth | uploaded | 244 | openai-marin | |
-| 3 | tokenisation-in-depth | voiced | | openai-marin | |
+| 3 | tokenisation-in-depth | uploaded | 248 | openai-marin | |
 | 3 | long-context-in-depth | voiced | | kokoro | first free-voiced lesson |
 
 **25 Dec, 00:10 UTC:** the script session had not pushed batch 4 for over two hours and its parent chat had ended, so batch 4's eight scripts were written here (docs/plans/explainer-videos/batch-4-numbers.py holds every figure). All eight use the free voice.
