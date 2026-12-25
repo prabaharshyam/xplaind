@@ -48,10 +48,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 5 | ai-unit-economics | uploaded | 222 | kokoro | |
 | 5 | capacity-and-pricing-plans | uploaded | 224 | kokoro | |
 | 5 | ai-spend-forecasting | uploaded | 224 | kokoro | |
-| 5 | process-mining-for-discovery | voiced | | kokoro | |
-| 5 | value-models-with-ranges | voiced | | kokoro | |
-| 5 | estimating-uncertain-work | voiced | | kokoro | |
-| 5 | statistical-acceptance-tests | voiced | | kokoro | |
+| 5 | process-mining-for-discovery | uploaded | 228 | kokoro | |
+| 5 | value-models-with-ranges | uploaded | 224 | kokoro | |
+| 5 | estimating-uncertain-work | uploaded | 217 | kokoro | |
+| 5 | statistical-acceptance-tests | uploaded | 226 | kokoro | |
 | 6 | change-data-capture-in-depth | voiced | | kokoro | |
 | 6 | acting-as-the-user-across-systems | voiced | | kokoro | |
 | 6 | legacy-system-integration | voiced | | kokoro | |
