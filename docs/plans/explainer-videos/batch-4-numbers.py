@@ -63,3 +63,15 @@ print(f"judge 1%: ${10_000 * 3500 / 1e6:.0f}/day = ${10_000 * 3500 / 1e6 * 30:,.
 random.seed(8)
 daily = [round(90 + random.gauss(0, 0.3), 1) for _ in range(7)] + [round(86 + random.gauss(0, 0.3), 1) for _ in range(3)]
 print("daily pass rate:", daily)
+
+print("\n== llm-incident-response (content/stops/P3/llm-incident-response.mdx, illustrative $3 per million tokens)")
+step = lambda k: 4000 + 1500 * (k - 1)
+session = lambda n: sum(step(k) for k in range(1, n + 1))
+normal, loop, capped = session(6), session(50), session(15)
+day = lambda bad: 98_000 * normal + 2_000 * bad
+print(f"session tokens: normal {normal:,}, looping {loop:,}, capped at 15 {capped:,}")
+for name, bad in (("normal", normal), ("looping", loop), ("capped", capped)):
+    t = day(bad)
+    print(f"day ({name}): {t / 1e9:.3f} billion tokens, ${t * 3 / 1e6:,.0f}, ${t * 3 / 1e6 / 24:,.0f} an hour, {t / day(normal) - 1:+.0%}")
+print(f"overrun over 30 days: ${(day(loop) - day(normal)) * 3 / 1e6 * 30:,.0f}")
+print("tokens so far, thousands, at steps 1, 5, 10 ... 50:", [round(session(n) / 1000) for n in [1] + list(range(5, 51, 5))])
