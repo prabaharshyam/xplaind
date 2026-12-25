@@ -37,3 +37,19 @@ se = (p * (1 - p) / 150) ** 0.5
 print("stale", p, "interval", round(p - 1.96 * se, 3), round(p + 1.96 * se, 3))
 print("rule of three", 3 / 300, 3 / 3000, "of 40,000", 40000 * 0.01, "abstention", 3 / 40)
 print("rerun", (142 + 25 - 2) / 200)
+
+print("== agent-run-statistics")
+from math import comb
+ps = [0.95] * 30 + [0.5] * 12 + [0.05] * 8
+m = sum(ps) / 50
+between = sum((p - m) ** 2 for p in ps) / 50  # population variance, as the lesson
+within = sum(p * (1 - p) for p in ps) / 50
+print("mean", m, "between", round(between, 3), "within", round(within, 3))
+for t, r in ((50, 1), (50, 5), (50, 20), (250, 1)):
+    se = (between / t + within / (t * r)) ** 0.5
+    pooled = (m * (1 - m) / (t * r)) ** 0.5
+    print(t, r, "margin", round(196 * se, 1), "pooled", round(196 * pooled, 1))
+print("effective n", round(m * (1 - m) / (between / 50 + within / 250)))
+print("pass^3", round(sum(p ** 3 for p in ps) / 50, 3), "cube", round(m ** 3, 3))
+print("pass@3", round(1 - sum((1 - p) ** 3 for p in ps) / 50, 3), "simple", round(1 - (1 - m) ** 3, 3))
+print("4 of 5", 0.8 ** 3, comb(4, 3) / comb(5, 3))
