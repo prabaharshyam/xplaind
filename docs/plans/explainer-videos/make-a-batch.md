@@ -92,3 +92,16 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - A bar at zero: value-models-with-ranges part 6 (complaints, 0.00).
 
 **Corrected in the lesson, on the owner's word of 25 Dec to correct wrong numbers as they are found:** ai-spend-forecasting started next year from the old $48,000 budget; from the actual month ($60,113), month 12 is about $140,200 (or $112,200 with falling prices) and the 12 months about $1,140,800 (or $1,004,700).
+
+**Batch 6.** Ids: `change-data-capture-in-depth acting-as-the-user-across-systems legacy-system-integration testing-and-cutover customer-cloud-architectures air-gapped-releases one-codebase-many-customers supporting-systems-you-cannot-see`
+
+- A chip that moves along a time line: change-data-capture-in-depth part 3 (the marker passes the import).
+- Many small dots: acting-as-the-user-across-systems part 6 (240 in 24 columns).
+- Tall code blocks that come close to the title: change-data-capture-in-depth part 6, legacy-system-integration part 6, air-gapped-releases part 5, supporting-systems-you-cannot-see part 4.
+- Two lines drawn on the same chart: customer-cloud-architectures part 6, one-codebase-many-customers part 2.
+- One tall bar that lights up: testing-and-cutover part 4.
+- Rulers: change-data-capture-in-depth part 7, supporting-systems-you-cannot-see part 7 (9:10 to 11:15).
+
+**Corrected in the lesson:** testing-and-cutover gave "more than 2% of the orders need correction by hand" as the limit for turning back, but its first Monday has 3 of 88 (3.4%) and goes on. The limit is now 5%.
+
+**For the human review, not changed:** acting-as-the-user-across-systems tells learners never to link people by email, but its code uses the email address as the key. legacy-system-integration explains one extra character a line as a new tax number field, which would need more than one.
