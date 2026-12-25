@@ -83,3 +83,12 @@ VOICE_ENGINE=kokoro FREE_VOICE_PYTHON=/tmp/tts/bin/python npm run video:voice --
 ```
 
 A lesson switched to the free voice is re-voiced whole (the clip stamp names the engine), so no video mixes two narrators; the shared YouTube end-card clip stays in Marin's voice. Mark every free-voiced lesson in progress.md. To swap a lesson back to Marin later, run video:voice without VOICE_ENGINE, render and upload again. Check what was said against the script: on the first lessons, 1 to 1.5% of words differed, sound-alikes such as "cache" and "cash", no wrong numbers.
+
+**Batch 5.** Ids: `ai-unit-economics capacity-and-pricing-plans ai-spend-forecasting process-mining-for-discovery value-models-with-ranges estimating-uncertain-work statistical-acceptance-tests`
+
+- Rulers (`scale`): value-models-with-ranges parts 2, 7 and 8, one with a negative start (-60 to 120); statistical-acceptance-tests part 4, where a second ruler replaces the first in the same place.
+- Two lines on one chart: ai-spend-forecasting part 6 ("same prices" and "prices fall" end close together).
+- Histograms with a coloured part that lights up on a cue: value-models-with-ranges part 4, estimating-uncertain-work part 3, statistical-acceptance-tests part 2.
+- A bar at zero: value-models-with-ranges part 6 (complaints, 0.00).
+
+**Corrected in the lesson, on the owner's word of 25 Dec to correct wrong numbers as they are found:** ai-spend-forecasting started next year from the old $48,000 budget; from the actual month ($60,113), month 12 is about $140,200 (or $112,200 with falling prices) and the 12 months about $1,140,800 (or $1,004,700).
