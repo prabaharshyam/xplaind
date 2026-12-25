@@ -38,10 +38,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 4 | llm-gateway-routing | uploaded | 218 | kokoro | |
-| 4 | multi-tenant-llm-platforms | voiced | | kokoro | |
-| 4 | llm-observability-in-depth | voiced | | kokoro | daily pass rates simulated, labelled so |
-| 4 | llm-incident-response | voiced | | kokoro | |
-| 4 | ai-system-architecture | voiced | | kokoro | |
+| 4 | multi-tenant-llm-platforms | uploaded | 227 | kokoro | |
+| 4 | llm-observability-in-depth | uploaded | 224 | kokoro | daily pass rates simulated, labelled so |
+| 4 | llm-incident-response | uploaded | 231 | kokoro | |
+| 4 | ai-system-architecture | uploaded | 226 | kokoro | |
 | 4 | agent-workflows-durable | voiced | | kokoro | |
 | 4 | ai-security-architecture | voiced | | kokoro | |
 | 4 | ai-release-engineering | voiced | | kokoro | |
