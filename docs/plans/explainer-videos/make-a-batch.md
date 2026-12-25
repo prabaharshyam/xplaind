@@ -176,3 +176,12 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - No invented figures: matching-and-master-records part 2 first had bars for "strength" that the lesson never measured; they became labelled cards.
 
 **Review notes, not changed:** running-n8n-at-scale's planned places (4, 16, 39) round 65% up (3.1, 15.4, 38.5); the video uses the lesson's numbers. rate-limits-and-backfills says "about five minutes" for 100 records per call at 60% of the speed limit (5 minutes); the real run took 9 minutes, as the lesson says.
+
+**Batch 14.** Ids: `roi-measurement-in-depth automation-portfolios governing-citizen-automations finding-silent-failures ai-act-scope-and-roles ai-act-risk-classes ai-act-high-risk-duties ai-act-general-purpose-and-transparency`. Written in the making session on 25 Dec; figures in batch-14-numbers.py.
+
+- The four EU AI Act videos say "teaching material, not legal advice" in part 1, follow the lessons' facts as checked on 22 December 2026 (dates as moved in 2026), and show article numbers on chips. No figures beyond the lessons'.
+- Count bars that shrink in steps: roi-measurement-in-depth part 5 (190 → 120 → 88 → 53 hours), automation-portfolios part 8 (210 → 120 care hours).
+- Rulers for normal ranges: finding-silent-failures part 4 (Monday 169–251, Sunday 17–47), roi-measurement-in-depth part 7 (weekly effect).
+- Decimal bars for percentages with a decimal: finding-silent-failures part 5 (6.00 and 15.25 with max 16).
+
+**Review notes, not changed:** ai-act-risk-classes' worked example says "the rest: 21 tools" in step 7 but ends with "20 free" in step 8 (1 + 4 + 1 + 4 + 20 = 30), so 21 looks like a slip; the video uses the final count. ai-act-high-risk-duties' backwards plan is shown with its steps numbered from January 2027 up.
