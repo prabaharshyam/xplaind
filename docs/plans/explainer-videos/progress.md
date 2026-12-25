@@ -10,3 +10,38 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 1 | online-experiments | live | 243 | openai-marin | part 3 last sentence reworded for the narrator |
 
 **Voice spend so far:** batch 1 about US$0.39 (18.4 minutes of generated audio, retries included, at about US$0.015 a minute for speech and US$0.006 for word timing).
+
+**24 Dec, 21:50 UTC: OpenAI credit ran out** after batch 3's seventh lesson. From then on lessons are voiced with the free narrator (Kokoro-82M, af_heart; make-a-batch.md), marked "kokoro" below, to be swapped to Marin once credit is bought. OpenAI spend up to then: about US$1.90 (batch 1 US$0.39, batch 2 about US$0.84, batch 3's seven lessons about US$0.65).
+
+| Batch | Lesson | State | Seconds | Voice | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 2 | retrieval-scoring-internals | uploaded | 257 | openai-marin | NDA card moved clear of the vector label |
+| 2 | embedding-models-in-depth | uploaded | 250 | openai-marin | right-passage arrow shortened so its label clears "question" |
+| 2 | rerankers-in-depth | uploaded | 239 | openai-marin | teacher leaves a beat before the bars arrive |
+| 2 | index-freshness-and-versioning | uploaded | 238 | openai-marin | |
+| 2 | retrieval-evaluation-in-depth | uploaded | 238 | openai-marin | |
+| 2 | llm-inference-performance | uploaded | 244 | openai-marin | |
+| 2 | quantisation-in-depth | uploaded | 246 | openai-marin | |
+| 2 | serving-capacity-planning | uploaded | 232 | openai-marin | |
+| 2 | self-hosting-economics | uploaded | 234 | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
+| 3 | preference-tuning | uploaded | 245 | openai-marin | |
+| 3 | fine-tuning-data-quality | uploaded | 239 | openai-marin | |
+| 3 | distillation-in-depth | uploaded | 244 | openai-marin | |
+| 3 | reasoning-model-training | uploaded | 237 | openai-marin | |
+| 3 | attention-mechanics | uploaded | 251 | openai-marin | |
+| 3 | transformer-block-in-depth | uploaded | 244 | openai-marin | |
+| 3 | tokenisation-in-depth | uploaded | 248 | openai-marin | |
+| 3 | long-context-in-depth | uploaded | 223 | kokoro | first free-voiced lesson; about 3 dB quieter than Marin |
+
+**25 Dec, 00:10 UTC:** the script session had not pushed batch 4 for over two hours and its parent chat had ended, so batch 4's eight scripts were written here (docs/plans/explainer-videos/batch-4-numbers.py holds every figure). All eight use the free voice.
+
+| Batch | Lesson | State | Seconds | Voice | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 4 | llm-gateway-routing | voiced | | kokoro | |
+| 4 | multi-tenant-llm-platforms | voiced | | kokoro | |
+| 4 | llm-observability-in-depth | voiced | | kokoro | daily pass rates simulated, labelled so |
+| 4 | llm-incident-response | voiced | | kokoro | |
+| 4 | ai-system-architecture | voiced | | kokoro | |
+| 4 | agent-workflows-durable | voiced | | kokoro | |
+| 4 | ai-security-architecture | voiced | | kokoro | |
+| 4 | ai-release-engineering | voiced | | kokoro | |

@@ -1,10 +1,25 @@
 # Explainer videos for the 182 expert lessons: the batch plan
 
-Written 25 Dec 2026. The owner asked for the new lessons' videos "batch by batch", inside the 5-hour and weekly usage limits. He chose to voice **only the first batch** for now (24 Dec, 19:16 UTC), so batches 2 onward each wait for his go-ahead.
+Written 25 Dec 2026. The owner asked for the new lessons' videos "batch by batch", inside the 5-hour and weekly usage limits. On 24 Dec (19:43 UTC) he asked for all of them: finish each batch, put it live and go on to the next without waiting for him; if the OpenAI voice credit runs out, use the best free voice and note which lessons have it; and nothing may cost him Vercel processing.
+
+## Where each batch stands
+
+One session writes the scripts in the plan's order and another voices, renders and publishes them. The writer marks a batch here when it starts it, so the same batch is never written twice.
+
+| Batch | Scripts |
+| --- | --- |
+| 1 | live |
+| 2 | uploaded |
+| 3 | uploaded, the last one voiced |
+| 4 | written and voiced by the making session |
+| 5 | being written by the script session (25 Dec, 04:20 UTC) |
+| 6 | next for the script session |
+
+progress.md has the state of each video.
 
 ## How the batches are sized
 
-- **Batch 1 is four lessons on purpose.** It sets the teaching style, so he can change it before it is copied 178 times. It is one whole module, Evaluation science, which sits on seven roadmaps, more than any other module, with two of its lessons on the AI Product Manager's too.
+- **Batch 1 is four lessons on purpose.** It set the teaching style. It is one whole module, Evaluation science, which sits on seven roadmaps, more than any other module, with two of its lessons on the AI Product Manager's too.
 - **From batch 2, two modules a batch, 7 to 9 lessons** (4 in the last). Writing and checking is what uses his limits. Voicing and rendering run mostly unattended, up to about 20 minutes of rendering a video. This is a judgment, since his usage meter can't be read from a task: if batch 2 uses more than about half a 5-hour window, go back to one module a batch.
 - **Order:** the roadmaps in their own order, module by module, each lesson once. A module is never split, so each batch finishes something a learner can work through.
 - One pull request and one production build per batch (CO rules).
@@ -54,4 +69,4 @@ Re-recorded parts add a little. An edit only pays for the parts it changes.
 1. Read the lessons; write the scripts with quality-checklist.md; put any computed numbers in `docs/plans/explainer-videos/batch-N-numbers.py`.
 2. Layout check, `npm run content:validate`, look at the sheets.
 3. Voice, stills, render, upload (make-a-batch.md), on the batch's branch.
-4. The owner watches it before it goes live.
+4. Put it live once the checks pass, and go on to the next (his ask, 24 Dec).

@@ -4,7 +4,9 @@
 //   npm run video:voice -- what-is-ai [embeddings ...]
 // Needs OPENAI_API_KEY (in cloud sessions the network proxy adds the real key; any placeholder value works there).
 // Output (not in git): video/public/audio/<id>/<n>.wav and video/public/explainers/<id>.json.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { loadContent } from "../src/lib/content/load";
 import { alignWords, cueIndexes, endWasSpoken, type Heard, scriptWords } from "../src/lib/video/align";
@@ -12,6 +14,15 @@ import { makeSounds } from "./video-sound";
 
 const ROOT = path.resolve(__dirname, "..");
 const VOICE = "marin";
+/**
+ * VOICE_ENGINE=kokoro: the free narrator (scripts/video-voice-free.py: Kokoro-82M, Apache-2.0, and faster-whisper, MIT),
+ * for when the OpenAI credit has run out (owner, 24 Dec 2026). FREE_VOICE_PYTHON is the Python that has it installed.
+ * Every lesson voiced this way is listed in docs/plans/explainer-videos/progress.md, so its voice can be swapped later.
+ */
+const FREE = process.env.VOICE_ENGINE === "kokoro";
+const FREE_PY = process.env.FREE_VOICE_PYTHON ?? "python3";
+const free = (...args: string[]) =>
+  execFileSync(FREE_PY, [path.join(__dirname, "video-voice-free.py"), ...args], { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).toString();
 const MODEL = "gpt-4o-mini-tts";
 /** How the narrator should sound: a person teaching, not an announcer. */
 const INSTRUCTIONS =
@@ -33,6 +44,12 @@ export function wavSeconds(buf: Buffer): number {
 }
 
 async function speak(text: string, direction?: string): Promise<Buffer> {
+  if (FREE) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "voice-"));
+    fs.writeFileSync(path.join(dir, "say.txt"), text);
+    free("speak", path.join(dir, "say.wav"), path.join(dir, "say.txt"));
+    return fs.readFileSync(path.join(dir, "say.wav"));
+  }
   for (let attempt = 1; ; attempt++) {
     const res = await fetch("https://api.openai.com/v1/audio/speech", {
       method: "POST",
@@ -47,6 +64,7 @@ async function speak(text: string, direction?: string): Promise<Buffer> {
 
 /** When each word was spoken, from OpenAI's speech-to-text (whisper-1 word timestamps). */
 async function hear(file: string): Promise<Heard[]> {
+  if (FREE) return JSON.parse(free("hear", file)) as Heard[];
   for (let attempt = 1; ; attempt++) {
     const form = new FormData();
     form.append("file", new Blob([new Uint8Array(fs.readFileSync(file))], { type: "audio/wav" }), path.basename(file));
@@ -86,9 +104,10 @@ const CTA =
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Narrate one text into file (re-using it while the text is unchanged) and return its length and word times. */
-async function voiced(text: string, file: string, direction?: string) {
+async function voiced(text: string, file: string, direction?: string, shared = false) {
   const stamp = `${file}.txt`;
-  const key = direction ? `${text}\n# ${direction}` : text;
+  // The free voice gets its own stamp, so switching engines re-voices the whole lesson in one voice.
+  const key = (FREE && !shared ? "# voice: kokoro af_heart\n" : "") + (direction ? `${text}\n# ${direction}` : text);
   if (!(fs.existsSync(file) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === key)) {
     fs.writeFileSync(file, await speak(text, direction));
     fs.writeFileSync(stamp, key);
@@ -114,7 +133,8 @@ async function main() {
   if (!ids.length) throw new Error("name at least one explainer, e.g. npm run video:voice -- what-is-ai");
   const { bundle } = loadContent(path.join(ROOT, "content"));
   fs.mkdirSync(path.join(ROOT, "video/public/audio"), { recursive: true });
-  const ctaClip = await voiced(CTA, path.join(ROOT, "video/public/audio/cta.wav"));
+  // The shared end-card clip stays in the usual narrator's voice, whichever engine voices the lessons.
+  const ctaClip = await voiced(CTA, path.join(ROOT, "video/public/audio/cta.wav"), undefined, true);
   const cta = { audio: "audio/cta.wav", seconds: ctaClip.seconds, words: ctaClip.words };
   for (const id of ids) {
     const entry = bundle.explainers.find((e) => e.data.id === id);
