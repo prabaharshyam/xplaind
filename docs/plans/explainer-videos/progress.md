@@ -52,10 +52,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 5 | value-models-with-ranges | uploaded | 224 | kokoro | |
 | 5 | estimating-uncertain-work | uploaded | 217 | kokoro | |
 | 5 | statistical-acceptance-tests | uploaded | 226 | kokoro | |
-| 6 | change-data-capture-in-depth | voiced | | kokoro | |
-| 6 | acting-as-the-user-across-systems | voiced | | kokoro | |
-| 6 | legacy-system-integration | voiced | | kokoro | |
-| 6 | testing-and-cutover | voiced | | kokoro | |
+| 6 | change-data-capture-in-depth | uploaded | 225 | kokoro | |
+| 6 | acting-as-the-user-across-systems | uploaded | 223 | kokoro | |
+| 6 | legacy-system-integration | uploaded | 224 | kokoro | |
+| 6 | testing-and-cutover | uploaded | 223 | kokoro | |
 | 6 | customer-cloud-architectures | voiced | | kokoro | |
 | 6 | air-gapped-releases | voiced | | kokoro | |
 | 6 | one-codebase-many-customers | voiced | | kokoro | |
