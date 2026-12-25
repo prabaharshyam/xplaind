@@ -75,3 +75,11 @@ for name, bad in (("normal", normal), ("looping", loop), ("capped", capped)):
     print(f"day ({name}): {t / 1e9:.3f} billion tokens, ${t * 3 / 1e6:,.0f}, ${t * 3 / 1e6 / 24:,.0f} an hour, {t / day(normal) - 1:+.0%}")
 print(f"overrun over 30 days: ${(day(loop) - day(normal)) * 3 / 1e6 * 30:,.0f}")
 print("tokens so far, thousands, at steps 1, 5, 10 ... 50:", [round(session(n) / 1000) for n in [1] + list(range(5, 51, 5))])
+
+print("\n== agent-workflows-durable (content/stops/P3/agent-workflows-durable.mdx)")
+in_flight = 50_000 * 6 / 24
+print(f"in flight {in_flight:,.0f}; interruptions a day {4 * in_flight:,.0f}")
+clean = 0.98 ** 6
+call_fail = 0.02 ** 4
+print(f"no retries: {clean:.1%} clean; 3 retries: a call fails {call_fail:.2e} ({call_fail * 100:.6f}%), run finishes {(1 - call_fail) ** 6:.7%}")
+print(f"failed runs a day: no retries {50_000 * (1 - clean):,.0f}, with retries {50_000 * (1 - (1 - call_fail) ** 6):.2f}")
