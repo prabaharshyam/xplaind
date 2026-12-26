@@ -1,0 +1,190 @@
+id: histogram-boosting-internals
+title: "95 minutes per run, 30 ideas a week. Where does boosting's time go?"
+summary: "An electricity company trains boosting on 10 million meter readings, and each run takes 95 minutes. See how bins replace values, how subtraction builds half the histograms for free, level-wise against leaf-wise growth, row and column sampling, what coarse bins cost, why more threads can be slower, and how the team got runs to minutes."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/histogram-boosting-internals.mdx: 10 million rows, 200 features; at most 255 bins, 1 byte, 8 GB to 2 GB;
+# 200 x 254 = 50,800 borders; 2 billion additions; subtraction saves half, or nine tenths at 10/90; depth 8 = 256 leaves; 31 leaves,
+# depth 12 and 3; GOSS 20% + 10%, weight 8, 30% read; AUC 0.7940, 0.8018, 0.8018, 0.8028 at 15, 63, 255, 1,023 bins; 95 minutes = 11
+# binning + 84 trees; 70 features dropped: 55; 8 threads not 64: 31; 80% rows, 70% columns: 20; rate 0.1 on 1 million rows: 1.5 minutes;
+# 1,023 bins add 25% time (batch-17-numbers.py).
+scenes:
+  - chapter: "95 minutes"
+    voice: "A practical puzzle. Pause after the question."
+    say: "An electricity company trains a boosting model on ten million meter readings with two hundred features. One run takes ninety five minutes, and the team wants to try thirty ideas a week. Where does the time go, and what would you change first? Decide before we look inside a modern boosting library."
+    beats:
+      - at: "An electricity company"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "95 minutes", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: database, text: "10 million readings, 200 features" } }
+      - at: "ninety five minutes"
+        do: [{ show: { type: chip, id: b1, x: 4.4, y: 3.7, tone: red, text: "95 minutes a run" } }]
+      - at: "thirty ideas a week"
+        do: [{ show: { type: chip, id: c1, x: 11.6, y: 3.7, tone: brass, text: "30 ideas a week" } }]
+      - at: "Where does the time go"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.0, size: 1.0, name: curious } }]
+
+  - chapter: "Bins instead of values"
+    voice: "Clear. Numbers slowly."
+    say: "Before training, each feature is cut into at most two hundred and fifty five bins, with about equal rows in each. A reading of three point seven two becomes bin one hundred and forty one. A bin number takes one byte, so the table shrinks from eight gigabytes to two. The root then checks fifty thousand eight hundred borders in all, instead of millions of thresholds. What remains is building the histograms: two billion small additions."
+    beats:
+      - at: "Before training"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "bins instead of values", size: 52 } }
+          - { show: { type: chip, id: a2, x: 8, y: 2.3, tone: dim, text: "≤ 255 bins, equal rows" } }
+      - at: "bin one hundred and forty one"
+        do: [{ show: { type: card, id: b2, x: 8, y: 3.2, w: 9, tone: sea, icon: layers, text: "3.72 → bin 141" } }]
+      - at: "eight gigabytes to two"
+        do: [{ show: { type: bar, id: c2, x: 6.4, y: 4.2, w: 10, value: 1, format: count, max: 8, tone: red, label: "table size, GB: values → bins" } }]
+      - at: "fifty thousand eight hundred borders"
+        do:
+          - { move: { id: c2, value: 0.25 } }
+          - { tone: { id: c2, tone: sea } }
+          - { show: { type: chip, id: d2, x: 8, y: 5.2, tone: sea, text: "200 × 254 = 50,800 borders" } }
+      - at: "two billion small additions"
+        do: [{ show: { type: chip, id: e2, x: 8, y: 6.1, tone: brass, text: "the cost left: 2 billion sums" } }]
+
+  - chapter: "Subtract for free"
+    voice: "Practical. A simple identity."
+    say: "After a split, both children need histograms. But every row of the parent went to one child or the other. So the larger child's histogram is the parent minus the smaller child's. Only the smaller child reads rows. For a balanced split, that saves half the work. For a split of ten percent against ninety, it saves nine tenths."
+    beats:
+      - at: "both children need histograms"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "subtract for free", size: 52 } }
+      - at: "every row of the parent"
+        do: [{ show: { type: node, id: a3, x: 8, y: 2.6, tone: dim, icon: layers, text: "parent" } }]
+      - at: "parent minus the smaller"
+        do:
+          - { show: { type: node, id: b3, x: 4.4, y: 4.0, tone: sea, icon: search, text: "smaller: read" } }
+          - { show: { type: node, id: c3, x: 11.6, y: 4.0, tone: brass, icon: code, text: "larger: subtract" } }
+      - at: "saves half the work"
+        do: [{ show: { type: chip, id: d3, x: 8, y: 5.4, tone: sea, text: "balanced: half saved" } }]
+      - at: "nine tenths"
+        do: [{ show: { type: chip, id: e3, x: 8, y: 6.2, tone: sea, text: "10% / 90%: nine tenths saved" } }]
+
+  - chapter: "Level or leaf"
+    voice: "Steady. Two ways to grow."
+    say: "Trees grow in two ways. Level-wise, XGBoost's default, splits every leaf of a level, which suits small data but spends splits where little is gained. Leaf-wise, as in LightGBM, splits the leaf with the highest gain, reaching lower loss with the same leaves. But a leaf-wise tree with thirty one leaves can reach depth twelve on one side and three on the other. So there, the number of leaves is the main size control."
+    beats:
+      - at: "Trees grow in two ways"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "level or leaf", size: 52 } }
+      - at: "Level-wise"
+        do: [{ show: { type: card, id: a4, x: 8, y: 2.5, w: 11, tone: brass, icon: layers, text: "level-wise: every leaf of a level", sub: "XGBoost default; small data" } }]
+      - at: "Leaf-wise"
+        do: [{ show: { type: card, id: b4, x: 8, y: 3.7, w: 11, tone: sea, icon: chart, text: "leaf-wise: the best leaf next", sub: "LightGBM; lower loss per leaf" } }]
+      - at: "depth twelve"
+        do: [{ show: { type: chip, id: c4, x: 8, y: 4.9, tone: red, text: "31 leaves: depth 12 and 3" } }]
+      - at: "the main size control"
+        do: [{ show: { type: chip, id: d4, x: 8, y: 5.8, tone: sea, text: "control: num_leaves, min rows" } }]
+
+  - chapter: "Read fewer rows"
+    voice: "Practical. Four savings."
+    say: "You can also read less. Row sampling builds each tree on, say, eighty percent of rows. Column sampling saves work in proportion. GOSS keeps the twenty percent of rows with the largest gradients and a random tenth of the rest, counting those eight times so the sums stay fair. Only thirty percent of rows are read. And feature bundling merges columns that are almost never non-zero together, like one-hot columns."
+    beats:
+      - at: "You can also read less"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "read fewer rows", size: 52 } }
+      - at: "Row sampling"
+        do: [{ show: { type: chip, id: a5, x: 4.4, y: 2.4, tone: sea, text: "rows: 80% per tree" } }]
+      - at: "Column sampling"
+        do: [{ show: { type: chip, id: b5, x: 11.6, y: 2.4, tone: sea, text: "columns: fewer per tree" } }]
+      - at: "GOSS keeps"
+        do: [{ show: { type: card, id: c5, x: 8, y: 3.5, w: 11, tone: brass, icon: search, text: "GOSS: top 20% + random 10%", sub: "the random ones count 8×" } }]
+      - at: "thirty percent of rows"
+        do: [{ show: { type: bar, id: d5, x: 6.4, y: 4.7, w: 10, value: 0.3, format: percent, tone: sea, label: "rows read with GOSS" } }]
+      - at: "feature bundling"
+        do: [{ show: { type: chip, id: e5, x: 8, y: 5.8, tone: dim, text: "bundle one-hot columns" } }]
+
+  - chapter: "Coarse bins"
+    voice: "Steady. Less than you'd expect."
+    say: "Do coarse bins cost accuracy? Less than people expect: a split is a crude cut anyway, and later trees cut elsewhere. In one test with two hundred trees, fifteen bins were too few. Between sixty three and two hundred and fifty five bins there was no difference, and a thousand and twenty three bins added a tenth of a point. If an effect sits in a narrow range, a feature you build yourself often helps more."
+    beats:
+      - at: "Do coarse bins cost accuracy"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "coarse bins", size: 52 } }
+          - { show: { type: chip, id: a6, x: 8, y: 2.3, tone: dim, text: "a split is a crude cut" } }
+      - at: "fifteen bins were too few"
+        do: [{ show: { type: card, id: b6, x: 8, y: 3.3, w: 10, tone: red, icon: chart, text: "15 bins: AUC 0.7940" } }]
+      - at: "no difference"
+        do: [{ show: { type: card, id: c6, x: 8, y: 4.3, w: 10, tone: sea, icon: chart, text: "63 and 255 bins: 0.8018" } }]
+      - at: "a tenth of a point"
+        do: [{ show: { type: card, id: d6, x: 8, y: 5.3, w: 10, tone: brass, icon: chart, text: "1,023 bins: 0.8028" } }]
+      - at: "a feature you build yourself"
+        do: [{ show: { type: chip, id: e6, x: 8, y: 6.3, tone: sea, text: "narrow effect? e.g. 'ends .99'" } }]
+
+  - chapter: "Threads and machines"
+    voice: "Practical, a little sharp."
+    say: "More threads can be slower. Each thread builds its own piece of the histogram, and the pieces are added. Beyond the physical cores, threads fight over memory, and on small leaves, adding the pieces costs more than building them. In containers, a library may see the host's sixty four cores while you own a few, so set the thread count yourself. Across machines, traffic grows with bins times features, not rows."
+    beats:
+      - at: "More threads can be slower"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "threads and machines", size: 52 } }
+      - at: "its own piece"
+        do: [{ show: { type: chip, id: a7, x: 8, y: 2.3, tone: dim, text: "one piece per thread, then add" } }]
+      - at: "fight over memory"
+        do: [{ show: { type: card, id: b7, x: 8, y: 3.3, w: 10, tone: red, icon: warning, text: "beyond the cores: memory fights" } }]
+      - at: "sixty four cores"
+        do: [{ show: { type: card, id: c7, x: 8, y: 4.4, w: 10, tone: red, icon: warning, text: "sees the host's 64 cores" } }]
+      - at: "set the thread count yourself"
+        do: [{ show: { type: chip, id: d7, x: 8, y: 5.4, tone: sea, text: "set threads = your cores" } }]
+      - at: "Across machines"
+        do: [{ show: { type: chip, id: e7, x: 8, y: 6.2, tone: dim, text: "traffic: bins × features" } }]
+
+  - chapter: "Minute by minute"
+    voice: "A short story."
+    say: "The team measured: eleven minutes reading and binning, eighty four on trees. They saved the binned data to disk, so binning happened once a day. Seventy weak features went, with no loss in error: fifty five minutes. The container had eight cores and the library ran sixty four threads; with eight, thirty one minutes. Sampling eighty percent of rows and seventy of columns: twenty minutes, with slightly lower error."
+    beats:
+      - at: "The team measured"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "minute by minute", size: 52 } }
+          - { show: { type: bar, id: a8, x: 6.4, y: 2.5, w: 10, value: 1, format: count, max: 95, tone: red, label: "minutes per run, step by step" } }
+      - at: "saved the binned data"
+        do:
+          - { move: { id: a8, value: 0.884211 } }
+          - { show: { type: chip, id: b8, x: 8, y: 3.5, tone: sea, text: "binned once a day" } }
+      - at: "Seventy weak features"
+        do:
+          - { move: { id: a8, value: 0.578947 } }
+          - { tone: { id: a8, tone: brass } }
+          - { show: { type: chip, id: c8, x: 8, y: 4.3, tone: sea, text: "70 weak features dropped" } }
+      - at: "with eight, thirty one minutes"
+        do:
+          - { move: { id: a8, value: 0.326316 } }
+          - { show: { type: chip, id: d8, x: 8, y: 5.1, tone: sea, text: "8 threads, not 64" } }
+      - at: "twenty minutes"
+        do:
+          - { move: { id: a8, value: 0.210526 } }
+          - { tone: { id: a8, tone: sea } }
+          - { show: { type: chip, id: e8, x: 8, y: 5.9, tone: sea, text: "80% rows, 70% columns" } }
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So the time went into building histograms, threads and features nobody needed. The biggest win came next: early ideas ran on a million rows at a higher learning rate, in a minute and a half, and only promising ones got the full setup. More bins added a quarter to the time and changed nothing. Here's what you learnt. One: bin once, and save it. Two: subtract the larger child. Three: size leaf-wise trees by leaves. Four: set threads to your cores. And five: work small first. Now try it: time your thread counts."
+    beats:
+      - at: "So the time went"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Bin once, and save it" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Subtract the larger child" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Size leaf-wise trees by leaves" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Set threads to your cores" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Work small first" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: time your thread counts", tone: sea, w: 8.4, icon: sparkle } }]
