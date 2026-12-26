@@ -185,3 +185,13 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - Decimal bars for percentages with a decimal: finding-silent-failures part 5 (6.00 and 15.25 with max 16).
 
 **Review notes, not changed:** ai-act-risk-classes' worked example says "the rest: 21 tools" in step 7 but ends with "20 free" in step 8 (1 + 4 + 1 + 4 + 20 = 30), so 21 looks like a slip; the video uses the final count. ai-act-high-risk-duties' backwards plan is shown with its steps numbered from January 2027 up.
+
+**Batch 15.** Ids: `iso-42001-in-depth nist-ai-rmf-in-practice one-control-set ai-inventory-and-tiering model-risk-management-in-depth independent-validation fairness-testing-in-depth risk-limits-and-monitoring`. Written in the making session on 26 Dec; figures in batch-15-numbers.py.
+
+- Governance videos keep to the lessons' facts as checked on 22 December 2026 (SR 26-2 replacing SR 11-7, RBI final guidance, the NIST SI RMF 2.0 draft, EN 18286:2026). Standards are named, never quoted.
+- Point numbers go up to 9 only: iso-42001-in-depth part 3 numbers clauses 1–7 and writes the clause number in the text.
+- Decimal bars for percentages with a decimal or for limits: independent-validation part 4 (8.00, 10.50, 12.00, 19.00 with max 20), risk-limits-and-monitoring part 2 (3.00, 5.00 with max 5).
+- Rulers for uncertainty: fairness-testing-in-depth part 5 (30 people at 30%: about 17–48%).
+- A bar that moves to a later month must not keep an earlier month's label: risk-limits-and-monitoring part 8 and one-control-set part 8 label the change, not one end of it.
+
+**Review notes, not changed:** fairness-testing-in-depth's 36.8% approval is said as "about thirty seven" because the bar shows 37%. risk-limits-and-monitoring's alarm figures were recomputed from the binomial distribution and match the lesson (red at 7: 39%, at 11: 4% and 66%).

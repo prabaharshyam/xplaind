@@ -121,3 +121,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 14 | ai-act-risk-classes | voiced | | kokoro | |
 | 14 | ai-act-high-risk-duties | voiced | | kokoro | |
 | 14 | ai-act-general-purpose-and-transparency | voiced | | kokoro | |
+| 15 | iso-42001-in-depth | written | | | |
+| 15 | nist-ai-rmf-in-practice | written | | | |
+| 15 | one-control-set | written | | | |
+| 15 | ai-inventory-and-tiering | written | | | |
+| 15 | model-risk-management-in-depth | written | | | |
+| 15 | independent-validation | written | | | |
+| 15 | fairness-testing-in-depth | written | | | |
+| 15 | risk-limits-and-monitoring | written | | | |
