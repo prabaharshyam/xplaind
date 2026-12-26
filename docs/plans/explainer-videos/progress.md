@@ -166,14 +166,14 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 20 | model-promotion-gates | uploaded | 229 | kokoro | |
 | 20 | progressive-model-rollouts | uploaded | 226 | kokoro | |
 | 20 | retraining-policies | uploaded | 212 | kokoro | |
-| 20 | drift-tests-in-depth | voiced | | kokoro | |
-| 20 | drift-in-text-and-embeddings | voiced | | kokoro | |
-| 20 | estimating-quality-without-labels | voiced | | kokoro | |
-| 20 | monitoring-alerts-that-hold | voiced | | kokoro | |
-| 21 | point-in-time-features | voiced | | kokoro | |
-| 21 | online-offline-consistency | voiced | | kokoro | |
-| 21 | streaming-features | voiced | | kokoro | |
-| 21 | feature-platform-operations | voiced | | kokoro | |
+| 20 | drift-tests-in-depth | uploaded | 226 | kokoro | |
+| 20 | drift-in-text-and-embeddings | uploaded | 221 | kokoro | |
+| 20 | estimating-quality-without-labels | uploaded | 222 | kokoro | |
+| 20 | monitoring-alerts-that-hold | uploaded | 214 | kokoro | |
+| 21 | point-in-time-features | uploaded | 220 | kokoro | |
+| 21 | online-offline-consistency | uploaded | 234 | kokoro | |
+| 21 | streaming-features | uploaded | 221 | kokoro | |
+| 21 | feature-platform-operations | uploaded | 217 | kokoro | |
 | 21 | gpu-autoscaling-in-depth | voiced | | kokoro | |
 | 21 | gpu-sharing-and-scheduling | voiced | | kokoro | |
 | 21 | ml-finops | voiced | | kokoro | |
