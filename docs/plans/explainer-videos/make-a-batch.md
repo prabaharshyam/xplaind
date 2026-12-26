@@ -206,3 +206,12 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** auditing-ai-systems says "about six hundred" for 584 (the lesson's own rounding). automated-decisions-and-explanations says nineteen percent for 212 of 1,140 (18.6%, as the lesson). assessing-ai-vendors' retention bar shows months, so 30 days shows as 1.
 
+**Batch 17.** Ids: `optimisers-in-depth learning-rate-and-batch-size signal-flow-and-initialisation debugging-training-runs boosting-objective-maths histogram-boosting-internals categories-and-missing-values-in-boosting boosting-custom-objectives`. Written in the making session on 26 Dec; figures in batch-17-numbers.py.
+
+- Machine-learning videos say formulas in words and show them on cards ("g = p − y", "factor = √(n × variance ÷ 2)"); a superscript minus does not render in chips, so chips avoid it ("layer 20: almost 0").
+- `dots` needs `w`, `cols` and `groups: [{ n, tone }]`; `node` takes no `w` and wants an icon; lottie size is at least 1.
+- Steps, rows and minutes are count bars on a shared max; small decimals (gains, factors, NDCG changes, learning rates in 10,000ths) are decimal bars whose max is chosen so value × max prints the lesson's figure.
+- A number that moves through several fixes is one bar moved step by step (histogram-boosting-internals part 8: 95 → 84 → 55 → 31 → 20 minutes).
+
+**Review notes, not changed:** optimisers-in-depth shows the uncorrected first Adam step as 3.20 (exactly 3.16; the lesson says 3.2). learning-rate-and-batch-size says "about eight thousand" for 8,192 and "about four thousand" for a critical batch of 4,096. categories-and-missing-values-in-boosting says "over five hundred trillion" for 2^49 − 1 = 562,949,953,421,311.
+
