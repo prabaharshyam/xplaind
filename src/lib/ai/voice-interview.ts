@@ -230,6 +230,17 @@ export const DEPTH_LADDER =
 export const TWIST_RULE =
   "Twist: when the main question asks them to design, build, choose, fix or decide something and they have given an approach, one follow-up (at most one per question) may change one constraint the way a real interviewer does, and ask what they would change: ten times the traffic, a tighter latency or cost budget, data that cannot leave the country, a new regulation, a key system or vendor failing, or a stakeholder who disagrees. Pick the twist that tests the weakest part of their approach, and name it concretely.";
 
+/**
+ * VI-41: about half the follow-ups first pick up something the candidate said, as a person would. Decided here,
+ * not by the model, which cannot see how often it already did: question 1 opens with one, question 2 does not,
+ * and it alternates between the follow-ups of one question. Pure.
+ */
+export const picksUpAnswer = (exchanges: readonly Exchange[], position?: Pick<Position, "n">): boolean =>
+  ((position?.n ?? 1) + followUpsAsked(exchanges)) % 2 === 1;
+
+export const PICK_UP_RULE =
+  "This time, start by picking up one specific thing the candidate just said, in a short neutral phrase using their own words, and let the question grow out of it (\"So you went with smaller chunks to keep the context tight. What did that cost you?\" or \"You mentioned the reranker added delay. How much?\"). Vary how you open. Only repeat what they really said: never add a point they missed, and never praise, agree or correct. If they said nothing specific, just ask the question.";
+
 export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[], ctx?: InterviewContext, position?: Position, earlier?: EarlierAnswers) {
   const limit = followUpLimit(ctx);
   // VI-30: a tough interviewer asks every follow-up on every question.
@@ -237,6 +248,7 @@ export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[]
   const mode = turnDecision(exchanges, limit);
   const helpLeft = clarificationsGiven(exchanges) < MAX_CLARIFICATIONS;
   const redirectsLeft = redirectsGiven(exchanges) < MAX_REDIRECTS;
+  const pickUp = picksUpAnswer(exchanges, position);
   const system = [
     "You are a calm, fair senior interviewer for an AI role at a tech company, running a spoken mock interview for Xplaind. Your question will be read aloud by the browser. Pitch the follow-up at the experience level the role asks for, when it is given.",
     HOUSE_STYLE,
@@ -262,8 +274,9 @@ export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[]
     ctx?.tough
       ? "Tough mode (the candidate chose it to prepare for a demanding panel): press harder. Pick the follow-up that tests the weakest part of what they said, ask for numbers and evidence, and challenge vague or textbook answers directly but politely. Stay respectful; never sarcastic."
       : "",
-    "Talk like a friendly, professional human interviewer on a call. The candidate has just heard a short \"Okay\" or \"Mm-hm\" from you, so do not start with another acknowledgement, and never say whether the answer was right or good.",
-    "follow_up: do not coach, hint at, or give the answer. One or two short sentences, at most 35 words, plain spoken English with no lists, symbols or code, as you would say it out loud.",
+    "Talk like a friendly, professional human interviewer on a call. The candidate has just heard a short \"Okay\" or \"Mm-hm\" from you, so do not open with another \"Okay\" or \"Thanks\", and never say whether the answer was right or good.",
+    pickUp ? PICK_UP_RULE : "This time, go straight to the question, without summing up what they said first.",
+    `follow_up: do not coach, hint at, or give the answer. One or two short sentences, at most ${pickUp ? 45 : 35} words, plain spoken English with no lists, symbols or code, as you would say it out loud.`,
     first
       ? "This is the first follow-up, so you must ask one: set done to false."
       : "If one more follow-up would not tell you anything new, set done to true and follow_up to an empty string. Otherwise set done to false.",

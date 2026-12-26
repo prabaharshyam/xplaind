@@ -36,6 +36,8 @@ import {
   VoiceEndRequest,
   voiceReportPrompt,
   voiceScore,
+  PICK_UP_RULE,
+  picksUpAnswer,
   voiceTurnPrompt,
   type Exchange,
   type VoiceQuestion,
@@ -438,5 +440,26 @@ describe("deeper follow-ups, twists and memory (VI-36 to VI-38)", () => {
     const one = { question: "Q?", answer: "A." };
     expect(VoiceTurnRequest.safeParse({ questionId: "x", exchanges: [ex("a")], earlier: Array(4).fill(one) }).success).toBe(true);
     expect(VoiceTurnRequest.safeParse({ questionId: "x", exchanges: [ex("a")], earlier: Array(5).fill(one) }).success).toBe(false);
+  });
+});
+
+describe("she sometimes picks up what the candidate said (VI-41)", () => {
+  const one = [ex("I used small chunks.")];
+  const two = [...one, ex("About 300 tokens.", "How small?")];
+
+  it("alternates between follow-ups and between questions, never every time", () => {
+    expect([picksUpAnswer(one, { n: 1 }), picksUpAnswer(two, { n: 1 })]).toEqual([true, false]);
+    expect([picksUpAnswer(one, { n: 2 }), picksUpAnswer(two, { n: 2 })]).toEqual([false, true]);
+    expect(picksUpAnswer(one)).toBe(true);
+  });
+
+  it("does not count an explanation or a redirect as a follow-up", () => {
+    expect(picksUpAnswer([...one, { ...ex("Okay, so...", "Let me explain."), clarify: true }], { n: 1 })).toBe(true);
+  });
+
+  it("asks for the pick-up only on those turns, and never for praise", () => {
+    expect(voiceTurnPrompt(q, one, undefined, { n: 1, of: 3 }).system).toContain(PICK_UP_RULE);
+    expect(voiceTurnPrompt(q, one, undefined, { n: 2, of: 3 }).system).not.toContain(PICK_UP_RULE);
+    expect(PICK_UP_RULE).toMatch(/never praise, agree or correct/);
   });
 });
