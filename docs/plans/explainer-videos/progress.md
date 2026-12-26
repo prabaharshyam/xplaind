@@ -145,23 +145,23 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 17 | histogram-boosting-internals | live | 233 | kokoro | |
 | 17 | categories-and-missing-values-in-boosting | live | 240 | kokoro | |
 | 17 | boosting-custom-objectives | live | 235 | kokoro | |
-| 18 | data-parallel-training-in-depth | uploaded | 243 | kokoro | |
-| 18 | training-memory-in-depth | uploaded | 243 | kokoro | |
-| 18 | input-pipelines-and-gpu-use | uploaded | 237 | kokoro | |
-| 18 | fault-tolerant-training | uploaded | 240 | kokoro | |
-| 18 | two-tower-retrieval-in-depth | uploaded | 238 | kokoro | |
-| 18 | ranking-models-in-depth | uploaded | 247 | kokoro | |
-| 18 | learning-from-biased-clicks | uploaded | 233 | kokoro | |
-| 18 | exploration-and-feedback-loops | uploaded | 241 | kokoro | |
-| 19 | causal-graphs-and-confounding | uploaded | 232 | kokoro | |
-| 19 | propensity-weighting-in-depth | uploaded | 230 | kokoro | |
-| 19 | natural-experiments | uploaded | 232 | kokoro | |
-| 19 | uplift-modelling | uploaded | 230 | kokoro | |
-| 19 | experiments-with-interference | uploaded | 224 | kokoro | |
-| 19 | probabilistic-forecasting | uploaded | 232 | kokoro | |
-| 19 | global-forecasting-models | uploaded | 228 | kokoro | |
-| 19 | hierarchies-and-slow-sellers | uploaded | 231 | kokoro | |
-| 19 | forecasts-in-production | uploaded | 221 | kokoro | |
+| 18 | data-parallel-training-in-depth | live | 243 | kokoro | |
+| 18 | training-memory-in-depth | live | 243 | kokoro | |
+| 18 | input-pipelines-and-gpu-use | live | 237 | kokoro | |
+| 18 | fault-tolerant-training | live | 240 | kokoro | |
+| 18 | two-tower-retrieval-in-depth | live | 238 | kokoro | |
+| 18 | ranking-models-in-depth | live | 247 | kokoro | |
+| 18 | learning-from-biased-clicks | live | 233 | kokoro | |
+| 18 | exploration-and-feedback-loops | live | 241 | kokoro | |
+| 19 | causal-graphs-and-confounding | live | 232 | kokoro | |
+| 19 | propensity-weighting-in-depth | live | 230 | kokoro | |
+| 19 | natural-experiments | live | 232 | kokoro | |
+| 19 | uplift-modelling | live | 230 | kokoro | |
+| 19 | experiments-with-interference | live | 224 | kokoro | |
+| 19 | probabilistic-forecasting | live | 232 | kokoro | |
+| 19 | global-forecasting-models | live | 228 | kokoro | |
+| 19 | hierarchies-and-slow-sellers | live | 231 | kokoro | |
+| 19 | forecasts-in-production | live | 221 | kokoro | |
 | 20 | model-test-suites | voiced | | kokoro | |
 | 20 | model-promotion-gates | voiced | | kokoro | |
 | 20 | progressive-model-rollouts | voiced | | kokoro | |
