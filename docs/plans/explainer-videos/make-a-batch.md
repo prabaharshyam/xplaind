@@ -215,3 +215,11 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** optimisers-in-depth shows the uncorrected first Adam step as 3.20 (exactly 3.16; the lesson says 3.2). learning-rate-and-batch-size says "about eight thousand" for 8,192 and "about four thousand" for a critical batch of 4,096. categories-and-missing-values-in-boosting says "over five hundred trillion" for 2^49 − 1 = 562,949,953,421,311.
 
+**Batch 18.** Ids: `data-parallel-training-in-depth training-memory-in-depth input-pipelines-and-gpu-use fault-tolerant-training two-tower-retrieval-in-depth ranking-models-in-depth learning-from-biased-clicks exploration-and-feedback-loops`. Written in the making session on 26 Dec; figures in batch-18-numbers.py.
+
+- Tiny percentages (0.1% against 0.9%, 1.9% against 14.3%) need a small bar max, or the bars are invisible: ranking-models-in-depth uses max 2 and max 20.
+- Two cues that overlap ("from fourteen percent to five", "falls from fourteen") fire in the wrong order; pick cues that do not share words.
+- Prices are illustrations and say so (fault-tolerant-training part 7: "check current prices").
+
+**Review notes, not changed:** input-pipelines-and-gpu-use says nine thousand one hundred for 9,091 (the lesson's figure). two-tower-retrieval-in-depth says "about four hundred times" for 410. fault-tolerant-training's 12 hours for 4,096 GPUs is 12.2.
+
