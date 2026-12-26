@@ -107,7 +107,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 12 | changing-live-workflows | uploaded | 228 | kokoro | |
 | 13 | rate-limits-and-backfills | uploaded | 227 | kokoro | |
 | 13 | webhooks-in-production | uploaded | 222 | kokoro | |
-| 13 | matching-and-master-records | voiced | | kokoro | |
+| 13 | matching-and-master-records | uploaded | 228 | kokoro | |
 | 13 | running-n8n-at-scale | voiced | | kokoro | |
 | 13 | rules-model-or-agent | voiced | | kokoro | |
 | 13 | confidence-and-review-queues | voiced | | kokoro | |
