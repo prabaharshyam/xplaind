@@ -1,0 +1,190 @@
+id: training-memory-in-depth
+title: "43 GB needed, 24 GB per card. Buy bigger GPUs?"
+summary: "A team training a 1.3-billion-parameter model on veterinary records needs 43 GB per step on cards with 24. See where training memory goes, what activations cost, three cures for them, how sharding splits the rest, what 16-bit numbers cannot hold, why the peak matters, and how the team fitted the run on the GPUs it already had."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/training-memory-in-depth.mdx: 1.3 billion parameters, 24 layers, width 2,048, 8 sequences of 2,048 tokens;
+# 16 bytes per parameter = 20.8 GB; one stored tensor 33.6 million numbers, 67 MB; 14 per layer, 22.5 GB; 43 GB against 24; 45 GB in
+# 32-bit, 5.6 GB with batches of 2, 2.6 GB with checkpointing, a third more compute; sharded over 8: 11.7 GB or 2.6 GB; FP16 largest
+# 65,504; 1 + 0.0004 = 1, after 1,000 steps 1.0 against 1.4; loss scale 65,536; four GPUs: 23.4 GB, then 13 + 2.6 = 15.6 GB, then about
+# 9.5 GB of activations and a 22.5 GB peak; an 8,000-token record; NaN at step 900; 1.25 times the step time (batch-18-numbers.py).
+scenes:
+  - chapter: "Too big to train"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A team trains a language model with one point three billion parameters on veterinary records. It has twenty four layers, and trains on eight sequences of two thousand and forty eight tokens at a time. But one training step needs about forty three gigabytes, and the team's four GPUs have twenty four each. Should they buy bigger cards? Decide before we count where the memory goes."
+    beats:
+      - at: "A team trains"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "too big to train", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: model, text: "1.3 B parameters, vet records" } }
+      - at: "eight sequences"
+        do: [{ show: { type: chip, id: b1, x: 8, y: 3.6, tone: dim, text: "24 layers, 8 × 2,048 tokens" } }]
+      - at: "forty three gigabytes"
+        do:
+          - { show: { type: chip, id: c1, x: 4.4, y: 4.6, tone: red, text: "needs 43 GB a step" } }
+      - at: "twenty four each"
+        do: [{ show: { type: chip, id: d1, x: 11.6, y: 4.6, tone: brass, text: "4 GPUs × 24 GB" } }]
+      - at: "Should they buy bigger cards"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.0, size: 1.0, name: curious } }]
+
+  - chapter: "Two kinds of memory"
+    voice: "Clear. Numbers slowly."
+    say: "Serving needs weights and a little more. Training must also remember how it got to the answer, so it can walk back and assign blame. One part depends on parameters: four bytes for weights, four for gradients, and eight for Adam's two averages. Sixteen bytes per parameter: twenty point eight gigabytes, the same for a batch of one or a hundred. The other part, activations, grows with the batch."
+    beats:
+      - at: "Serving needs weights"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "two kinds of memory", size: 52 } }
+          - { show: { type: chip, id: a2, x: 8, y: 2.3, tone: dim, text: "training remembers the way back" } }
+      - at: "four bytes for weights"
+        do:
+          - { show: { type: chip, id: b2, x: 3.6, y: 3.2, tone: sea, text: "weights 4" } }
+          - { show: { type: chip, id: c2, x: 8, y: 3.2, tone: sea, text: "gradients 4" } }
+      - at: "eight for Adam's two averages"
+        do: [{ show: { type: chip, id: d2, x: 12.4, y: 3.2, tone: sea, text: "Adam 8" } }]
+      - at: "twenty point eight gigabytes"
+        do: [{ show: { type: card, id: e2, x: 8, y: 4.4, w: 10, tone: brass, icon: database, text: "16 bytes × 1.3 B = 20.8 GB", sub: "same for any batch" } }]
+      - at: "activations, grows with the batch"
+        do: [{ show: { type: chip, id: f2, x: 8, y: 5.7, tone: red, text: "activations: grow with the batch" } }]
+
+  - chapter: "Activations"
+    voice: "Numbers, slowly."
+    say: "The backward pass needs the inputs of most operations. One stored tensor holds batch times tokens times width numbers: eight times two thousand and forty eight times two thousand and forty eight, about thirty four million, or sixty seven megabytes in sixteen-bit. A transformer layer stores roughly fourteen of them, so twenty four layers need about twenty two and a half gigabytes. Add the parameter part, and a step needs forty three."
+    beats:
+      - at: "The backward pass needs"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "activations", size: 52 } }
+      - at: "One stored tensor"
+        do: [{ show: { type: card, id: a3, x: 8, y: 2.4, w: 10.5, tone: sea, icon: layers, text: "8 × 2,048 × 2,048 = 33.6 M", sub: "67 MB in 16-bit" } }]
+      - at: "roughly fourteen of them"
+        do: [{ show: { type: chip, id: b3, x: 8, y: 3.6, tone: dim, text: "~14 per layer × 24 layers" } }]
+      - at: "twenty two and a half gigabytes"
+        do: [{ show: { type: bar, id: c3, x: 6.4, y: 4.5, w: 10, value: 0.45, format: decimal, max: 50, tone: red, label: "activations (GB)" } }]
+      - at: "Add the parameter part"
+        do: [{ show: { type: bar, id: d3, x: 6.4, y: 5.3, w: 10, value: 0.416, format: decimal, max: 50, tone: brass, label: "parameter part (GB)" } }]
+      - at: "a step needs forty three"
+        do: [{ show: { type: chip, id: e3, x: 8, y: 6.3, tone: red, text: "≈ 43 GB against 24" } }]
+
+  - chapter: "Three cures for activations"
+    voice: "Practical. Three levers."
+    say: "Three cures shrink activations. Mixed precision computes in sixteen-bit: without it, they'd be forty five gigabytes. Smaller batches with accumulation: two sequences at a time, four times, then one update, brings them to five point six, with the same gradient. And activation checkpointing keeps only each layer's input and recomputes the rest during the backward pass: two point six gigabytes, for a third more computing."
+    beats:
+      - at: "Three cures"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "three cures for activations", size: 52 } }
+      - at: "Mixed precision"
+        do: [{ show: { type: chip, id: b4, x: 8, y: 3.3, tone: sea, text: "16-bit: 22.5 GB" } }]
+      - at: "forty five gigabytes"
+        do: [{ show: { type: bar, id: a4, x: 6.4, y: 2.5, w: 10, value: 1, format: decimal, max: 45, tone: red, label: "32-bit activations (GB)" } }]
+      - at: "five point six"
+        do: [{ show: { type: bar, id: c4, x: 6.4, y: 4.1, w: 10, value: 0.124444, format: decimal, max: 45, tone: brass, label: "batch 2 × 4, accumulated (GB)" } }]
+      - at: "activation checkpointing"
+        do: [{ show: { type: chip, id: d4, x: 8, y: 5.0, tone: dim, text: "keep inputs, recompute the rest" } }]
+      - at: "two point six gigabytes"
+        do: [{ show: { type: bar, id: e4, x: 6.4, y: 5.8, w: 10, value: 0.057778, format: decimal, max: 45, tone: sea, label: "checkpointing (GB): +⅓ compute" } }]
+
+  - chapter: "Sharding the rest"
+    voice: "Steady. Split instead of copy."
+    say: "In plain data parallelism, eight GPUs store eight identical copies of the optimiser state. Sharding, as in ZeRO or FSDP, splits them instead. Split only the optimiser state over eight GPUs, and each needs nine bytes per parameter: eleven point seven gigabytes. Split everything, and each needs two: two point six. Splitting weights means gathering each layer before use, so the network must be fast."
+    beats:
+      - at: "eight identical copies"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "sharding the rest", size: 52 } }
+          - { show: { type: bar, id: a5, x: 6.4, y: 2.5, w: 10, value: 1, format: decimal, max: 20.8, tone: red, label: "per GPU, nothing split (GB)" } }
+      - at: "Sharding, as in ZeRO"
+        do: [{ show: { type: chip, id: b5, x: 8, y: 3.4, tone: dim, text: "ZeRO, FSDP: split, don't copy" } }]
+      - at: "eleven point seven gigabytes"
+        do: [{ show: { type: bar, id: c5, x: 6.4, y: 4.2, w: 10, value: 0.5625, format: decimal, max: 20.8, tone: brass, label: "optimiser split over 8 (GB)" } }]
+      - at: "two point six"
+        do: [{ show: { type: bar, id: d5, x: 6.4, y: 5.0, w: 10, value: 0.125, format: decimal, max: 20.8, tone: sea, label: "everything split over 8 (GB)" } }]
+      - at: "the network must be fast"
+        do: [{ show: { type: chip, id: e5, x: 8, y: 6.0, tone: brass, text: "split weights: fast network" } }]
+
+  - chapter: "What 16-bit can't hold"
+    voice: "Practical. Two vanishing acts."
+    say: "Sixteen-bit numbers give things up. FP16 holds about three digits, and nothing above sixty five thousand five hundred and four. BF16 keeps the range of thirty two bit, with fewer digits. Small updates vanish: one plus point zero zero zero four gives one, so a thousand such steps leave a weight at one, not one point four. Keep a thirty two bit copy for the optimiser. And small gradients vanish, so scale the loss up, then back down."
+    beats:
+      - at: "Sixteen-bit numbers give things up"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "what 16-bit can't hold", size: 52 } }
+      - at: "FP16 holds"
+        do: [{ show: { type: chip, id: a6, x: 4.4, y: 2.4, tone: brass, text: "FP16: ~3 digits, ≤ 65,504" } }]
+      - at: "BF16 keeps"
+        do: [{ show: { type: chip, id: b6, x: 11.6, y: 2.4, tone: sea, text: "BF16: wide range, fewer digits" } }]
+      - at: "Small updates vanish"
+        do: [{ show: { type: bar, id: c6, x: 6.4, y: 3.4, w: 10, value: 0.666667, format: decimal, max: 1.5, tone: red, label: "weight after 1,000 steps, 16-bit" } }]
+      - at: "not one point four"
+        do: [{ show: { type: bar, id: d6, x: 6.4, y: 4.2, w: 10, value: 0.933333, format: decimal, max: 1.5, tone: sea, label: "weight after 1,000 steps, 32-bit" } }]
+      - at: "Keep a thirty two bit copy"
+        do: [{ show: { type: chip, id: e6, x: 8, y: 5.1, tone: sea, text: "optimiser updates a 32-bit copy" } }]
+      - at: "scale the loss up"
+        do: [{ show: { type: chip, id: f6, x: 8, y: 5.9, tone: brass, text: "loss × 65,536, then back" } }]
+
+  - chapter: "Peak, not average"
+    voice: "Steady, a little sharp."
+    say: "A GPU fails at its highest moment, often early in the backward pass. The first step can be lower than the rest, because Adam's averages don't exist yet. So test at least two full steps, with the longest inputs you'll ever see. And freed memory stays in blocks: there can be three gigabytes free and no single gap of two. Inputs of similar length keep blocks reusable."
+    beats:
+      - at: "its highest moment"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "peak, not average", size: 52 } }
+          - { show: { type: card, id: a7, x: 8, y: 2.5, w: 10, tone: red, icon: warning, text: "fails at the peak, not the average" } }
+      - at: "The first step can be lower"
+        do: [{ show: { type: chip, id: b7, x: 8, y: 3.5, tone: brass, text: "step 1: no Adam state yet" } }]
+      - at: "at least two full steps"
+        do: [{ show: { type: card, id: c7, x: 8, y: 4.5, w: 10, tone: sea, icon: check, text: "test 2 steps, longest inputs" } }]
+      - at: "no single gap of two"
+        do: [{ show: { type: chip, id: d7, x: 8, y: 5.5, tone: red, text: "3 GB free, no 2 GB gap" } }]
+      - at: "similar length"
+        do: [{ show: { type: chip, id: e7, x: 8, y: 6.3, tone: sea, text: "group inputs by length" } }]
+
+  - chapter: "Fitting the run"
+    voice: "A short story."
+    say: "The team shrank activations first: checkpointing brought the step to twenty three point four gigabytes, too tight. Sharding the optimiser state over four GPUs cut the parameter part to thirteen, for fifteen point six in all. Then they checkpointed only two layers in three, for speed, peaking at twenty two point five. After forty minutes it failed: one record of eight thousand tokens. They cut records at two thousand and forty eight, grouped by length."
+    beats:
+      - at: "shrank activations first"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "fitting the run", size: 52 } }
+          - { show: { type: bar, id: a8, x: 6.4, y: 2.5, w: 10, value: 0.52, format: decimal, max: 45, tone: brass, label: "GB per step, fix by fix" } }
+      - at: "for fifteen point six in all"
+        do:
+          - { move: { id: a8, value: 0.346667 } }
+          - { tone: { id: a8, tone: sea } }
+          - { show: { type: chip, id: b8, x: 8, y: 3.5, tone: sea, text: "optimiser split over 4: 13 GB" } }
+      - at: "peaking at twenty two point five"
+        do:
+          - { move: { id: a8, value: 0.5 } }
+          - { show: { type: chip, id: c8, x: 8, y: 4.3, tone: sea, text: "checkpoint 2 layers in 3" } }
+      - at: "eight thousand tokens"
+        do: [{ show: { type: card, id: d8, x: 8, y: 5.3, w: 10, tone: red, icon: warning, text: "40 minutes in: an 8,000-token record" } }]
+      - at: "grouped by length"
+        do: [{ show: { type: chip, id: e8, x: 8, y: 6.3, tone: sea, text: "cut at 2,048, grouped by length" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So no new cards were needed. At step nine hundred, FP16 overflowed in one attention layer; the cards supported BF16, and switching removed the problem. The run took one point two five times the step time of a bigger card, on hardware the team already owned. Here's what you learnt. One: add up both parts. Two: shrink the larger one first. Three: keep a thirty two bit copy. Four: test the peak. And five: spend spare room on speed. Now try it: add up your memory."
+    beats:
+      - at: "So no new cards"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Add up both parts" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Shrink the larger one first" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Keep a 32-bit copy" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Test the peak" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Spend spare room on speed" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: add up your memory", tone: sea, w: 8.4, icon: sparkle } }]
