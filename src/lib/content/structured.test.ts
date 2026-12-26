@@ -18,7 +18,8 @@ describe("lesson structured data (SE-9): explainer videos for Google video resul
       expect(v!.name, stop.id).toBeTruthy();
       expect(v!.description, stop.id).toBeTruthy();
       expect(v!.thumbnailUrl, stop.id).toEqual([video.poster]);
-      expect(v!.uploadDate, stop.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(v!.uploadDate, stop.id).toBe(`${video.date}T00:00:00+05:30`);
+      expect(Date.parse(v!.uploadDate as string), stop.id).not.toBeNaN();
       expect(v!.contentUrl, stop.id).toBe(video.url);
       // The lesson points at its video.
       expect(nodes.find((n) => n["@type"] === "LearningResource")!.video, stop.id).toEqual({ "@id": v!["@id"] });

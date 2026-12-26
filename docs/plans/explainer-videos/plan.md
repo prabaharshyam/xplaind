@@ -9,19 +9,19 @@ One session writes the scripts in the plan's order and another voices, renders a
 | Batch | Scripts |
 | --- | --- |
 | 1 | live |
-| 2 | uploaded |
-| 3 | uploaded, the last one voiced |
-| 4 | written and voiced by the making session |
-| 5 | ready to voice (25 Dec) |
-| 6 | ready to voice (25 Dec) |
-| 7 | ready to voice (25 Dec) |
-| 8 | ready to voice (25 Dec) |
-| 9 | written in the making session (25 Dec); uploaded |
-| 10 | written in the making session (25 Dec); uploaded |
-| 11 | written in the making session (25 Dec); uploaded |
-| 12 | written in the making session (25 Dec); uploaded |
-| 13 | written in the making session (25 Dec); uploaded |
-| 14 | written in the making session (25 Dec); uploaded |
+| 2 | live (25 Dec) |
+| 3 | live (25 Dec) |
+| 4 | live (26 Dec) |
+| 5 | live (26 Dec) |
+| 6 | live (26 Dec) |
+| 7 | live (26 Dec) |
+| 8 | live (26 Dec) |
+| 9 | live (26 Dec) |
+| 10 | live (26 Dec) |
+| 11 | live (26 Dec) |
+| 12 | live (26 Dec) |
+| 13 | live (26 Dec) |
+| 14 | live (26 Dec) |
 | 15 | written in the making session (26 Dec); rendering |
 | 16 | written in the making session (26 Dec); voicing |
 | 17 | next to write |

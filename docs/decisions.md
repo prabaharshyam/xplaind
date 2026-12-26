@@ -1536,3 +1536,28 @@ The owner said "Do this once again" and then "Fix all 20".
 - **The bar waits for a scroll.** It covered the lesson's first lines before anyone had read them. Keyboard focus, focus mode and a running timer still show it at once.
 - **The video's start card is drawn on the page.** The 238 poster pictures carry "level B1". Drawing the card costs nothing, saves a picture download, and avoids rendering every video again; the videos' own first seconds keep the old label.
 - **The two guides say 2027 after a recheck.** Course pages were read again on 24 December. Anthropic's course on the Claude API is being retired, so the free courses guide now leads with Claude Platform 101.
+
+## 2026-12-24: Seven Anthropic course links (VC-3)
+
+The owner said "Fix the seven links". Only the addresses changed. Anthropic's new course list also shows other lengths for six of the seven courses, and no badge for "Introduction to agent skills". Course hours feed the roadmap time estimates, so those facts wait for the owner.
+
+## 2026-12-24: Lesson video upload dates carry a time zone (SE-9)
+
+Google Search Console's mail of 22 Dec named two non-critical issues on the lesson videos: `uploadDate` has no time zone and is not a valid datetime. Both come from sending a plain day. Google's video documentation asks for a date and time in ISO 8601 and recommends a time zone. The explainer files only record a day, so `videoNode` sends midnight India time of that day, the same rule the sitemap uses, rather than a made-up upload hour. The day itself is unchanged: 9 December for 231 videos, though most were added to the repo on 10 to 14 December.
+
+## 2026-12-25: Three retiring Anthropic courses (VC-4)
+
+- **What replaces them.** Anthropic's own pages name the replacements. Building with the Claude API (9 hours) becomes four short courses; we use Claude Platform 101, marked "Start here", and Tool use with the Messages API. Both MCP courses become Build an MCP server.
+- **Two ids kept.** `anthropic-claude-api-course` and `anthropic-mcp-course` still describe the course, so existing `/go/` links open the replacement. `anthropic-mcp-advanced` is gone; `/go/anthropic-mcp-advanced` redirects to the MCP course.
+- **Details corrected** from Anthropic's course list, read on 24 Dec: Claude 101 1.5 hours, AI capabilities and limitations 3.5, Claude Code in action 1, Deploying Claude Enterprise 2.5. Introduction to agent skills has no quiz, so it gives no completion badge (Anthropic's FAQ).
+- **Sign-off.** The three new courses say "Pending owner review", because ED-4 wants a person to open them.
+
+## 2026-12-25: Expert lesson videos go live batch by batch (VID-1)
+
+Batch 1 (the four Evaluation science lessons) was made to set the style, for the owner to watch first. On 24 Dec he changed that: "Once you finish the videos, put them live and go ahead with the next one. Don't wait for my permission", use the best free voice model if the OpenAI credit runs out and note which lessons use it, and make sure the work costs nothing in Vercel. So each batch goes live once it passes the stills check and a frame-by-frame look at the render, from a `claude/videos-live-*` branch (no preview builds), merged about once a day so main builds once for several batches. Rendering runs in the cloud session, never on Vercel. Progress and the voice used per lesson are in docs/plans/explainer-videos/progress.md.
+
+The OpenAI credit ran out on 24 Dec. The free voice chosen is Kokoro-82M (Apache-2.0, commercial use allowed, voice af_heart, closest to Marin of the free voices), with faster-whisper small.en (MIT) for word timings; the final "Keep going" clip stays in Marin, since it is shared. Every lesson voiced this way is marked kokoro in progress.md so it can be swapped once credit is bought: an unchanged script re-voices for a few cents. Where a video's number is right and its written lesson's is wrong, the lesson is corrected in the same merge (owner, 25 Dec).
+
+## 2026-12-26: Eleven expert video batches go live in one merge (VID-1)
+
+Batches 4 to 14 (84 videos) were checked one by one (a still per part, then a frame-by-frame look and a loudness check on the render) and held on the work branch until this merge, so main builds once for all of them instead of eleven times. All 84 use the free Kokoro voice and are marked kokoro in progress.md for a later Marin re-voice. From batch 9 the scripts were written in the making session itself, each batch with a numbers script that recomputes every figure from its lesson; where a figure on screen had to round (a count bar, a whole percent), the narration says "about". The EU AI Act and governance videos say they are teaching material, not legal advice, and use only the lessons' own facts.
