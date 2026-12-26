@@ -232,3 +232,10 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** retraining-policies says forty cents for going from 12.6 to 14 days (the lesson's figure; exact is 33 cents) and four hundred and three for daily (402.5). drift-tests-in-depth says half an SD gives 0.24 (the lesson's simulated value; d² is 0.25) and 0.050 for 50 buckets (0.049).
 
+**Batch 21.** Ids: `point-in-time-features online-offline-consistency streaming-features feature-platform-operations gpu-autoscaling-in-depth gpu-sharing-and-scheduling ml-finops ml-platform-design`. Written in the making session on 26 Dec; figures in batch-21-numbers.py (AUCs, policy tables and server hours are the lessons' simulation output, used as given). ml-finops says its prices are examples and to check current ones.
+
+- A share the lesson only describes ("distance differs in nearly every row") goes in a chip, not a bar: a bar would print a number the lesson never gave.
+- `count` bars take a `unit` ("weeks", "k$") for sums that are not percentages (ml-platform-design).
+
+**Review notes, not changed:** feature-platform-operations says 183 hours for a year of 30-minute jobs (182.5) and 77 GB (76.8). ml-platform-design says about $860,000 (864,000) and four minutes a month for 99.99% (4.3).
+
