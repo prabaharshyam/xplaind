@@ -1,0 +1,180 @@
+id: progressive-model-rollouts
+title: "1% for a week, then everyone: why a slow model rollout isn't careful"
+summary: "A food delivery company rolls out new delivery-time models at 1% for a week. See the two kinds of fault and their arithmetic, why the share doesn't change how many people a subtle fault hurts, shadow then 1% then 25% then a holdback, sequential tests that stop early, automatic rollback, and a release cut from eight days to one."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/progressive-model-rollouts.mdx: 10,000 requests an hour; 15 minutes wrong = error, 2%; 1% for a week, found after six
+# days; 6-minute reaction: 1% -> 10, 50% -> 500; 2% -> 3%: 6,340 per arm, 63 extra errors; 1%: 100/h, 63 h; 5%: 13 h; 25%: 2.5 h; 5% holdback;
+# log(0.03/0.02) = 0.405, log(0.97/0.98) = -0.010; cleared ~1,100; caught ~1,800 vs ~2,960; 10% -> 150; rollback 40 minutes untested; shadow two
+# days; kitchen load missing in 7%; cleared after 1,300, about 30 minutes; repeat orders +0.4 points; eight days -> one (batch-20-numbers.py).
+scenes:
+  - chapter: "Careful, or slow?"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A food delivery company predicts delivery times, ten thousand requests an hour. Two percent of answers are more than fifteen minutes wrong. New models roll out at one percent for a week, then to everyone. The last bad model was found only after six days. Is a slow ramp careful, or just slow? Decide before we look at the arithmetic."
+    beats:
+      - at: "A food delivery company"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "careful, or slow?", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: model, text: "delivery times: 10,000 an hour" } }
+      - at: "Two percent of answers"
+        do: [{ show: { type: chip, id: b1, x: 8, y: 3.6, tone: dim, text: "errors: 2% (15+ minutes off)" } }]
+      - at: "one percent for a week"
+        do: [{ show: { type: chip, id: c1, x: 8, y: 4.4, tone: brass, text: "ramp: 1% for a week, then all" } }]
+      - at: "after six days"
+        do: [{ show: { type: chip, id: d1, x: 8, y: 5.2, tone: red, text: "last bad model: found on day 6" } }]
+      - at: "Is a slow ramp careful"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.4, size: 1.0, name: curious } }]
+
+  - chapter: "Severe faults"
+    voice: "Clear. One formula."
+    say: "Severe faults are obvious: errors, empty answers, every estimate an hour too long. A monitor sees them at once, so what matters is how fast you react. Harm is the share, times the traffic, times the reaction time. With a six minute reaction, a total failure at a one percent share hurts ten requests. At fifty percent, it hurts five hundred. That's the reason to start small."
+    beats:
+      - at: "Severe faults are obvious"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "severe faults", size: 52 } }
+          - { show: { type: chip, id: a2, x: 8, y: 2.3, tone: red, text: "errors, empty answers, +60 min" } }
+      - at: "how fast you react"
+        do: [{ show: { type: card, id: b2, x: 8, y: 3.3, w: 10, tone: brass, icon: code, text: "harm = share × traffic × reaction" } }]
+      - at: "hurts ten requests"
+        do: [{ show: { type: bar, id: c2, x: 6.4, y: 4.3, w: 10, value: 0.02, format: count, max: 500, tone: sea, label: "1% share, 6-minute reaction" } }]
+      - at: "it hurts five hundred"
+        do: [{ show: { type: bar, id: d2, x: 6.4, y: 5.1, w: 10, value: 1, format: count, max: 500, tone: red, label: "50% share" } }]
+      - at: "start small"
+        do: [{ show: { type: chip, id: e2, x: 8, y: 6.1, tone: sea, text: "so: start small" } }]
+
+  - chapter: "Subtle faults"
+    voice: "Steady. A surprise."
+    say: "Subtle faults hide in noise: the error rate moves from two percent to three. A fixed comparison needs about six thousand three hundred and forty requests in each arm to be sure. That number doesn't depend on the share. So the extra errors before detection are about sixty three, whether you ramp slowly or quickly, and only the time changes."
+    beats:
+      - at: "Subtle faults hide"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "subtle faults", size: 52 } }
+          - { show: { type: chip, id: a3, x: 8, y: 2.3, tone: red, text: "errors: 2% → 3%" } }
+      - at: "six thousand three hundred and forty"
+        do: [{ show: { type: card, id: b3, x: 8, y: 3.3, w: 10, tone: brass, icon: database, text: "about 6,340 requests per arm" } }]
+      - at: "doesn't depend on the share"
+        do: [{ show: { type: chip, id: c3, x: 8, y: 4.3, tone: brass, text: "same at any share" } }]
+      - at: "about sixty three"
+        do: [{ show: { type: card, id: d3, x: 8, y: 5.3, w: 10, tone: red, icon: warning, text: "6,340 × 1% = 63 extra errors" } }]
+      - at: "only the time changes"
+        do: [{ show: { type: chip, id: e3, x: 8, y: 6.3, tone: sea, text: "only the time changes" } }]
+
+  - chapter: "Only the time changes"
+    voice: "Numbers, slowly."
+    say: "At one percent, the new model gets a hundred requests an hour, and reaching that number takes sixty three hours. At five percent, it takes thirteen hours. At twenty five percent, two and a half hours. It's the same sixty three extra errors either way. So staying at one percent for a week isn't careful. It's slow, and the same people get hurt."
+    beats:
+      - at: "a hundred requests an hour"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "only the time changes", size: 52 } }
+      - at: "sixty three hours"
+        do: [{ show: { type: bar, id: a4, x: 6.4, y: 2.4, w: 10, value: 0.9, format: decimal, max: 70, tone: red, label: "1% share: hours to decide" } }]
+      - at: "thirteen hours"
+        do: [{ show: { type: bar, id: b4, x: 6.4, y: 3.2, w: 10, value: 0.185715, format: decimal, max: 70, tone: brass, label: "5% share" } }]
+      - at: "two and a half hours"
+        do: [{ show: { type: bar, id: c4, x: 6.4, y: 4.0, w: 10, value: 0.035715, format: decimal, max: 70, tone: sea, label: "25% share" } }]
+      - at: "the same sixty three"
+        do: [{ show: { type: chip, id: d4, x: 8, y: 5.0, tone: dim, text: "63 extra errors in every row" } }]
+      - at: "It's slow"
+        do: [{ show: { type: card, id: e4, x: 8, y: 6.0, w: 10, tone: red, icon: warning, text: "a week at 1%: slow, not careful" } }]
+
+  - chapter: "Small first, then a jump"
+    voice: "Clear. Four steps."
+    say: "So: shadow first, scoring live requests and using nothing, which finds missing features and time-outs at no risk. Then one percent for about an hour, watching for severe faults, with automatic rollback. Then twenty five percent, where the real comparison runs. Then ninety five percent, with a five percent holdback on the old model, for outcomes that take weeks."
+    beats:
+      - at: "shadow first"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "small first, then a jump", size: 52 } }
+          - { show: { type: point, id: a5, x: 7.4, y: 2.4, w: 10, n: 1, text: "Shadow: scored, not used" } }
+      - at: "one percent for about an hour"
+        do: [{ show: { type: point, id: b5, x: 7.4, y: 3.2, w: 10, n: 2, text: "1% for an hour: severe faults" } }]
+      - at: "the real comparison runs"
+        do: [{ show: { type: point, id: c5, x: 7.4, y: 4.0, w: 10, n: 3, text: "25%: the real comparison" } }]
+      - at: "ninety five percent"
+        do: [{ show: { type: point, id: d5, x: 7.4, y: 4.8, w: 10, n: 4, text: "95%, with a 5% holdback" } }]
+      - at: "outcomes that take weeks"
+        do: [{ show: { type: chip, id: e5, x: 8, y: 5.9, tone: sea, text: "holdback: slow outcomes" } }]
+
+  - chapter: "A test that stops early"
+    voice: "Steady. Evidence, one request at a time."
+    say: "At twenty five percent, a sequential test adds evidence after each request. An error adds point four zero five, and a good answer subtracts point zero one. When the sum crosses an upper limit, the model is worse. When it crosses a lower one, it's fine. A healthy model is cleared after about eleven hundred requests. A model at three percent is caught after about eighteen hundred, against about two thousand nine hundred and sixty for a fixed test."
+    beats:
+      - at: "a sequential test"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "a test that stops early", size: 52 } }
+      - at: "An error adds"
+        do: [{ show: { type: chip, id: a6, x: 4.4, y: 2.4, tone: red, text: "error: +0.405" } }]
+      - at: "a good answer subtracts"
+        do: [{ show: { type: chip, id: b6, x: 11.6, y: 2.4, tone: sea, text: "good answer: -0.010" } }]
+      - at: "crosses an upper limit"
+        do: [{ show: { type: card, id: c6, x: 8, y: 3.4, w: 10, tone: brass, icon: chart, text: "upper limit: worse; lower: fine" } }]
+      - at: "eleven hundred requests"
+        do: [{ show: { type: bar, id: d6, x: 6.4, y: 4.4, w: 10, value: 0.366667, format: count, max: 3000, tone: sea, label: "healthy model: cleared after" } }]
+      - at: "eighteen hundred"
+        do: [{ show: { type: bar, id: e6, x: 6.4, y: 5.2, w: 10, value: 0.6, format: count, max: 3000, tone: brass, label: "3% model: caught after" } }]
+      - at: "two thousand nine hundred and sixty"
+        do: [{ show: { type: bar, id: f6, x: 6.4, y: 6.0, w: 10, value: 0.986667, format: count, max: 3000, tone: dim, label: "fixed-size test" } }]
+
+  - chapter: "Automatic or a person?"
+    voice: "Practical. Calm."
+    say: "Roll back automatically on signals that are fast and rarely wrong: error rate, latency, missing scores, or one decision's share doubling. Send slower signals to a person, with a proposal. Make rollback a pointer change that's tested every week, because an untested one takes forty minutes on the day it matters. And the worse a model is, the faster the test stops it: about a hundred and fifty requests at ten percent errors."
+    beats:
+      - at: "Roll back automatically"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "automatic or a person?", size: 52 } }
+          - { show: { type: card, id: a7, x: 8, y: 2.4, w: 10, tone: sea, icon: check, text: "auto: errors, latency, missing" } }
+      - at: "to a person"
+        do: [{ show: { type: card, id: b7, x: 8, y: 3.4, w: 10, tone: brass, icon: user, text: "slow signals: a person decides" } }]
+      - at: "tested every week"
+        do: [{ show: { type: chip, id: c7, x: 8, y: 4.4, tone: sea, text: "rollback: pointer, tested weekly" } }]
+      - at: "forty minutes"
+        do: [{ show: { type: chip, id: d7, x: 8, y: 5.2, tone: red, text: "untested: 40 minutes" } }]
+      - at: "a hundred and fifty requests"
+        do: [{ show: { type: chip, id: e7, x: 8, y: 6.1, tone: sea, text: "10% errors: stopped in ~150" } }]
+
+  - chapter: "The new ramp"
+    voice: "A short story."
+    say: "The company wrote a new ramp: shadow for two days, one percent for an hour, twenty five percent with a sequential test, then ninety five with a holdback. The next model failed in shadow: in seven percent of requests the kitchen load was missing, though offline it was always there. Nobody was affected. The fixed version was cleared at twenty five percent after thirteen hundred requests, about thirty minutes, and then ran through one dinner peak."
+    beats:
+      - at: "wrote a new ramp"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "the new ramp", size: 52 } }
+          - { show: { type: chip, id: a8, x: 8, y: 2.3, tone: dim, text: "shadow → 1% → 25% → 95%" } }
+      - at: "failed in shadow"
+        do: [{ show: { type: card, id: b8, x: 8, y: 3.3, w: 10, tone: red, icon: warning, text: "shadow: kitchen load missing, 7%" } }]
+      - at: "Nobody was affected"
+        do: [{ show: { type: chip, id: c8, x: 8, y: 4.3, tone: sea, text: "nobody affected" } }]
+      - at: "thirteen hundred requests"
+        do: [{ show: { type: chip, id: d8, x: 8, y: 5.1, tone: sea, text: "cleared: 1,300 requests, ~30 min" } }]
+      - at: "one dinner peak"
+        do: [{ show: { type: card, id: e8, x: 8, y: 6.1, w: 10, tone: brass, icon: play, text: "then one dinner peak" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So was the slow ramp careful? No, just slow. A release now takes one day instead of eight, and after four weeks the holdback showed repeat orders point four points higher on the new model. Here's what you learnt. One: start small for severe faults. Two: then jump for subtle ones. Three: test sequentially. Four: roll back automatically on fast signals. And five: keep a holdback. Now try it: work out your ramp."
+    beats:
+      - at: "So was the slow ramp careful"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Start small for severe faults" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Then jump for subtle ones" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Test sequentially" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Auto-rollback on fast signals" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Keep a holdback" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: work out your ramp", tone: sea, w: 8.4, icon: sparkle } }]
