@@ -1,0 +1,186 @@
+id: learning-rate-and-batch-size
+title: "Eight GPUs, batch eight times bigger, accuracy 81% → 74%. Blame the batch?"
+summary: "A plant-recognition app moves from one GPU to eight and loses seven points of accuracy. See how a range test finds the learning rate, what a bigger batch really buys, how to rescale the rate, a schedule that fits the budget, the critical batch size, why smaller steps settle, and the count that explained everything."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/learning-rate-and-batch-size.mdx: 1,000 plants; 81% with batch 256, rate 0.1, 90 epochs of 1.2 million
+# photos; batch 2,048 gives 74%; range test from 0.000001, pick 3 to 10 times below the rise; noise falls with the square root of the batch;
+# linear rule, ImageNet 256 to 8,192; schedule peak 0.0003, floor 0.00003, 1,000 warmup, 100,000 steps (0.00015, 0.0003, 0.00017, 0.00003);
+# steps = S (1 + B*/B) with S 10,000 and B* 4,096: 170,000, 50,000, 20,000, 12,500 steps; 3.4 times fewer steps for 18% more, 15% fewer
+# for 3.4 times as much; updates 422,000 against 53,000; rate 0.8 explodes at step 40; warmup over 5 epochs, 80.6%; seeds 80.7 to 81.2%;
+# 7 hours instead of 48; clean labels add 2 points (batch-17-numbers.py).
+scenes:
+  - chapter: "Eight GPUs"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A nursery's app recognises a thousand garden plants. With one GPU and a batch of two hundred and fifty six, it reaches eighty one percent after ninety epochs. Then the team gets eight GPUs, raises the batch to two thousand and forty eight, and changes nothing else. Accuracy falls to seventy four. Someone says large batches generalise badly. Are they right? Decide before we look at the settings."
+    beats:
+      - at: "A nursery's app"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "eight GPUs", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: search, text: "recognises 1,000 garden plants" } }
+      - at: "eighty one percent"
+        do: [{ show: { type: bar, id: b1, x: 6.4, y: 3.6, w: 10, value: 0.81, format: percent, tone: sea, label: "accuracy: batch 256 → 2,048" } }]
+      - at: "Accuracy falls to seventy four"
+        do: [{ move: { id: b1, value: 0.74 } }, { tone: { id: b1, tone: red } }]
+      - at: "large batches generalise badly"
+        do: [{ show: { type: chip, id: c1, x: 8, y: 4.7, tone: brass, text: "'large batches generalise badly'" } }]
+      - at: "Are they right"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.2, size: 1.0, name: curious } }]
+
+  - chapter: "Three settings, one system"
+    voice: "Clear. Why they move together."
+    say: "Three settings work together. The learning rate says how far to step. The batch size says how good the direction is. And the schedule says how they change during training, usually by moving the learning rate alone. You can't tune them one at a time: a noisy direction calls for short steps, and a cleaner one allows longer steps. So changing the batch changes the best learning rate."
+    beats:
+      - at: "Three settings"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "three settings, one system", size: 52 } }
+      - at: "how far to step"
+        do: [{ show: { type: card, id: a2, x: 8, y: 2.4, w: 10, tone: sea, icon: play, text: "learning rate: how far" } }]
+      - at: "how good the direction is"
+        do: [{ show: { type: card, id: b2, x: 8, y: 3.4, w: 10, tone: sea, icon: layers, text: "batch size: how clean a direction" } }]
+      - at: "the schedule says"
+        do: [{ show: { type: card, id: c2, x: 8, y: 4.4, w: 10, tone: sea, icon: chart, text: "schedule: how it changes" } }]
+      - at: "a noisy direction"
+        do:
+          - { show: { type: chip, id: d2, x: 4.4, y: 5.5, tone: brass, text: "noisy: short steps" } }
+          - { show: { type: chip, id: e2, x: 11.6, y: 5.5, tone: sea, text: "clean: longer steps" } }
+
+  - chapter: "A range test"
+    voice: "Practical. One short run."
+    say: "Find the learning rate with a range test. Start tiny, at a millionth, and multiply it on every step until the loss explodes; a few hundred steps are enough. The curve has three parts: flat, where steps are too small to matter; falling, where learning happens; and a sudden rise. Pick a value on the falling part, three to ten times below the rise."
+    beats:
+      - at: "a range test"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "a range test", size: 52 } }
+      - at: "Start tiny"
+        do: [{ show: { type: card, id: a3, x: 8, y: 2.5, w: 10, tone: dim, icon: code, text: "from 0.000001, × each step" } }]
+      - at: "a few hundred steps"
+        do: [{ show: { type: chip, id: b3, x: 8, y: 3.5, tone: dim, text: "a few hundred steps" } }]
+      - at: "flat, where steps"
+        do: [{ show: { type: chip, id: c3, x: 3.6, y: 4.5, tone: dim, text: "flat" } }]
+      - at: "falling, where learning"
+        do: [{ show: { type: chip, id: d3, x: 8, y: 4.5, tone: sea, text: "falling" } }]
+      - at: "a sudden rise"
+        do: [{ show: { type: chip, id: e3, x: 12.4, y: 4.5, tone: red, text: "sudden rise" } }]
+      - at: "three to ten times below"
+        do: [{ show: { type: card, id: f3, x: 8, y: 5.7, w: 10, tone: sea, icon: check, text: "pick 3 to 10× below the rise" } }]
+
+  - chapter: "What a batch buys"
+    voice: "Steady. A square root, then two rules."
+    say: "A batch gradient is an average, so its noise falls with the square root of the batch: four times the examples halves the noise, for four times the work. When the batch grows k times, rescale the rate. With momentum, multiply it by k, the linear scaling rule, which took ImageNet training to batches of about eight thousand. With Adam, multiply by the square root of k. Both are first guesses, so test half and double too."
+    beats:
+      - at: "A batch gradient is an average"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "what a batch buys", size: 52 } }
+          - { show: { type: chip, id: a4, x: 8, y: 2.3, tone: dim, text: "noise falls with √batch" } }
+      - at: "halves the noise"
+        do: [{ show: { type: card, id: b4, x: 8, y: 3.3, w: 10, tone: brass, icon: chart, text: "4× examples: ½ noise, 4× work" } }]
+      - at: "With momentum"
+        do: [{ show: { type: card, id: c4, x: 8, y: 4.4, w: 10, tone: sea, icon: code, text: "momentum: batch × k, rate × k" } }]
+      - at: "With Adam"
+        do: [{ show: { type: card, id: d4, x: 8, y: 5.4, w: 10, tone: sea, icon: code, text: "Adam: batch × k, rate × √k" } }]
+      - at: "test half and double"
+        do: [{ show: { type: chip, id: e4, x: 8, y: 6.4, tone: brass, text: "a first guess: try ½ and 2×" } }]
+
+  - chapter: "A schedule for the budget"
+    voice: "Practical. Numbers slowly."
+    say: "A common schedule warms up, then lowers the rate along a cosine curve. With a peak of three in ten thousand, a thousand warmup steps and a hundred thousand in all, it reaches the peak at step one thousand, is roughly halfway down at fifty thousand, and settles at a tenth of the peak. The schedule must know the total: stop at fifty thousand, and you skip the polishing."
+    beats:
+      - at: "A common schedule"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "a schedule for the budget", size: 52 } }
+          - { show: { type: chip, id: a5, x: 8, y: 2.3, tone: dim, text: "warmup, then cosine decay" } }
+      - at: "reaches the peak"
+        do: [{ show: { type: bar, id: b5, x: 6.4, y: 3.2, w: 10, value: 1, format: decimal, max: 3, tone: sea, label: "step 1,000: rate (in 10,000ths)" } }]
+      - at: "halfway down"
+        do: [{ show: { type: bar, id: c5, x: 6.4, y: 4.0, w: 10, value: 0.566667, format: decimal, max: 3, tone: brass, label: "step 50,000" } }]
+      - at: "a tenth of the peak"
+        do: [{ show: { type: bar, id: d5, x: 6.4, y: 4.8, w: 10, value: 0.1, format: decimal, max: 3, tone: dim, label: "step 100,000" } }]
+      - at: "must know the total"
+        do: [{ show: { type: card, id: e5, x: 8, y: 6.0, w: 10, tone: red, icon: warning, text: "stop at 50,000: no polishing" } }]
+
+  - chapter: "The critical batch size"
+    voice: "Numbers, slowly. Two trades."
+    say: "How far does a bigger batch help? Steps needed fall towards a floor, set by a critical batch size; suppose it's about four thousand. A batch of two hundred and fifty six needs a hundred and seventy thousand steps; at a thousand, fifty thousand: three point four times fewer, for eighteen percent more work. From sixteen thousand to sixty five thousand, you save fifteen percent of steps and pay three point four times as much."
+    beats:
+      - at: "How far does a bigger batch help"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "the critical batch size", size: 52 } }
+          - { show: { type: chip, id: a6, x: 8, y: 2.2, tone: dim, text: "steps = S × (1 + B* ÷ B)" } }
+      - at: "a hundred and seventy thousand steps"
+        do: [{ show: { type: bar, id: b6, x: 6.4, y: 3.0, w: 10, value: 1, format: count, max: 170000, tone: red, label: "steps, batch 256" } }]
+      - at: "at a thousand, fifty thousand"
+        do: [{ show: { type: bar, id: c6, x: 6.4, y: 3.7, w: 10, value: 0.294118, format: count, max: 170000, tone: brass, label: "steps, batch 1,024" } }]
+      - at: "eighteen percent more work"
+        do: [{ show: { type: chip, id: d6, x: 8, y: 4.6, tone: sea, text: "3.4× fewer steps, +18% work" } }]
+      - at: "From sixteen thousand"
+        do: [{ show: { type: bar, id: e6, x: 6.4, y: 5.4, w: 10, value: 0.073529, format: count, max: 170000, tone: sea, label: "steps, batch 16,384" } }]
+      - at: "three point four times as much"
+        do: [{ show: { type: chip, id: f6, x: 8, y: 6.4, tone: red, text: "65,536: −15% steps, 3.4× work" } }]
+
+  - chapter: "Why smaller steps settle"
+    voice: "Steady. A picture."
+    say: "Near a good solution, each batch pushes the weights a slightly different way. With a constant rate, they keep moving in a cloud around the best point. The cloud's spread shrinks with the learning rate and grows with gradient noise. That's why both a decay and a larger batch lower the final loss. And the sudden improvement when the rate drops isn't new learning; the cloud has simply tightened around the best point."
+    beats:
+      - at: "Near a good solution"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "why smaller steps settle", size: 52 } }
+      - at: "in a cloud"
+        do: [{ show: { type: dots, id: a7, x: 8, y: 3.0, w: 5, cols: 12, groups: [{ n: 24, tone: brass }] } }]
+      - at: "shrinks with the learning rate"
+        do: [{ show: { type: chip, id: b7, x: 4.4, y: 4.3, tone: sea, text: "smaller rate: tighter" } }]
+      - at: "grows with gradient noise"
+        do: [{ show: { type: chip, id: c7, x: 11.6, y: 4.3, tone: red, text: "more noise: wider" } }]
+      - at: "both a decay and a larger batch"
+        do: [{ show: { type: card, id: d7, x: 8, y: 5.4, w: 10, tone: sea, icon: check, text: "decay or bigger batch: lower loss" } }]
+      - at: "the cloud has simply tightened"
+        do: [{ show: { type: chip, id: e7, x: 8, y: 6.4, tone: dim, text: "the drop: a tighter cloud" } }]
+
+  - chapter: "Count the updates"
+    voice: "A short story."
+    say: "The nursery's team counted updates. Before: about four hundred and twenty two thousand. After: about fifty three thousand, an eighth of the steps, each the same size. So they rescaled the rate eight times, to zero point eight, and the loss exploded at step forty. Then they warmed up over five epochs. Training was stable, and reached eighty point six percent."
+    beats:
+      - at: "counted updates"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "count the updates", size: 52 } }
+      - at: "four hundred and twenty two thousand"
+        do: [{ show: { type: bar, id: a8, x: 6.4, y: 2.5, w: 10, value: 1, format: count, max: 422000, tone: sea, label: "updates, batch 256" } }]
+      - at: "fifty three thousand"
+        do: [{ show: { type: bar, id: b8, x: 6.4, y: 3.3, w: 10, value: 0.125592, format: count, max: 422000, tone: red, label: "updates, batch 2,048" } }]
+      - at: "exploded at step forty"
+        do: [{ show: { type: card, id: c8, x: 8, y: 4.4, w: 10, tone: red, icon: warning, text: "rate 0.8: explodes at step 40" } }]
+      - at: "warmed up over five epochs"
+        do: [{ show: { type: card, id: d8, x: 8, y: 5.5, w: 10, tone: sea, icon: check, text: "warmup 0.1 → 0.8 over 5 epochs" } }]
+      - at: "eighty point six percent"
+        do: [{ show: { type: chip, id: e8, x: 8, y: 6.5, tone: sea, text: "stable: 80.6%" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So the batch wasn't to blame: the model took an eighth of the steps. Old-setup seeds ranged from eighty point seven to eighty one point two, so the remaining gap is small. Training took seven hours instead of forty eight, and the saved time went into cleaning labels, adding two points. Here's what you learnt. One: run a range test first. Two: rescale with the batch. Three: warm up. Four: fit the schedule to the budget. And five: count the updates. Now try it: count the updates in one run."
+    beats:
+      - at: "So the batch wasn't to blame"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Run a range test first" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Rescale with the batch" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Warm up" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Fit the schedule to the budget" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Count the updates" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: count your updates", tone: sea, w: 8.4, icon: sparkle } }]
