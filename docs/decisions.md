@@ -1569,3 +1569,14 @@ Batches 18 and 19 (17 videos: training at scale, recommenders in depth, causal i
 ## 2026-12-26: Three more expert video batches go live in one merge (VID-1)
 
 Batches 15 to 17 (24 videos: AI management systems and model risk, AI governance in practice and data protection, training dynamics and gradient boosting internals) went live together, 129 of 182 expert lessons now. Same checks as before: a still per part before voicing, a frame-by-frame look and a loudness check after rendering. All use the free Kokoro voice and are marked kokoro in progress.md. One merge keeps main to one production build for all three batches.
+
+## 2026-12-26: Final checks before the social media launch (PAY-29, AC-14, AN-3, UX-36, SC-7)
+
+The owner asked for a first-time visitor's audit before launching on Monday 28 December, with ads to follow. The live site had no errors, no broken requests and no sideways scroll on the pages walked; the losses were on the way to paying.
+
+- **The chosen pass travels in the address** (`/pricing?buy=<plan>`), which the pricing page already understood, so nothing new is stored in the browser.
+- **Notes inside other apps' browsers, not a block.** Ads open in Instagram's or Facebook's own browser, where Google sign-in, UPI apps and the microphone can fail. This was not reproduced on a real phone, so the note says "may not work" and the page still lets people carry on.
+- **No Meta or Google pixel.** The rule against tracking scripts stands. Sales are counted in PostHog beside the utm tag, so the owner can see which ad sells; the ad platforms cannot optimise on purchases.
+- **A new account is counted once** by a `joined=1` mark on the return address that the page removes at once.
+- **The privacy page was wrong:** it said nothing after the question mark is kept, but utm tags are. It now says so. The owner has to approve this wording.
+- **Left alone:** the 490 KB `/interview` page (text still appears quickly and it is not an ad landing page), prices, and the unapplied dollar migration (harmless while dollar prices are off).
