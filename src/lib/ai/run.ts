@@ -148,6 +148,10 @@ export async function runAi<S extends z.ZodType>(
     // CO-6: out of time (the attempt timed out, or the retry would have run past the route's limit).
     if (e instanceof Anthropic.APIConnectionTimeoutError || e instanceof Anthropic.APIUserAbortError)
       return problem(504, TOO_SLOW);
+    // CO-7: say why in the server log. The voice interview carries on without the model, so an account problem
+    // (no credit, a dead key) would otherwise stay hidden until the report fails. No learner text is logged.
+    const api = e instanceof Anthropic.APIError ? e : null;
+    console.error(`AI call failed: kind=${req.kind} model=${model} status=${api?.status ?? "none"} request=${api?.requestID ?? "none"} ${e instanceof Error ? e.message.slice(0, 300) : "unknown error"}`);
     if (
       e instanceof Anthropic.RateLimitError ||
       e instanceof Anthropic.InternalServerError ||

@@ -1561,3 +1561,11 @@ The OpenAI credit ran out on 24 Dec. The free voice chosen is Kokoro-82M (Apache
 ## 2026-12-26: Eleven expert video batches go live in one merge (VID-1)
 
 Batches 4 to 14 (84 videos) were checked one by one (a still per part, then a frame-by-frame look and a loudness check on the render) and held on the work branch until this merge, so main builds once for all of them instead of eleven times. All 84 use the free Kokoro voice and are marked kokoro in progress.md for a later Marin re-voice. From batch 9 the scripts were written in the making session itself, each batch with a numbers script that recomputes every figure from its lesson; where a figure on screen had to round (a count bar, a whole percent), the narration says "about". The EU AI Act and governance videos say they are teaching material, not legal advice, and use only the lessons' own facts.
+
+## 2026-12-26: Failed AI calls are logged with their reason (CO-7)
+
+The owner finished an interview with Zarina and the report failed with "The AI service could not answer that". The usage table showed all 11 AI calls that day failed with no tokens used, on both models; the last call that worked was on 6 December. The SDK, models and request shape have not changed since then, so the cause is on the Anthropic account (credit, billing or the key), not the report. The exact reason was not known, because the code did not log it. The interview seemed fine because Zarina falls back to question-bank follow-ups when the model fails. `runAi` now logs the status, request id and message.
+
+## 2026-12-26: Zarina picks up the candidate's words on about half her follow-ups (VI-41)
+
+The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-7 also meant every follow-up came from the question bank, which cannot react to an answer.
