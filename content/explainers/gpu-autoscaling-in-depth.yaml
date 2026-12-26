@@ -1,0 +1,179 @@
+id: gpu-autoscaling-in-depth
+title: "Kick-off, and answers take three minutes. More GPUs?"
+summary: "A sports app's assistant slows down at every big match. See why GPU busy is a poor scaling signal, how cold starts set spare capacity, five policies played over one evening, why reacting to the backlog costs most, schedules for known peaks, and a result with fewer delays and 22% fewer server hours."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/gpu-autoscaling-in-depth.mdx: 10 requests a minute per server; 40 a minute, 160 within ten minutes; target 70%,
+# 100 / 70 = 1.43; five rounds, half an hour; six-minute start; table 189 h 5.4% 3.4 min, 295 h 2.1% 2.0 min, 4 spares 211 h 0% 0.1 min,
+# 1-minute start 147 h, schedule 151 h; spares cost 64 h; 1 + 2 + 2.5 + 0.5 minutes, 3.5 removed; 15 minutes before, 30 after; two spares,
+# at most eight a step; 0.2% delayed, 22% fewer server hours (batch-21-numbers.py).
+scenes:
+  - chapter: "Kick-off"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A sports app's assistant answers questions about live matches. One GPU server handles ten requests a minute. Demand is about forty a minute, and when a big match starts, it climbs to a hundred and sixty within ten minutes. The autoscaler adds servers when GPUs are seventy percent busy, yet at every big match answers take over three minutes. Is the fix simply more servers? Decide before we look at the signal."
+    beats:
+      - at: "A sports app's assistant"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "kick-off", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: chat, text: "one server: 10 requests a minute" } }
+      - at: "about forty a minute"
+        do: [{ show: { type: chip, id: b1, x: 4.4, y: 3.6, tone: sea, text: "normal: 40 a minute" } }]
+      - at: "a hundred and sixty"
+        do: [{ show: { type: chip, id: c1, x: 11.6, y: 3.6, tone: red, text: "kick-off: 160 in 10 min" } }]
+      - at: "seventy percent busy"
+        do: [{ show: { type: chip, id: d1, x: 8, y: 4.5, tone: brass, text: "scale at GPU 70% busy" } }]
+      - at: "Is the fix simply"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.0, size: 1.0, name: curious } }]
+
+  - chapter: "A signal with a ceiling"
+    voice: "Clear. One formula."
+    say: "Most scalers use one formula: servers needed equals current servers, times the measured value over the target. With GPU busy and a target of seventy percent, five times too much demand still reads a hundred percent, because a GPU can't be more than fully busy. So it asks for one point four three times the servers. Reaching five times the capacity takes five rounds, about half an hour."
+    beats:
+      - at: "one formula"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "a signal with a ceiling", size: 52 } }
+          - { show: { type: card, id: a2, x: 8, y: 2.5, w: 10, tone: dim, icon: code, text: "servers × measured ÷ target" } }
+      - at: "five times too much demand"
+        do: [{ show: { type: chip, id: b2, x: 8, y: 3.5, tone: red, text: "5× demand: reads 100%" } }]
+      - at: "one point four three"
+        do: [{ show: { type: chip, id: c2, x: 8, y: 4.3, tone: brass, text: "100 ÷ 70: only 1.43×" } }]
+      - at: "five rounds"
+        do: [{ show: { type: card, id: d2, x: 8, y: 5.4, w: 10, tone: red, icon: warning, text: "five rounds: half an hour" } }]
+
+  - chapter: "A signal without one"
+    voice: "Clear. The fix."
+    say: "Use a signal without a ceiling: requests running plus requests waiting. With five times the demand it reads five times higher, and the first step is the right size. Count servers that are still starting as capacity too, or the scaler orders the same servers twice. And cap how many it may add in one step. Processor load says almost nothing for a GPU service, so don't scale on it."
+    beats:
+      - at: "without a ceiling"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "a signal without one", size: 52 } }
+      - at: "running plus requests waiting"
+        do: [{ show: { type: card, id: a3, x: 8, y: 2.5, w: 10, tone: sea, icon: chart, text: "running + waiting requests" } }]
+      - at: "the first step is the right size"
+        do: [{ show: { type: chip, id: b3, x: 8, y: 3.5, tone: sea, text: "5× demand: reads 5×" } }]
+      - at: "still starting"
+        do: [{ show: { type: chip, id: c3, x: 8, y: 4.3, tone: brass, text: "starting servers count" } }]
+      - at: "cap how many"
+        do: [{ show: { type: chip, id: d3, x: 8, y: 5.1, tone: brass, text: "cap servers per step" } }]
+      - at: "Processor load"
+        do: [{ show: { type: chip, id: e3, x: 8, y: 5.9, tone: red, text: "CPU load: useless here" } }]
+
+  - chapter: "The cold start"
+    voice: "Steady. A key cost."
+    say: "Starting a GPU server means finding a machine, pulling an image of several gigabytes, loading the weights and warming up. Six minutes is common, and in a shortage it can be an hour. Demand keeps growing meanwhile, so spare capacity equals growth per minute, times minutes to start. To need less, shorten the start, or know the future. Keep weights on a fast local disk, use an image already on the machine, and send a warm-up request before real traffic."
+    beats:
+      - at: "finding a machine"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "the cold start", size: 52 } }
+          - { show: { type: chip, id: a4, x: 8, y: 2.4, tone: dim, text: "machine, image, weights, warm" } }
+      - at: "Six minutes"
+        do: [{ show: { type: chip, id: b4, x: 4.4, y: 3.3, tone: brass, text: "common: six minutes" } }]
+      - at: "an hour"
+        do: [{ show: { type: chip, id: c4, x: 11.6, y: 3.3, tone: red, text: "shortage: an hour" } }]
+      - at: "spare capacity equals"
+        do: [{ show: { type: card, id: d4, x: 8, y: 4.4, w: 10, tone: brass, icon: code, text: "spare = growth × start minutes" } }]
+      - at: "shorten the start"
+        do: [{ show: { type: chip, id: e4, x: 4.4, y: 5.5, tone: sea, text: "shorten the start" } }]
+      - at: "know the future"
+        do: [{ show: { type: chip, id: f4, x: 11.6, y: 5.5, tone: sea, text: "know the future" } }]
+      - at: "Keep weights"
+        do: [{ show: { type: card, id: g4, x: 8, y: 6.6, w: 10, tone: sea, icon: database, text: "local weights, cached image" } }]
+
+  - chapter: "Five policies"
+    voice: "Steady. Numbers, slowly."
+    say: "The lesson plays one evening minute by minute. GPU busy used a hundred and eighty nine server hours, delayed five point four percent of requests, and the worst wait was three point four minutes. Running plus waiting delayed two point one percent, but cost two hundred and ninety five hours. Adding four spare servers cut that to two hundred and eleven, with no delays."
+    beats:
+      - at: "one evening"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "five policies", size: 52 } }
+      - at: "a hundred and eighty nine"
+        do: [{ show: { type: bar, id: a5, x: 6.4, y: 2.5, w: 10, value: 0.6, format: count, max: 315, tone: brass, label: "server hours: GPU busy" } }]
+      - at: "five point four percent"
+        do: [{ show: { type: chip, id: b5, x: 8, y: 3.3, tone: red, text: "5.4% delayed, worst 3.4 min" } }]
+      - at: "two hundred and ninety five"
+        do: [{ show: { type: bar, id: c5, x: 6.4, y: 4.2, w: 10, value: 0.936508, format: count, max: 315, tone: red, label: "running + waiting (2.1% delayed)" } }]
+      - at: "four spare servers"
+        do: [{ show: { type: bar, id: d5, x: 6.4, y: 5.1, w: 10, value: 0.669842, format: count, max: 315, tone: sea, label: "plus 4 spares (no delays)" } }]
+
+  - chapter: "Why spares save money"
+    voice: "Clear. A surprise."
+    say: "Reacting to the backlog was the most expensive policy. During the six minutes of starting, the queue grows, the scaler orders servers for the queue as well, and they arrive when it's gone. Four permanent spares cost sixty four server hours, but no backlog builds, so nothing is ordered twice. And a one-minute start beat everything: a hundred and forty seven hours."
+    beats:
+      - at: "the most expensive policy"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "why spares save money", size: 52 } }
+          - { show: { type: chip, id: a6, x: 8, y: 2.4, tone: red, text: "backlog: most expensive" } }
+      - at: "orders servers for the queue"
+        do: [{ show: { type: card, id: b6, x: 8, y: 3.4, w: 10, tone: red, icon: warning, text: "servers ordered twice" } }]
+      - at: "sixty four server hours"
+        do: [{ show: { type: chip, id: c6, x: 8, y: 4.4, tone: sea, text: "spares: 64 hours, no backlog" } }]
+      - at: "a one-minute start"
+        do: [{ show: { type: card, id: d6, x: 8, y: 5.5, w: 10, tone: sea, icon: sparkle, text: "1-minute start: 147 hours" } }]
+
+  - chapter: "Six minutes, taken apart"
+    voice: "A short story. Practical."
+    say: "Back to the sports app. Its six minutes were one for the machine, two for the image, two and a half for the weights, and half a minute of warm-up. A prepared machine image and weights on local disk removed three and a half minutes. And match times are known, so capacity now rises fifteen minutes before kick-off, and stays until thirty minutes after the end."
+    beats:
+      - at: "Back to the sports app"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "six minutes, taken apart", size: 52 } }
+      - at: "one for the machine"
+        do: [{ show: { type: chip, id: a7, x: 4.4, y: 2.4, tone: dim, text: "machine: 1 min" } }]
+      - at: "two for the image"
+        do: [{ show: { type: chip, id: b7, x: 11.6, y: 2.4, tone: brass, text: "image: 2 min" } }]
+      - at: "two and a half for the weights"
+        do: [{ show: { type: chip, id: c7, x: 4.4, y: 3.2, tone: brass, text: "weights: 2.5 min" } }]
+      - at: "half a minute of warm-up"
+        do: [{ show: { type: chip, id: d7, x: 11.6, y: 3.2, tone: dim, text: "warm-up: 0.5 min" } }]
+      - at: "three and a half minutes"
+        do: [{ show: { type: card, id: e7, x: 8, y: 4.3, w: 10, tone: sea, icon: check, text: "prepared image, local weights" } }]
+      - at: "fifteen minutes before kick-off"
+        do: [{ show: { type: card, id: f7, x: 8, y: 5.5, w: 10, tone: sea, icon: ticket, text: "schedule: 15 min before kick-off" } }]
+
+  - chapter: "Safety and result"
+    voice: "Practical. Things improve."
+    say: "Reaction stays on for surprises, with two spare servers and at most eight new ones per step. When scaling down, a server must finish its running answers before it stops. Over a month, point two percent of requests were delayed, and server hours fell twenty two percent below where they started. One evening, a match went into extra time, and the two spares carried the first minutes."
+    beats:
+      - at: "Reaction stays on"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "safety and result", size: 52 } }
+          - { show: { type: chip, id: a8, x: 8, y: 2.3, tone: sea, text: "2 spares, max 8 a step" } }
+      - at: "finish its running answers"
+        do: [{ show: { type: chip, id: b8, x: 8, y: 3.1, tone: brass, text: "scale down: finish answers" } }]
+      - at: "point two percent"
+        do: [{ show: { type: chip, id: c8, x: 4.4, y: 4.1, tone: sea, text: "0.2% delayed" } }]
+      - at: "twenty two percent"
+        do: [{ show: { type: chip, id: d8, x: 11.6, y: 4.1, tone: sea, text: "server hours -22%" } }]
+      - at: "extra time"
+        do: [{ show: { type: card, id: e8, x: 8, y: 5.3, w: 10, tone: brass, icon: play, text: "extra time: spares carry it" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So was the fix simply more servers? No: a better signal, a shorter start and a schedule gave fewer delays with fewer server hours. Here's what you learnt. One: scale on running plus waiting. Two: count starting servers. Three: spares come from start time. Four: shorten the cold start. And five: schedule known peaks. Now try it: time your cold start."
+    beats:
+      - at: "So was the fix simply"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Scale on running + waiting" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Count starting servers" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Spares from start time" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Shorten the cold start" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Schedule known peaks" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: time your cold start", tone: sea, w: 8.4, icon: sparkle } }]
