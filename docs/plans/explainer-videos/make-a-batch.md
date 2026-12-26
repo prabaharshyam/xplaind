@@ -249,6 +249,7 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Batch 23.** Ids: `model-file-security signing-and-provenance poisoning-and-backdoors-in-depth third-party-model-and-tool-risk membership-inference-in-depth differential-privacy-in-depth memorisation-and-extraction embedding-and-model-theft`. Written in the making session on 26 Dec; figures in batch-23-numbers.py (study results, simulation ranks and audit counts are used as the lessons give them).
 
+- The transcriber can invent closing lines that were never spoken ("thanks for watching", "for more information visit www.fema.gov"); wer.py shows them as extra words at the end of a part, and they are cut from that part's words.json before rendering.
 - The first beat's cue must fall within the first three words of part 1 (signing-and-provenance first had "software for harbour cranes").
 - When a lesson says "more than half", use a chip, not a bar that would print 50% (embedding-and-model-theft).
 
