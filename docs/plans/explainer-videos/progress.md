@@ -37,11 +37,95 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 4 | llm-gateway-routing | voiced | | kokoro | |
-| 4 | multi-tenant-llm-platforms | voiced | | kokoro | |
-| 4 | llm-observability-in-depth | voiced | | kokoro | daily pass rates simulated, labelled so |
-| 4 | llm-incident-response | voiced | | kokoro | |
-| 4 | ai-system-architecture | voiced | | kokoro | |
-| 4 | agent-workflows-durable | voiced | | kokoro | |
-| 4 | ai-security-architecture | voiced | | kokoro | |
-| 4 | ai-release-engineering | voiced | | kokoro | |
+| 4 | llm-gateway-routing | uploaded | 218 | kokoro | |
+| 4 | multi-tenant-llm-platforms | uploaded | 227 | kokoro | |
+| 4 | llm-observability-in-depth | uploaded | 224 | kokoro | daily pass rates simulated, labelled so |
+| 4 | llm-incident-response | uploaded | 231 | kokoro | |
+| 4 | ai-system-architecture | uploaded | 226 | kokoro | |
+| 4 | agent-workflows-durable | uploaded | 239 | kokoro | |
+| 4 | ai-security-architecture | uploaded | 236 | kokoro | |
+| 4 | ai-release-engineering | uploaded | 235 | kokoro | |
+| 5 | ai-unit-economics | uploaded | 222 | kokoro | |
+| 5 | capacity-and-pricing-plans | uploaded | 224 | kokoro | |
+| 5 | ai-spend-forecasting | uploaded | 224 | kokoro | |
+| 5 | process-mining-for-discovery | uploaded | 228 | kokoro | |
+| 5 | value-models-with-ranges | uploaded | 224 | kokoro | |
+| 5 | estimating-uncertain-work | uploaded | 217 | kokoro | |
+| 5 | statistical-acceptance-tests | uploaded | 226 | kokoro | |
+| 6 | change-data-capture-in-depth | uploaded | 225 | kokoro | |
+| 6 | acting-as-the-user-across-systems | uploaded | 223 | kokoro | |
+| 6 | legacy-system-integration | uploaded | 224 | kokoro | |
+| 6 | testing-and-cutover | uploaded | 223 | kokoro | |
+| 6 | customer-cloud-architectures | uploaded | 221 | kokoro | |
+| 6 | air-gapped-releases | uploaded | 221 | kokoro | |
+| 6 | one-codebase-many-customers | uploaded | 224 | kokoro | |
+| 6 | supporting-systems-you-cannot-see | uploaded | 219 | kokoro | |
+| 7 | golden-sets-with-experts | uploaded | 226 | kokoro | |
+| 7 | weekly-error-analysis | uploaded | 224 | kokoro | |
+| 7 | customer-incidents-in-depth | uploaded | 219 | kokoro | |
+| 7 | adoption-and-renewal | uploaded | 217 | kokoro | |
+| 7 | ai-metric-trees | uploaded | 222 | kokoro | |
+| 7 | cost-of-errors-and-thresholds | uploaded | 217 | kokoro | |
+| 7 | measuring-trust-and-reliance | uploaded | 228 | kokoro | |
+| 8 | writing-eval-first-specs | uploaded | 221 | kokoro | |
+| 8 | rubrics-and-error-taxonomies | uploaded | 230 | kokoro | |
+| 8 | quality-bars-and-launch-thresholds | uploaded | 223 | kokoro | |
+| 8 | choosing-models-as-a-pm | uploaded | 220 | kokoro | |
+| 8 | vendor-and-model-lock-in | uploaded | 219 | kokoro | |
+| 8 | build-or-buy-as-staged-bets | uploaded | 223 | kokoro | |
+| 8 | roadmaps-when-models-change | uploaded | 231 | kokoro | |
+| 9 | confidence-and-citations-in-depth | uploaded | 226 | kokoro | |
+| 9 | correction-and-undo | uploaded | 229 | kokoro | |
+| 9 | waiting-and-streaming | uploaded | 216 | kokoro | |
+| 9 | delegating-to-agents | uploaded | 226 | kokoro | |
+| 9 | ai-launch-reviews | uploaded | 219 | kokoro | |
+| 9 | staged-launches | uploaded | 232 | kokoro | |
+| 9 | post-launch-quality-loop | uploaded | 230 | kokoro | |
+| 10 | agent-reliability-maths | uploaded | 232 | kokoro | |
+| 10 | plan-graphs-and-search | uploaded | 229 | kokoro | |
+| 10 | verifiers-and-self-correction | uploaded | 232 | kokoro | |
+| 10 | agent-stopping-and-escalation | uploaded | 231 | kokoro | |
+| 10 | tool-selection-at-scale | uploaded | 226 | kokoro | |
+| 10 | tool-contracts | uploaded | 231 | kokoro | |
+| 10 | code-as-tool-caller | uploaded | 231 | kokoro | |
+| 10 | mcp-in-production | uploaded | 232 | kokoro | |
+| 11 | memory-recall-scoring | uploaded | 234 | kokoro | |
+| 11 | memory-extraction-updates | uploaded | 228 | kokoro | |
+| 11 | context-compaction-in-depth | uploaded | 239 | kokoro | |
+| 11 | memory-evaluation | uploaded | 231 | kokoro | |
+| 11 | agent-run-statistics | uploaded | 229 | kokoro | |
+| 11 | agent-test-environments | uploaded | 233 | kokoro | |
+| 11 | failure-attribution | uploaded | 227 | kokoro | |
+| 11 | simulated-users-in-depth | uploaded | 233 | kokoro | |
+| 12 | when-more-agents-help | uploaded | 235 | kokoro | |
+| 12 | shared-state-for-agents | uploaded | 226 | kokoro | |
+| 12 | agent-voting-and-debate | uploaded | 230 | kokoro | |
+| 12 | agents-across-organisations | uploaded | 237 | kokoro | |
+| 12 | workflow-states-and-patterns | uploaded | 223 | kokoro | |
+| 12 | idempotency-in-depth | uploaded | 227 | kokoro | |
+| 12 | recovery-and-reconciliation | uploaded | 225 | kokoro | |
+| 12 | changing-live-workflows | uploaded | 228 | kokoro | |
+| 13 | rate-limits-and-backfills | uploaded | 227 | kokoro | |
+| 13 | webhooks-in-production | uploaded | 222 | kokoro | |
+| 13 | matching-and-master-records | uploaded | 228 | kokoro | |
+| 13 | running-n8n-at-scale | uploaded | 224 | kokoro | |
+| 13 | rules-model-or-agent | uploaded | 227 | kokoro | |
+| 13 | confidence-and-review-queues | uploaded | 226 | kokoro | |
+| 13 | extraction-accuracy-in-depth | uploaded | 227 | kokoro | |
+| 13 | safe-ai-steps-in-workflows | uploaded | 223 | kokoro | |
+| 14 | roi-measurement-in-depth | uploaded | 222 | kokoro | |
+| 14 | automation-portfolios | uploaded | 221 | kokoro | |
+| 14 | governing-citizen-automations | uploaded | 226 | kokoro | |
+| 14 | finding-silent-failures | uploaded | 228 | kokoro | |
+| 14 | ai-act-scope-and-roles | uploaded | 229 | kokoro | |
+| 14 | ai-act-risk-classes | uploaded | 242 | kokoro | |
+| 14 | ai-act-high-risk-duties | uploaded | 238 | kokoro | |
+| 14 | ai-act-general-purpose-and-transparency | uploaded | 241 | kokoro | |
+| 15 | iso-42001-in-depth | voiced | | kokoro | |
+| 15 | nist-ai-rmf-in-practice | voiced | | kokoro | |
+| 15 | one-control-set | voiced | | kokoro | |
+| 15 | ai-inventory-and-tiering | voiced | | kokoro | |
+| 15 | model-risk-management-in-depth | voiced | | kokoro | |
+| 15 | independent-validation | voiced | | kokoro | |
+| 15 | fairness-testing-in-depth | voiced | | kokoro | |
+| 15 | risk-limits-and-monitoring | voiced | | kokoro | |

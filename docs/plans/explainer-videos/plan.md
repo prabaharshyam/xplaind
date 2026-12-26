@@ -12,8 +12,18 @@ One session writes the scripts in the plan's order and another voices, renders a
 | 2 | uploaded |
 | 3 | uploaded, the last one voiced |
 | 4 | written and voiced by the making session |
-| 5 | being written by the script session (25 Dec, 04:20 UTC) |
-| 6 | next for the script session |
+| 5 | ready to voice (25 Dec) |
+| 6 | ready to voice (25 Dec) |
+| 7 | ready to voice (25 Dec) |
+| 8 | ready to voice (25 Dec) |
+| 9 | written in the making session (25 Dec); uploaded |
+| 10 | written in the making session (25 Dec); uploaded |
+| 11 | written in the making session (25 Dec); uploaded |
+| 12 | written in the making session (25 Dec); uploaded |
+| 13 | written in the making session (25 Dec); uploaded |
+| 14 | written in the making session (25 Dec); uploaded |
+| 15 | written in the making session (26 Dec); rendering |
+| 16 | next to write |
 
 progress.md has the state of each video.
 

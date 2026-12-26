@@ -83,3 +83,115 @@ VOICE_ENGINE=kokoro FREE_VOICE_PYTHON=/tmp/tts/bin/python npm run video:voice --
 ```
 
 A lesson switched to the free voice is re-voiced whole (the clip stamp names the engine), so no video mixes two narrators; the shared YouTube end-card clip stays in Marin's voice. Mark every free-voiced lesson in progress.md. To swap a lesson back to Marin later, run video:voice without VOICE_ENGINE, render and upload again. Check what was said against the script: on the first lessons, 1 to 1.5% of words differed, sound-alikes such as "cache" and "cash", no wrong numbers.
+
+**Batch 5.** Ids: `ai-unit-economics capacity-and-pricing-plans ai-spend-forecasting process-mining-for-discovery value-models-with-ranges estimating-uncertain-work statistical-acceptance-tests`
+
+- Rulers (`scale`): value-models-with-ranges parts 2, 7 and 8, one with a negative start (-60 to 120); statistical-acceptance-tests part 4, where a second ruler replaces the first in the same place.
+- Two lines on one chart: ai-spend-forecasting part 6 ("same prices" and "prices fall" end close together).
+- Histograms with a coloured part that lights up on a cue: value-models-with-ranges part 4, estimating-uncertain-work part 3, statistical-acceptance-tests part 2.
+- A bar at zero: value-models-with-ranges part 6 (complaints, 0.00).
+
+**Corrected in the lesson, on the owner's word of 25 Dec to correct wrong numbers as they are found:** ai-spend-forecasting started next year from the old $48,000 budget; from the actual month ($60,113), month 12 is about $140,200 (or $112,200 with falling prices) and the 12 months about $1,140,800 (or $1,004,700).
+
+**Batch 6.** Ids: `change-data-capture-in-depth acting-as-the-user-across-systems legacy-system-integration testing-and-cutover customer-cloud-architectures air-gapped-releases one-codebase-many-customers supporting-systems-you-cannot-see`
+
+- A chip that moves along a time line: change-data-capture-in-depth part 3 (the marker passes the import).
+- Many small dots: acting-as-the-user-across-systems part 6 (240 in 24 columns).
+- Tall code blocks that come close to the title: change-data-capture-in-depth part 6, legacy-system-integration part 6, air-gapped-releases part 5, supporting-systems-you-cannot-see part 4.
+- Two lines drawn on the same chart: customer-cloud-architectures part 6, one-codebase-many-customers part 2.
+- One tall bar that lights up: testing-and-cutover part 4.
+- Rulers: change-data-capture-in-depth part 7, supporting-systems-you-cannot-see part 7 (9:10 to 11:15).
+
+**Corrected in the lesson:** testing-and-cutover gave "more than 2% of the orders need correction by hand" as the limit for turning back, but its first Monday has 3 of 88 (3.4%) and goes on. The limit is now 5%.
+
+**For the human review, not changed:** acting-as-the-user-across-systems tells learners never to link people by email, but its code uses the email address as the key. legacy-system-integration explains one extra character a line as a new tax number field, which would need more than one.
+
+**Batch 7.** Ids: `golden-sets-with-experts weekly-error-analysis customer-incidents-in-depth adoption-and-renewal ai-metric-trees cost-of-errors-and-thresholds measuring-trust-and-reliance`
+
+- Rulers that change in place (a second `scale` replaces the first): golden-sets-with-experts part 3, cost-of-errors-and-thresholds part 1. Other rulers: golden-sets part 6, weekly-error-analysis part 5, cost-of-errors part 8.
+- Three lines on one chart: adoption-and-renewal part 3.
+- Short bar charts under other things: weekly-error-analysis part 6, ai-metric-trees part 7.
+- Dot groups swapped on a cue: golden-sets part 2, measuring-trust-and-reliance parts 2 and 4, cost-of-errors part 7.
+
+**Corrected in the lesson:** customer-incidents-in-depth showed the first message, sent at 14:15, saying that fee answers "are switched off since 14:25". It now says they "will be switched off by 14:25".
+
+**Batch 8.** Ids: `writing-eval-first-specs rubrics-and-error-taxonomies quality-bars-and-launch-thresholds choosing-models-as-a-pm vendor-and-model-lock-in build-or-buy-as-staged-bets roadmaps-when-models-change`
+
+- Rulers: rubrics-and-error-taxonomies part 8, quality-bars-and-launch-thresholds parts 3 and 5, choosing-models-as-a-pm part 4 (two side by side).
+- Chat windows: quality-bars-and-launch-thresholds part 5, vendor-and-model-lock-in part 1.
+- Tall code blocks that come close to the title: choosing-models-as-a-pm part 3, build-or-buy-as-staged-bets part 4.
+- Nodes close together: choosing-models-as-a-pm part 6 (two models on the right), vendor-and-model-lock-in part 3 (two providers).
+- Dot groups swapped on a cue: vendor-and-model-lock-in part 3, build-or-buy-as-staged-bets part 3.
+- A line and a bar chart above cards: roadmaps-when-models-change parts 7 and 8.
+- choosing-models-as-a-pm: the lesson's language example is told as "one of the languages", for viewers everywhere.
+
+**Corrected in the lesson:** vendor-and-model-lock-in finished its change "in week seven, four months before the date", but the date was five months away, so about 15 weeks were left. It now says "more than three months before the date".
+
+**Batch 9.** Ids: `confidence-and-citations-in-depth correction-and-undo waiting-and-streaming delegating-to-agents ai-launch-reviews staged-launches post-launch-quality-loop`. Written in the making session on 25 Dec, after the script session was archived; figures in batch-9-numbers.py.
+
+- Bars that shrink on a cue (`move` and `tone`): correction-and-undo part 4 (notice and repair fall), waiting-and-streaming part 4 (the first line falls to 2 s), post-launch-quality-loop part 7 (23 to 6 days).
+- A ruler replaced by a filled one: correction-and-undo part 7 (guess above 87%).
+- Five nodes in one row: ai-launch-reviews part 3, staged-launches part 3.
+- Many dots: delegating-to-agents part 8 (214), staged-launches part 1 (200).
+- A line chart above two bars: post-launch-quality-loop part 4.
+
+**For the human review, not changed:** waiting-and-streaming's budget section says putting places first "saves four seconds", but its worked example goes from 5.2 s to about 2 s, so the video says about three. post-launch-quality-loop shows seven weekly numbers (93 to 89) and then "93% to 88%" from four-week averages; those seven weeks alone average 92.25 and 90.25, so the video says the 88% compares launch with the latest four weeks, months later.
+
+**Batch 10.** Ids: `agent-reliability-maths plan-graphs-and-search verifiers-and-self-correction agent-stopping-and-escalation tool-selection-at-scale tool-contracts code-as-tool-caller mcp-in-production`. Written in the making session on 25 Dec; figures in batch-10-numbers.py.
+
+- Bar charts with a dashed rule or a lit bar: agent-reliability-maths part 5, agent-stopping-and-escalation part 2 (the 15-cent line).
+- Rows of five nodes or chips: plan-graphs-and-search parts 1 to 3, agent-reliability-maths part 4.
+- Bars that move on a cue: tool-contracts part 3 (the mask doubles "full"), part 7 (the refund left falls to $240); tool-selection-at-scale part 4.
+- A code card: code-as-tool-caller part 3.
+- Count bars with long numbers (tokens, dollars): plan-graphs-and-search part 5, tool-selection-at-scale part 8, code-as-tool-caller part 2.
+
+**Batch 11.** Ids: `memory-recall-scoring memory-extraction-updates context-compaction-in-depth memory-evaluation agent-run-statistics agent-test-environments failure-attribution simulated-users-in-depth`. Written in the making session on 25 Dec; figures in batch-11-numbers.py.
+
+- Decimal bars with a `max` for scores and margins: memory-recall-scoring parts 3 and 4 (max 2.5), agent-run-statistics parts 3 and 5 (max 15), context-compaction-in-depth part 6 (max 20).
+- Bars that move on a cue: context-compaction-in-depth part 8 (three probes rise), failure-attribution part 8 (22% to 9%), simulated-users-in-depth parts 4 and 8.
+- Rulers with a negative minimum: agent-run-statistics part 8 (a difference that crosses zero). Check these on the render.
+- `strike` takes the id alone (`{ strike: f5 }`); cues must appear in narration order, so a beat for a later phrase cannot come first.
+- Percent bars show whole numbers: 78.5% shows as 78. memory-evaluation uses count bars out of 200 instead, and failure-attribution says "just over half" for 53.5%.
+
+**Review notes, not changed:** agent-run-statistics uses the population variance (divide by 50), as the lesson does; the sample variance gives 12.8/10.2/9.7 rather than 12.7/10.1/9.6. simulated-users-in-depth's cooperative mix is 83.15%, which the lesson rounds to 83.2% and the video shows as 83%. Its ranking part shows the order of versions only, because the lesson gives no scores for them.
+
+
+**Batch 12.** Ids: `when-more-agents-help shared-state-for-agents agent-voting-and-debate agents-across-organisations workflow-states-and-patterns idempotency-in-depth recovery-and-reconciliation changing-live-workflows`. Written in the making session on 25 Dec; figures in batch-12-numbers.py.
+
+- A bar chart with one lit bar: when-more-agents-help part 3. `hot` takes a range of bar indices, so `[[3, 3]]` lights the fourth bar only; `[[0, 3]]` lights the first four.
+- Count bars with dollar totals: idempotency-in-depth part 3 (max 2,200), recovery-and-reconciliation part 8 (634 and 633 of 640).
+- Decimal bars for small percentages that would round to whole numbers: changing-live-workflows part 5 (3.00, 1.00, 0.30 with max 4).
+- Dot grids of 240 to 400: agents-across-organisations part 8, workflow-states-and-patterns part 5, changing-live-workflows part 4. `cols` is at most 50; leave about 1.7 units of height for 8 rows.
+- A bar that moves and changes colour on one cue: when-more-agents-help part 8 (`move`, then `tone` with `tone:` as the key).
+
+**Review notes, not changed:** agent-voting-and-debate's table gives 76.9% for five voters with half the answers shared; the arithmetic gives 76.8%. The video shows only the nine-voter column. Its 68.5% (all three agree, half shared) is said as "just over two thirds", because a percent bar shows 68.
+
+**Batch 13.** Ids: `rate-limits-and-backfills webhooks-in-production matching-and-master-records running-n8n-at-scale rules-model-or-agent confidence-and-review-queues extraction-accuracy-in-depth safe-ai-steps-in-workflows`. Written in the making session on 25 Dec; figures in batch-13-numbers.py.
+
+- Count bars for dollar sums: rules-model-or-agent part 4 (max 6,500), confidence-and-review-queues part 4 (max 2,200).
+- Count bars that move on a cue: running-n8n-at-scale part 8 (21 to 8 places), confidence-and-review-queues part 8 (15 to 6 to 5 hours).
+- Decimal bars with `max: 1` for similarity scores: matching-and-master-records part 4.
+- A ruler for a likely range: extraction-accuracy-in-depth part 7 (80 to 90%).
+- Four nodes in a square, so arrows have room: running-n8n-at-scale part 5.
+- No invented figures: matching-and-master-records part 2 first had bars for "strength" that the lesson never measured; they became labelled cards.
+
+**Review notes, not changed:** running-n8n-at-scale's planned places (4, 16, 39) round 65% up (3.1, 15.4, 38.5); the video uses the lesson's numbers. rate-limits-and-backfills says "about five minutes" for 100 records per call at 60% of the speed limit (5 minutes); the real run took 9 minutes, as the lesson says.
+
+**Batch 14.** Ids: `roi-measurement-in-depth automation-portfolios governing-citizen-automations finding-silent-failures ai-act-scope-and-roles ai-act-risk-classes ai-act-high-risk-duties ai-act-general-purpose-and-transparency`. Written in the making session on 25 Dec; figures in batch-14-numbers.py.
+
+- The four EU AI Act videos say "teaching material, not legal advice" in part 1, follow the lessons' facts as checked on 22 December 2026 (dates as moved in 2026), and show article numbers on chips. No figures beyond the lessons'.
+- Count bars that shrink in steps: roi-measurement-in-depth part 5 (190 → 120 → 88 → 53 hours), automation-portfolios part 8 (210 → 120 care hours).
+- Rulers for normal ranges: finding-silent-failures part 4 (Monday 169–251, Sunday 17–47), roi-measurement-in-depth part 7 (weekly effect).
+- Decimal bars for percentages with a decimal: finding-silent-failures part 5 (6.00 and 15.25 with max 16).
+
+**Review notes, not changed:** ai-act-risk-classes' worked example says "the rest: 21 tools" in step 7 but ends with "20 free" in step 8 (1 + 4 + 1 + 4 + 20 = 30), so 21 looks like a slip; the video uses the final count. ai-act-high-risk-duties' backwards plan is shown with its steps numbered from January 2027 up.
+
+**Batch 15.** Ids: `iso-42001-in-depth nist-ai-rmf-in-practice one-control-set ai-inventory-and-tiering model-risk-management-in-depth independent-validation fairness-testing-in-depth risk-limits-and-monitoring`. Written in the making session on 26 Dec; figures in batch-15-numbers.py.
+
+- Governance videos keep to the lessons' facts as checked on 22 December 2026 (SR 26-2 replacing SR 11-7, RBI final guidance, the NIST SI RMF 2.0 draft, EN 18286:2026). Standards are named, never quoted.
+- Point numbers go up to 9 only: iso-42001-in-depth part 3 numbers clauses 1–7 and writes the clause number in the text.
+- Decimal bars for percentages with a decimal or for limits: independent-validation part 4 (8.00, 10.50, 12.00, 19.00 with max 20), risk-limits-and-monitoring part 2 (3.00, 5.00 with max 5).
+- Rulers for uncertainty: fairness-testing-in-depth part 5 (30 people at 30%: about 17–48%).
+- A bar that moves to a later month must not keep an earlier month's label: risk-limits-and-monitoring part 8 and one-control-set part 8 label the change, not one end of it.
+
+**Review notes, not changed:** fairness-testing-in-depth's 36.8% approval is said as "about thirty seven" because the bar shows 37%. risk-limits-and-monitoring's alarm figures were recomputed from the binomial distribution and match the lesson (red at 7: 39%, at 11: 4% and 66%).
