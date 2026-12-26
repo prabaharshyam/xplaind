@@ -123,7 +123,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 14 | ai-act-general-purpose-and-transparency | uploaded | 241 | kokoro | |
 | 15 | iso-42001-in-depth | uploaded | 236 | kokoro | |
 | 15 | nist-ai-rmf-in-practice | uploaded | 231 | kokoro | |
-| 15 | one-control-set | voiced | | kokoro | |
+| 15 | one-control-set | uploaded | 233 | kokoro | |
 | 15 | ai-inventory-and-tiering | voiced | | kokoro | |
 | 15 | model-risk-management-in-depth | voiced | | kokoro | |
 | 15 | independent-validation | voiced | | kokoro | |
