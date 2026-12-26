@@ -186,3 +186,15 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 22 | automated-red-teaming | voiced | | kokoro | |
 | 22 | red-team-scope-and-findings | voiced | | kokoro | |
 | 22 | guardrail-tuning | voiced | | kokoro | |
+| 23 | model-file-security | voiced | | kokoro | |
+| 23 | signing-and-provenance | voiced | | kokoro | |
+| 23 | poisoning-and-backdoors-in-depth | voiced | | kokoro | |
+| 23 | third-party-model-and-tool-risk | voiced | | kokoro | |
+| 23 | membership-inference-in-depth | voiced | | kokoro | |
+| 23 | differential-privacy-in-depth | voiced | | kokoro | |
+| 23 | memorisation-and-extraction | voiced | | kokoro | |
+| 23 | embedding-and-model-theft | voiced | | kokoro | |
+| 24 | agent-credentials-in-depth | voiced | | kokoro | |
+| 24 | sandboxes-in-depth | voiced | | kokoro | |
+| 24 | detecting-hijacked-agents | voiced | | kokoro | |
+| 24 | agent-containment-and-forensics | voiced | | kokoro | |

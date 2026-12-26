@@ -27,11 +27,11 @@ One session writes the scripts in the plan's order and another voices, renders a
 | 17 | written in the making session (26 Dec); live |
 | 18 | written in the making session (26 Dec); live |
 | 19 | written in the making session (26 Dec); live |
-| 20 | written in the making session (26 Dec); voicing, rendering |
-| 21 | written in the making session (26 Dec); voiced, rendering |
+| 20 | written in the making session (26 Dec); uploaded |
+| 21 | written in the making session (26 Dec); half uploaded, rendering |
 | 22 | written in the making session (26 Dec); voiced, rendering |
-| 23 | written in the making session (26 Dec); voicing |
-| 24 | written in the making session (26 Dec); to voice |
+| 23 | written in the making session (26 Dec); voiced, queued |
+| 24 | written in the making session (26 Dec); voiced, queued |
 
 progress.md has the state of each video.
 
