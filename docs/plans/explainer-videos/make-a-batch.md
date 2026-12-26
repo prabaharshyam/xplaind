@@ -195,3 +195,14 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - A bar that moves to a later month must not keep an earlier month's label: risk-limits-and-monitoring part 8 and one-control-set part 8 label the change, not one end of it.
 
 **Review notes, not changed:** fairness-testing-in-depth's 36.8% approval is said as "about thirty seven" because the bar shows 37%. risk-limits-and-monitoring's alarm figures were recomputed from the binomial distribution and match the lesson (red at 7: 39%, at 11: 4% and 66%).
+
+**Batch 16.** Ids: `ai-impact-assessments auditing-ai-systems documentation-that-holds-up assessing-ai-vendors serious-incident-reporting dpdp-act-in-depth personal-data-in-models automated-decisions-and-explanations`. Written in the making session on 26 Dec; figures in batch-16-numbers.py.
+
+- Governance and data-law videos say "teaching material, not legal advice" and keep to the lessons' facts as checked on 22 December 2026 (GDPR Articles 22 and 35, AI Act Articles 27, 73 and 86, DPDP dates, CERT-In six hours, EDPB Opinion 28/2024, SCHUFA and Dun & Bradstreet rulings).
+- Percentages with a decimal on a bar use the decimal format with max 100 (automated-decisions-and-explanations part 3: 99.40); a figure said with a decimal but shown on a chip stays on a chip (auditing-ai-systems part 8: 14.6%).
+- Count bars for hours and days (serious-incident-reporting parts 3 and 5) and crore rupees (dpdp-act-in-depth part 7) use exact values on a shared max.
+- Watch the pans: down, right, left after down returns to an earlier screen; auditing-ai-systems part 9 was changed to down.
+- Hooks frame a supposed starting point where the lesson gives none ("Suppose one tick at sign up", "Someone on the team says"), never a new figure.
+
+**Review notes, not changed:** auditing-ai-systems says "about six hundred" for 584 (the lesson's own rounding). automated-decisions-and-explanations says nineteen percent for 212 of 1,140 (18.6%, as the lesson). assessing-ai-vendors' retention bar shows months, so 30 days shows as 1.
+
