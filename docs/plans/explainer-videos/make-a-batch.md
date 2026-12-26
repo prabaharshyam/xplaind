@@ -254,3 +254,7 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** differential-privacy-in-depth shows the suspicion bar with two decimals (97.00). poisoning-and-backdoors-in-depth is 642 words, near the 650 limit.
 
+**Batch 24.** Ids: `agent-credentials-in-depth sandboxes-in-depth detecting-hijacked-agents agent-containment-and-forensics`. Written in the making session on 26 Dec; figures in batch-24-numbers.py. With this batch every one of the 182 expert lessons has a script.
+
+**Review notes, not changed:** sandboxes-in-depth quotes the lesson's example price (about $20 a month for 1.8 million runs, which matches 60,000 runs a day).
+
