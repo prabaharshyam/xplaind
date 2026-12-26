@@ -1,0 +1,184 @@
+id: input-pipelines-and-gpu-use
+title: "Paid for 3,200 images a second, getting 1,150. More GPUs?"
+summary: "A bird-watching app trains on 9 million photos with 8 GPUs and gets barely a third of the speed it paid for. See how the input pipeline sets the pace, the arithmetic that finds the slowest stage, the fake-data test, the cures in order of effect, what prefetching can and cannot do, shuffling packed files, and how the run got 2.6 times faster without touching the GPUs."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/input-pipelines-and-gpu-use.mdx: 9 million photos, 8 GPUs, 16 cores; 400 images a second per GPU = 3,200;
+# 110 KB and 8 ms of one core per photo; limits: storage 9,100, reads 6,400, decoding 2,000 (25.6 cores needed), GPUs 3,200; busy 62%;
+# decoding 8 ms to 2 ms; prefetch simulation: 76%, 91%, 98% with 0, 2, 8 ahead at 90 ms; 61% at 160 ms; 98% with two workers; buffer
+# 10,000, 40,000 owls in a row; 1,150 measured, fake data 3,050, waiting 62%, 64 workers on 16 cores, rights check; 1,900; 320 pixels,
+# 4,000 files, 8,000 a second possible; 3,000 a second, epoch 50 minutes instead of 130, 2.6 times (batch-18-numbers.py).
+scenes:
+  - chapter: "A third of the speed"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A bird-watching app trains on nine million photos with one machine: eight GPUs and sixteen processor cores. Each GPU could handle four hundred images a second, so the machine should reach three thousand two hundred. It reaches one thousand one hundred and fifty. Would more GPUs help? Decide before we follow a photo in."
+    beats:
+      - at: "A bird-watching app"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "a third of the speed", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: search, text: "9 million bird photos" } }
+      - at: "eight GPUs and sixteen"
+        do: [{ show: { type: chip, id: b1, x: 8, y: 3.6, tone: dim, text: "8 GPUs, 16 cores" } }]
+      - at: "three thousand two hundred"
+        do: [{ show: { type: bar, id: c1, x: 6.4, y: 4.5, w: 10, value: 1, format: count, max: 3200, tone: dim, label: "images a second, paid for" } }]
+      - at: "one thousand one hundred and fifty"
+        do: [{ show: { type: bar, id: d1, x: 6.4, y: 5.3, w: 10, value: 0.359375, format: count, max: 3200, tone: red, label: "images a second, measured" } }]
+      - at: "Would more GPUs help"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.6, size: 1.0, name: curious } }]
+
+  - chapter: "The input pipeline"
+    voice: "Clear. A chain of stages."
+    say: "Before a GPU can learn from an example, something has to read it from storage, unpack it, transform it, put it in a batch and copy it across. This input pipeline runs mostly on ordinary processors. When it falls behind, the GPU waits, and you pay for the waiting. Like any chain of stages, the slowest one sets the pace for the whole machine."
+    beats:
+      - at: "read it from storage"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "the input pipeline", size: 52 } }
+          - { show: { type: chip, id: a2, x: 3.6, y: 2.5, tone: sea, text: "read" } }
+          - { show: { type: chip, id: b2, x: 8, y: 2.5, tone: sea, text: "decode, resize" } }
+          - { show: { type: chip, id: c2, x: 12.4, y: 2.5, tone: sea, text: "batch, copy" } }
+      - at: "ordinary processors"
+        do: [{ show: { type: card, id: d2, x: 8, y: 3.7, w: 10, tone: brass, icon: code, text: "runs on ordinary cores" } }]
+      - at: "the GPU waits"
+        do: [{ show: { type: card, id: e2, x: 8, y: 4.8, w: 10, tone: red, icon: warning, text: "behind: the GPU waits, you pay" } }]
+      - at: "the slowest one sets the pace"
+        do: [{ show: { type: chip, id: f2, x: 8, y: 5.9, tone: brass, text: "the slowest stage sets the pace" } }]
+
+  - chapter: "Do the arithmetic"
+    voice: "Numbers, slowly."
+    say: "Do the arithmetic first. A photo has a hundred and ten kilobytes, and reading, decoding and resizing it takes eight milliseconds of one core. Storage could deliver nine thousand one hundred photos a second. Reads in flight, six thousand four hundred. The GPUs want three thousand two hundred. But decoding needs twenty five point six cores, and there are sixteen, so it delivers two thousand. Decoding sets the pace, leaving GPUs idle a third of the time."
+    beats:
+      - at: "Do the arithmetic first"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "do the arithmetic", size: 52 } }
+          - { show: { type: chip, id: a3, x: 8, y: 2.2, tone: dim, text: "110 KB, 8 ms of a core each" } }
+      - at: "nine thousand one hundred"
+        do: [{ show: { type: bar, id: b3, x: 6.4, y: 3.0, w: 10, value: 1, format: count, max: 9100, tone: sea, label: "storage limit (images/s)" } }]
+      - at: "six thousand four hundred"
+        do: [{ show: { type: bar, id: c3, x: 6.4, y: 3.7, w: 10, value: 0.703297, format: count, max: 9100, tone: sea, label: "reads in flight" } }]
+      - at: "The GPUs want"
+        do: [{ show: { type: bar, id: d3, x: 6.4, y: 4.4, w: 10, value: 0.351648, format: count, max: 9100, tone: dim, label: "GPUs" } }]
+      - at: "it delivers two thousand"
+        do: [{ show: { type: bar, id: e3, x: 6.4, y: 5.1, w: 10, value: 0.21978, format: count, max: 9100, tone: red, label: "decoding on 16 cores" } }]
+      - at: "Decoding sets the pace"
+        do: [{ show: { type: chip, id: f3, x: 8, y: 6.1, tone: red, text: "decoding sets the pace: 62% busy" } }]
+
+  - chapter: "Fake data"
+    voice: "Practical. One test, one log line."
+    say: "Confirm it with fake data. Create one batch of random numbers on the GPU, and train on it again and again: that's the speed with no input pipeline. If fake data is much faster, the pipeline is the limit. If both are equal, look at the model, the precision, or the exchange between GPUs. Then log, on every step, the time spent waiting for the next batch. It should be close to zero."
+    beats:
+      - at: "Confirm it with fake data"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "fake data", size: 52 } }
+          - { show: { type: card, id: a4, x: 8, y: 2.5, w: 10, tone: sea, icon: layers, text: "one random batch, trained on repeat" } }
+      - at: "much faster"
+        do: [{ show: { type: chip, id: b4, x: 4.4, y: 3.7, tone: red, text: "much faster: pipeline" } }]
+      - at: "both are equal"
+        do: [{ show: { type: chip, id: c4, x: 11.6, y: 3.7, tone: brass, text: "equal: model or GPUs" } }]
+      - at: "log, on every step"
+        do: [{ show: { type: card, id: d4, x: 8, y: 4.9, w: 10, tone: sea, icon: chart, text: "log the wait for each batch" } }]
+      - at: "close to zero"
+        do: [{ show: { type: chip, id: e4, x: 8, y: 6.0, tone: sea, text: "healthy: near zero" } }]
+
+  - chapter: "The cures"
+    voice: "Steady. In order of effect."
+    say: "The cures, in order of effect. Do the work once: if every huge photo is resized for training, store the resized version, and decoding falls from eight milliseconds to about two. Pack small files, so millions of round trips become a few large reads. Use about as many workers as free cores, not many more. Prefetch a few finished batches. And move crops and colour changes to the GPU."
+    beats:
+      - at: "in order of effect"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "the cures", size: 52 } }
+      - at: "Do the work once"
+        do: [{ show: { type: point, id: a5, x: 7.4, y: 2.4, w: 10, n: 1, text: "Resize once: 8 ms → 2 ms" } }]
+      - at: "Pack small files"
+        do: [{ show: { type: point, id: b5, x: 7.4, y: 3.1, w: 10, n: 2, text: "Pack small files" } }]
+      - at: "as many workers as free cores"
+        do: [{ show: { type: point, id: c5, x: 7.4, y: 3.8, w: 10, n: 3, text: "Workers ≈ free cores" } }]
+      - at: "Prefetch"
+        do: [{ show: { type: point, id: d5, x: 7.4, y: 4.5, w: 10, n: 4, text: "Prefetch a few batches" } }]
+      - at: "move crops and colour changes"
+        do: [{ show: { type: point, id: e5, x: 7.4, y: 5.2, w: 10, n: 5, text: "Move crops to the GPU" } }]
+
+  - chapter: "What prefetching does"
+    voice: "Numbers, slowly."
+    say: "Loading times vary. Say the GPU needs a hundred milliseconds per batch, and the loader ninety on average, but unevenly. Without prefetching, the GPU is busy only seventy six percent of the time. Eight batches ahead: ninety eight. But a loader needing a hundred and sixty on average reaches sixty one, however much you prefetch. A second worker brings it to ninety eight. Prefetching removes variation; it can't invent capacity."
+    beats:
+      - at: "Loading times vary"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "what prefetching does", size: 52 } }
+          - { show: { type: chip, id: a6, x: 8, y: 2.2, tone: dim, text: "GPU 100 ms, loader 90 uneven" } }
+      - at: "seventy six percent"
+        do: [{ show: { type: bar, id: b6, x: 6.4, y: 3.0, w: 10, value: 0.76, format: percent, tone: brass, label: "GPU busy, no prefetch" } }]
+      - at: "Eight batches ahead"
+        do: [{ show: { type: bar, id: c6, x: 6.4, y: 3.7, w: 10, value: 0.98, format: percent, tone: sea, label: "8 batches ahead" } }]
+      - at: "reaches sixty one"
+        do: [{ show: { type: bar, id: d6, x: 6.4, y: 4.4, w: 10, value: 0.61, format: percent, tone: red, label: "loader 160 ms, 8 ahead" } }]
+      - at: "A second worker"
+        do: [{ show: { type: bar, id: e6, x: 6.4, y: 5.1, w: 10, value: 0.98, format: percent, tone: sea, label: "loader 160 ms, 2 workers" } }]
+      - at: "can't invent capacity"
+        do: [{ show: { type: chip, id: f6, x: 8, y: 6.1, tone: brass, text: "smooths variation, no capacity" } }]
+
+  - chapter: "Shuffle and copy"
+    voice: "Practical, a little sharp."
+    say: "Packed files can't be read in any order cheaply, so shuffle in two steps: shuffle the order of files, then draw from a buffer of, say, ten thousand examples. But a buffer mixes only what it holds. If photos were packed species by species, with forty thousand owls in a row, batches fill with owls. So shuffle once when packing. And send raw eight-bit pictures, converting on the GPU: half the traffic."
+    beats:
+      - at: "shuffle in two steps"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "shuffle and copy", size: 52 } }
+          - { show: { type: chip, id: a7, x: 4.4, y: 2.4, tone: sea, text: "shuffle the files" } }
+      - at: "a buffer of"
+        do: [{ show: { type: chip, id: b7, x: 11.6, y: 2.4, tone: sea, text: "buffer of 10,000" } }]
+      - at: "forty thousand owls"
+        do: [{ show: { type: card, id: c7, x: 8, y: 3.6, w: 10, tone: red, icon: warning, text: "40,000 owls in a row: owl batches" } }]
+      - at: "shuffle once when packing"
+        do: [{ show: { type: chip, id: d7, x: 8, y: 4.7, tone: sea, text: "shuffle once, when packing" } }]
+      - at: "raw eight-bit pictures"
+        do: [{ show: { type: card, id: e7, x: 8, y: 5.8, w: 10, tone: sea, icon: layers, text: "send 8-bit, convert on GPU: ½ traffic" } }]
+
+  - chapter: "Looking at the cheap part"
+    voice: "A short story."
+    say: "Fake data ran at three thousand and fifty a second: the GPUs were fine. Each step waited sixty two percent of its time. But why eleven fifty, not two thousand? A quarter of core time went to an image rights check, one database call per photo, and sixty four workers crowded sixteen cores. Rights went to a daily list, workers to sixteen: nineteen hundred. Then photos were resized once, to three hundred and twenty pixels, and packed into four thousand shuffled files."
+    beats:
+      - at: "Fake data ran"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "looking at the cheap part", size: 52 } }
+          - { show: { type: chip, id: a8, x: 4.4, y: 2.4, tone: sea, text: "fake data: 3,050/s" } }
+      - at: "sixty two percent"
+        do: [{ show: { type: chip, id: b8, x: 11.6, y: 2.4, tone: red, text: "waiting 62% per step" } }]
+      - at: "one database call per photo"
+        do: [{ show: { type: card, id: c8, x: 8, y: 3.5, w: 10.5, tone: red, icon: database, text: "a rights check: 1 call per photo" } }]
+      - at: "sixty four workers"
+        do: [{ show: { type: chip, id: d8, x: 8, y: 4.5, tone: red, text: "64 workers on 16 cores" } }]
+      - at: "nineteen hundred"
+        do: [{ show: { type: bar, id: e8, x: 6.4, y: 5.4, w: 10, value: 0.59375, format: count, max: 3200, tone: brass, label: "images a second, fix by fix" } }]
+      - at: "four thousand shuffled files"
+        do: [{ move: { id: e8, value: 0.9375 } }, { tone: { id: e8, tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So more GPUs would only have waited more. Decoding dropped to two milliseconds, the machine reached three thousand images a second, and an epoch took fifty minutes instead of a hundred and thirty, with the same accuracy. The originals were kept for next year's model. Here's what you learnt. One: do the arithmetic first. Two: test with fake data. Three: log the wait. Four: do the work once. And five: prefetch for variation, add workers for capacity. Now try it: log your wait."
+    beats:
+      - at: "So more GPUs"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Do the arithmetic first" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Test with fake data" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Log the wait" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Do the work once" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Prefetch, then add workers" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: log your wait", tone: sea, w: 8.4, icon: sparkle } }]

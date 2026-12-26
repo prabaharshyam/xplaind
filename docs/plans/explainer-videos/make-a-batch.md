@@ -195,3 +195,31 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - A bar that moves to a later month must not keep an earlier month's label: risk-limits-and-monitoring part 8 and one-control-set part 8 label the change, not one end of it.
 
 **Review notes, not changed:** fairness-testing-in-depth's 36.8% approval is said as "about thirty seven" because the bar shows 37%. risk-limits-and-monitoring's alarm figures were recomputed from the binomial distribution and match the lesson (red at 7: 39%, at 11: 4% and 66%).
+
+**Batch 16.** Ids: `ai-impact-assessments auditing-ai-systems documentation-that-holds-up assessing-ai-vendors serious-incident-reporting dpdp-act-in-depth personal-data-in-models automated-decisions-and-explanations`. Written in the making session on 26 Dec; figures in batch-16-numbers.py.
+
+- Governance and data-law videos say "teaching material, not legal advice" and keep to the lessons' facts as checked on 22 December 2026 (GDPR Articles 22 and 35, AI Act Articles 27, 73 and 86, DPDP dates, CERT-In six hours, EDPB Opinion 28/2024, SCHUFA and Dun & Bradstreet rulings).
+- Percentages with a decimal on a bar use the decimal format with max 100 (automated-decisions-and-explanations part 3: 99.40); a figure said with a decimal but shown on a chip stays on a chip (auditing-ai-systems part 8: 14.6%).
+- Count bars for hours and days (serious-incident-reporting parts 3 and 5) and crore rupees (dpdp-act-in-depth part 7) use exact values on a shared max.
+- Watch the pans: down, right, left after down returns to an earlier screen; auditing-ai-systems part 9 was changed to down.
+- Hooks frame a supposed starting point where the lesson gives none ("Suppose one tick at sign up", "Someone on the team says"), never a new figure.
+
+**Review notes, not changed:** auditing-ai-systems says "about six hundred" for 584 (the lesson's own rounding). automated-decisions-and-explanations says nineteen percent for 212 of 1,140 (18.6%, as the lesson). assessing-ai-vendors' retention bar shows months, so 30 days shows as 1.
+
+**Batch 17.** Ids: `optimisers-in-depth learning-rate-and-batch-size signal-flow-and-initialisation debugging-training-runs boosting-objective-maths histogram-boosting-internals categories-and-missing-values-in-boosting boosting-custom-objectives`. Written in the making session on 26 Dec; figures in batch-17-numbers.py.
+
+- Machine-learning videos say formulas in words and show them on cards ("g = p − y", "factor = √(n × variance ÷ 2)"); a superscript minus does not render in chips, so chips avoid it ("layer 20: almost 0").
+- `dots` needs `w`, `cols` and `groups: [{ n, tone }]`; `node` takes no `w` and wants an icon; lottie size is at least 1.
+- Steps, rows and minutes are count bars on a shared max; small decimals (gains, factors, NDCG changes, learning rates in 10,000ths) are decimal bars whose max is chosen so value × max prints the lesson's figure.
+- A number that moves through several fixes is one bar moved step by step (histogram-boosting-internals part 8: 95 → 84 → 55 → 31 → 20 minutes).
+
+**Review notes, not changed:** optimisers-in-depth shows the uncorrected first Adam step as 3.20 (exactly 3.16; the lesson says 3.2). learning-rate-and-batch-size says "about eight thousand" for 8,192 and "about four thousand" for a critical batch of 4,096. categories-and-missing-values-in-boosting says "over five hundred trillion" for 2^49 − 1 = 562,949,953,421,311.
+
+**Batch 18.** Ids: `data-parallel-training-in-depth training-memory-in-depth input-pipelines-and-gpu-use fault-tolerant-training two-tower-retrieval-in-depth ranking-models-in-depth learning-from-biased-clicks exploration-and-feedback-loops`. Written in the making session on 26 Dec; figures in batch-18-numbers.py.
+
+- Tiny percentages (0.1% against 0.9%, 1.9% against 14.3%) need a small bar max, or the bars are invisible: ranking-models-in-depth uses max 2 and max 20.
+- Two cues that overlap ("from fourteen percent to five", "falls from fourteen") fire in the wrong order; pick cues that do not share words.
+- Prices are illustrations and say so (fault-tolerant-training part 7: "check current prices").
+
+**Review notes, not changed:** input-pipelines-and-gpu-use says nine thousand one hundred for 9,091 (the lesson's figure). two-tower-retrieval-in-depth says "about four hundred times" for 410. fault-tolerant-training's 12 hours for 4,096 GPUs is 12.2.
+
