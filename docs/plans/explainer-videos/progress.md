@@ -150,7 +150,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 18 | input-pipelines-and-gpu-use | uploaded | 237 | kokoro | |
 | 18 | fault-tolerant-training | uploaded | 240 | kokoro | |
 | 18 | two-tower-retrieval-in-depth | uploaded | 238 | kokoro | |
-| 18 | ranking-models-in-depth | voiced | | kokoro | |
+| 18 | ranking-models-in-depth | uploaded | 247 | kokoro | |
 | 18 | learning-from-biased-clicks | voiced | | kokoro | |
 | 18 | exploration-and-feedback-loops | voiced | | kokoro | |
 | 19 | causal-graphs-and-confounding | voiced | | kokoro | |
