@@ -140,12 +140,12 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 17 | optimisers-in-depth | uploaded | 237 | kokoro | |
 | 17 | learning-rate-and-batch-size | uploaded | 228 | kokoro | |
 | 17 | signal-flow-and-initialisation | uploaded | 241 | kokoro | |
-| 17 | debugging-training-runs | voiced | | kokoro | |
-| 17 | boosting-objective-maths | voiced | | kokoro | |
-| 17 | histogram-boosting-internals | voiced | | kokoro | |
-| 17 | categories-and-missing-values-in-boosting | voiced | | kokoro | |
-| 17 | boosting-custom-objectives | voiced | | kokoro | |
-| 18 | data-parallel-training-in-depth | voiced | | kokoro | |
+| 17 | debugging-training-runs | uploaded | 237 | kokoro | |
+| 17 | boosting-objective-maths | uploaded | 222 | kokoro | |
+| 17 | histogram-boosting-internals | uploaded | 233 | kokoro | |
+| 17 | categories-and-missing-values-in-boosting | uploaded | 240 | kokoro | |
+| 17 | boosting-custom-objectives | uploaded | 235 | kokoro | |
+| 18 | data-parallel-training-in-depth | uploaded | 243 | kokoro | |
 | 18 | training-memory-in-depth | voiced | | kokoro | |
 | 18 | input-pipelines-and-gpu-use | voiced | | kokoro | |
 | 18 | fault-tolerant-training | voiced | | kokoro | |
