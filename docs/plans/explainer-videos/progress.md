@@ -114,7 +114,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 13 | extraction-accuracy-in-depth | uploaded | 227 | kokoro | |
 | 13 | safe-ai-steps-in-workflows | uploaded | 223 | kokoro | |
 | 14 | roi-measurement-in-depth | uploaded | 222 | kokoro | |
-| 14 | automation-portfolios | voiced | | kokoro | |
+| 14 | automation-portfolios | uploaded | 221 | kokoro | |
 | 14 | governing-citizen-automations | voiced | | kokoro | |
 | 14 | finding-silent-failures | voiced | | kokoro | |
 | 14 | ai-act-scope-and-roles | voiced | | kokoro | |
