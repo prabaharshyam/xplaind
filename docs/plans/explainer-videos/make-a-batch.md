@@ -239,3 +239,11 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** feature-platform-operations says 183 hours for a year of 30-minute jobs (182.5) and 77 GB (76.8). ml-platform-design says about $860,000 (864,000) and four minutes a month for 99.99% (4.3).
 
+**Batch 22.** Ids: `ai-attack-trees injection-detection-in-depth information-flow-control exfiltration-and-egress attack-success-statistics automated-red-teaming red-team-scope-and-findings guardrail-tuning`. Written in the making session on 26 Dec; figures in batch-22-numbers.py (attack-tree chances, CaMeL's task rates and the layer simulation are used as the lessons give them). ml-style prices in automated-red-teaming are examples.
+
+- The schema caps chip and card text at 32 characters, formulas included: write `s·harm > (1-s)·refusal`, not the full sentence.
+- A cue must match the spoken words exactly: "Good and Turing's" does not match the cue "Good and Turing" (automated-red-teaming).
+- Small rates such as 2.7% or 0.7% go in `decimal` bars with max 10 or 100 and "(%)" in the label, or the bar rounds them to whole percent.
+
+**Review notes, not changed:** guardrail-tuning says three independent layers miss 0.1% (0.11³ is 0.13%; the lesson's simulation) and about $13,000 a month (13,667). red-team-scope-and-findings derives "in nine days" from two weeks minus day five.
+
