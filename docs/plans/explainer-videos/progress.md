@@ -136,10 +136,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 16 | serious-incident-reporting | uploaded | 242 | kokoro | |
 | 16 | dpdp-act-in-depth | uploaded | 246 | kokoro | |
 | 16 | personal-data-in-models | uploaded | 235 | kokoro | |
-| 16 | automated-decisions-and-explanations | voiced | | kokoro | |
-| 17 | optimisers-in-depth | voiced | | kokoro | |
-| 17 | learning-rate-and-batch-size | voiced | | kokoro | |
-| 17 | signal-flow-and-initialisation | voiced | | kokoro | |
+| 16 | automated-decisions-and-explanations | uploaded | 236 | kokoro | |
+| 17 | optimisers-in-depth | uploaded | 237 | kokoro | |
+| 17 | learning-rate-and-batch-size | uploaded | 228 | kokoro | |
+| 17 | signal-flow-and-initialisation | uploaded | 241 | kokoro | |
 | 17 | debugging-training-runs | voiced | | kokoro | |
 | 17 | boosting-objective-maths | voiced | | kokoro | |
 | 17 | histogram-boosting-internals | voiced | | kokoro | |
