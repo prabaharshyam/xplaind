@@ -170,3 +170,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 20 | drift-in-text-and-embeddings | voiced | | kokoro | |
 | 20 | estimating-quality-without-labels | voiced | | kokoro | |
 | 20 | monitoring-alerts-that-hold | voiced | | kokoro | |
+| 21 | point-in-time-features | voiced | | kokoro | |
+| 21 | online-offline-consistency | voiced | | kokoro | |
+| 21 | streaming-features | voiced | | kokoro | |
+| 21 | feature-platform-operations | voiced | | kokoro | |
+| 21 | gpu-autoscaling-in-depth | voiced | | kokoro | |
+| 21 | gpu-sharing-and-scheduling | voiced | | kokoro | |
+| 21 | ml-finops | voiced | | kokoro | |
+| 21 | ml-platform-design | voiced | | kokoro | |
