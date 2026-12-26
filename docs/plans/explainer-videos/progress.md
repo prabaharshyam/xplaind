@@ -15,33 +15,117 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 2 | retrieval-scoring-internals | uploaded | 257 | openai-marin | NDA card moved clear of the vector label |
-| 2 | embedding-models-in-depth | uploaded | 250 | openai-marin | right-passage arrow shortened so its label clears "question" |
-| 2 | rerankers-in-depth | uploaded | 239 | openai-marin | teacher leaves a beat before the bars arrive |
-| 2 | index-freshness-and-versioning | uploaded | 238 | openai-marin | |
-| 2 | retrieval-evaluation-in-depth | uploaded | 238 | openai-marin | |
-| 2 | llm-inference-performance | uploaded | 244 | openai-marin | |
-| 2 | quantisation-in-depth | uploaded | 246 | openai-marin | |
-| 2 | serving-capacity-planning | uploaded | 232 | openai-marin | |
-| 2 | self-hosting-economics | uploaded | 234 | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
-| 3 | preference-tuning | uploaded | 245 | openai-marin | |
-| 3 | fine-tuning-data-quality | uploaded | 239 | openai-marin | |
-| 3 | distillation-in-depth | uploaded | 244 | openai-marin | |
-| 3 | reasoning-model-training | uploaded | 237 | openai-marin | |
-| 3 | attention-mechanics | uploaded | 251 | openai-marin | |
-| 3 | transformer-block-in-depth | uploaded | 244 | openai-marin | |
-| 3 | tokenisation-in-depth | uploaded | 248 | openai-marin | |
-| 3 | long-context-in-depth | uploaded | 223 | kokoro | first free-voiced lesson; about 3 dB quieter than Marin |
+| 2 | retrieval-scoring-internals | live | 257 | openai-marin | NDA card moved clear of the vector label |
+| 2 | embedding-models-in-depth | live | 250 | openai-marin | right-passage arrow shortened so its label clears "question" |
+| 2 | rerankers-in-depth | live | 239 | openai-marin | teacher leaves a beat before the bars arrive |
+| 2 | index-freshness-and-versioning | live | 238 | openai-marin | |
+| 2 | retrieval-evaluation-in-depth | live | 238 | openai-marin | |
+| 2 | llm-inference-performance | live | 244 | openai-marin | |
+| 2 | quantisation-in-depth | live | 246 | openai-marin | |
+| 2 | serving-capacity-planning | live | 232 | openai-marin | |
+| 2 | self-hosting-economics | live | 234 | openai-marin | "always at least 2 GPUs" moved under the own-GPU line |
+| 3 | preference-tuning | live | 245 | openai-marin | |
+| 3 | fine-tuning-data-quality | live | 239 | openai-marin | |
+| 3 | distillation-in-depth | live | 244 | openai-marin | |
+| 3 | reasoning-model-training | live | 237 | openai-marin | |
+| 3 | attention-mechanics | live | 251 | openai-marin | |
+| 3 | transformer-block-in-depth | live | 244 | openai-marin | |
+| 3 | tokenisation-in-depth | live | 248 | openai-marin | |
+| 3 | long-context-in-depth | live | 223 | kokoro | first free-voiced lesson; about 3 dB quieter than Marin |
 
 **25 Dec, 00:10 UTC:** the script session had not pushed batch 4 for over two hours and its parent chat had ended, so batch 4's eight scripts were written here (docs/plans/explainer-videos/batch-4-numbers.py holds every figure). All eight use the free voice.
 
 | Batch | Lesson | State | Seconds | Voice | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 4 | llm-gateway-routing | voiced | | kokoro | |
-| 4 | multi-tenant-llm-platforms | voiced | | kokoro | |
-| 4 | llm-observability-in-depth | voiced | | kokoro | daily pass rates simulated, labelled so |
-| 4 | llm-incident-response | voiced | | kokoro | |
-| 4 | ai-system-architecture | voiced | | kokoro | |
-| 4 | agent-workflows-durable | voiced | | kokoro | |
-| 4 | ai-security-architecture | voiced | | kokoro | |
-| 4 | ai-release-engineering | voiced | | kokoro | |
+| 4 | llm-gateway-routing | live | 218 | kokoro | |
+| 4 | multi-tenant-llm-platforms | live | 227 | kokoro | |
+| 4 | llm-observability-in-depth | live | 224 | kokoro | daily pass rates simulated, labelled so |
+| 4 | llm-incident-response | live | 231 | kokoro | |
+| 4 | ai-system-architecture | live | 226 | kokoro | |
+| 4 | agent-workflows-durable | live | 239 | kokoro | |
+| 4 | ai-security-architecture | live | 236 | kokoro | |
+| 4 | ai-release-engineering | live | 235 | kokoro | |
+| 5 | ai-unit-economics | live | 222 | kokoro | |
+| 5 | capacity-and-pricing-plans | live | 224 | kokoro | |
+| 5 | ai-spend-forecasting | live | 224 | kokoro | |
+| 5 | process-mining-for-discovery | live | 228 | kokoro | |
+| 5 | value-models-with-ranges | live | 224 | kokoro | |
+| 5 | estimating-uncertain-work | live | 217 | kokoro | |
+| 5 | statistical-acceptance-tests | live | 226 | kokoro | |
+| 6 | change-data-capture-in-depth | live | 225 | kokoro | |
+| 6 | acting-as-the-user-across-systems | live | 223 | kokoro | |
+| 6 | legacy-system-integration | live | 224 | kokoro | |
+| 6 | testing-and-cutover | live | 223 | kokoro | |
+| 6 | customer-cloud-architectures | live | 221 | kokoro | |
+| 6 | air-gapped-releases | live | 221 | kokoro | |
+| 6 | one-codebase-many-customers | live | 224 | kokoro | |
+| 6 | supporting-systems-you-cannot-see | live | 219 | kokoro | |
+| 7 | golden-sets-with-experts | live | 226 | kokoro | |
+| 7 | weekly-error-analysis | live | 224 | kokoro | |
+| 7 | customer-incidents-in-depth | live | 219 | kokoro | |
+| 7 | adoption-and-renewal | live | 217 | kokoro | |
+| 7 | ai-metric-trees | live | 222 | kokoro | |
+| 7 | cost-of-errors-and-thresholds | live | 217 | kokoro | |
+| 7 | measuring-trust-and-reliance | live | 228 | kokoro | |
+| 8 | writing-eval-first-specs | live | 221 | kokoro | |
+| 8 | rubrics-and-error-taxonomies | live | 230 | kokoro | |
+| 8 | quality-bars-and-launch-thresholds | live | 223 | kokoro | |
+| 8 | choosing-models-as-a-pm | live | 220 | kokoro | |
+| 8 | vendor-and-model-lock-in | live | 219 | kokoro | |
+| 8 | build-or-buy-as-staged-bets | live | 223 | kokoro | |
+| 8 | roadmaps-when-models-change | live | 231 | kokoro | |
+| 9 | confidence-and-citations-in-depth | live | 226 | kokoro | |
+| 9 | correction-and-undo | live | 229 | kokoro | |
+| 9 | waiting-and-streaming | live | 216 | kokoro | |
+| 9 | delegating-to-agents | live | 226 | kokoro | |
+| 9 | ai-launch-reviews | live | 219 | kokoro | |
+| 9 | staged-launches | live | 232 | kokoro | |
+| 9 | post-launch-quality-loop | live | 230 | kokoro | |
+| 10 | agent-reliability-maths | live | 232 | kokoro | |
+| 10 | plan-graphs-and-search | live | 229 | kokoro | |
+| 10 | verifiers-and-self-correction | live | 232 | kokoro | |
+| 10 | agent-stopping-and-escalation | live | 231 | kokoro | |
+| 10 | tool-selection-at-scale | live | 226 | kokoro | |
+| 10 | tool-contracts | live | 231 | kokoro | |
+| 10 | code-as-tool-caller | live | 231 | kokoro | |
+| 10 | mcp-in-production | live | 232 | kokoro | |
+| 11 | memory-recall-scoring | live | 234 | kokoro | |
+| 11 | memory-extraction-updates | live | 228 | kokoro | |
+| 11 | context-compaction-in-depth | live | 239 | kokoro | |
+| 11 | memory-evaluation | live | 231 | kokoro | |
+| 11 | agent-run-statistics | live | 229 | kokoro | |
+| 11 | agent-test-environments | live | 233 | kokoro | |
+| 11 | failure-attribution | live | 227 | kokoro | |
+| 11 | simulated-users-in-depth | live | 233 | kokoro | |
+| 12 | when-more-agents-help | live | 235 | kokoro | |
+| 12 | shared-state-for-agents | live | 226 | kokoro | |
+| 12 | agent-voting-and-debate | live | 230 | kokoro | |
+| 12 | agents-across-organisations | live | 237 | kokoro | |
+| 12 | workflow-states-and-patterns | live | 223 | kokoro | |
+| 12 | idempotency-in-depth | live | 227 | kokoro | |
+| 12 | recovery-and-reconciliation | live | 225 | kokoro | |
+| 12 | changing-live-workflows | live | 228 | kokoro | |
+| 13 | rate-limits-and-backfills | live | 227 | kokoro | |
+| 13 | webhooks-in-production | live | 222 | kokoro | |
+| 13 | matching-and-master-records | live | 228 | kokoro | |
+| 13 | running-n8n-at-scale | live | 224 | kokoro | |
+| 13 | rules-model-or-agent | live | 227 | kokoro | |
+| 13 | confidence-and-review-queues | live | 226 | kokoro | |
+| 13 | extraction-accuracy-in-depth | live | 227 | kokoro | |
+| 13 | safe-ai-steps-in-workflows | live | 223 | kokoro | |
+| 14 | roi-measurement-in-depth | live | 222 | kokoro | |
+| 14 | automation-portfolios | live | 221 | kokoro | |
+| 14 | governing-citizen-automations | live | 226 | kokoro | |
+| 14 | finding-silent-failures | live | 228 | kokoro | |
+| 14 | ai-act-scope-and-roles | live | 229 | kokoro | |
+| 14 | ai-act-risk-classes | live | 242 | kokoro | |
+| 14 | ai-act-high-risk-duties | live | 238 | kokoro | |
+| 14 | ai-act-general-purpose-and-transparency | live | 241 | kokoro | |
+| 15 | iso-42001-in-depth | voiced | | kokoro | |
+| 15 | nist-ai-rmf-in-practice | voiced | | kokoro | |
+| 15 | one-control-set | voiced | | kokoro | |
+| 15 | ai-inventory-and-tiering | voiced | | kokoro | |
+| 15 | model-risk-management-in-depth | voiced | | kokoro | |
+| 15 | independent-validation | voiced | | kokoro | |
+| 15 | fairness-testing-in-depth | voiced | | kokoro | |
+| 15 | risk-limits-and-monitoring | voiced | | kokoro | |

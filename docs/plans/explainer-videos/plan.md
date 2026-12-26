@@ -9,11 +9,21 @@ One session writes the scripts in the plan's order and another voices, renders a
 | Batch | Scripts |
 | --- | --- |
 | 1 | live |
-| 2 | uploaded |
-| 3 | uploaded, the last one voiced |
-| 4 | written and voiced by the making session |
-| 5 | being written by the script session (25 Dec, 04:20 UTC) |
-| 6 | next for the script session |
+| 2 | live (25 Dec) |
+| 3 | live (25 Dec) |
+| 4 | live (26 Dec) |
+| 5 | live (26 Dec) |
+| 6 | live (26 Dec) |
+| 7 | live (26 Dec) |
+| 8 | live (26 Dec) |
+| 9 | live (26 Dec) |
+| 10 | live (26 Dec) |
+| 11 | live (26 Dec) |
+| 12 | live (26 Dec) |
+| 13 | live (26 Dec) |
+| 14 | live (26 Dec) |
+| 15 | written in the making session (26 Dec); rendering |
+| 16 | next to write |
 
 progress.md has the state of each video.
 
