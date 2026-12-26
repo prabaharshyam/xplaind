@@ -134,7 +134,7 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 16 | documentation-that-holds-up | uploaded | 229 | kokoro | |
 | 16 | assessing-ai-vendors | uploaded | 233 | kokoro | |
 | 16 | serious-incident-reporting | uploaded | 242 | kokoro | |
-| 16 | dpdp-act-in-depth | voiced | | kokoro | |
+| 16 | dpdp-act-in-depth | uploaded | 246 | kokoro | |
 | 16 | personal-data-in-models | voiced | | kokoro | |
 | 16 | automated-decisions-and-explanations | voiced | | kokoro | |
 | 17 | optimisers-in-depth | voiced | | kokoro | |
