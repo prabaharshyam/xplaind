@@ -129,9 +129,9 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 15 | independent-validation | uploaded | 229 | kokoro | |
 | 15 | fairness-testing-in-depth | uploaded | 235 | kokoro | |
 | 15 | risk-limits-and-monitoring | uploaded | 237 | kokoro | |
-| 16 | ai-impact-assessments | voiced | | kokoro | |
-| 16 | auditing-ai-systems | voiced | | kokoro | |
-| 16 | documentation-that-holds-up | voiced | | kokoro | |
+| 16 | ai-impact-assessments | uploaded | 234 | kokoro | |
+| 16 | auditing-ai-systems | uploaded | 231 | kokoro | |
+| 16 | documentation-that-holds-up | uploaded | 229 | kokoro | |
 | 16 | assessing-ai-vendors | voiced | | kokoro | |
 | 16 | serious-incident-reporting | voiced | | kokoro | |
 | 16 | dpdp-act-in-depth | voiced | | kokoro | |
