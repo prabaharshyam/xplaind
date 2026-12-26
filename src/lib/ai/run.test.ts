@@ -120,6 +120,19 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     }
   });
 
+  it("logs why the AI service refused a call, without the learner's text (CO-7)", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: "ok", error: null });
+    const err = Object.assign(new Error("400 credit balance is too low"), { status: 400, requestID: "req_1" });
+    create.mockRejectedValueOnce(Object.setPrototypeOf(err, AnthropicFake.APIError.prototype));
+    const res = (await runAi({ ...req, messages: [{ role: "user", content: "my private answer" }] })) as Response;
+    expect(res.status).toBe(502);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0][0]).toMatch(/kind=tutor .*status=400 request=req_1 400 credit balance is too low/);
+    expect(log.mock.calls[0][0]).not.toContain("my private answer");
+    log.mockRestore();
+  });
+
   it("stops a Pro learner whose 30-day AI allowance is used up, before any money is spent (PAY-13)", async () => {
     allowanceUsed = true;
     const res = (await runAi({ ...req, caller: { guest: false, id: "u1", tier: "pro" } })) as Response;
