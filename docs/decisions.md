@@ -1561,3 +1561,7 @@ The OpenAI credit ran out on 24 Dec. The free voice chosen is Kokoro-82M (Apache
 ## 2026-12-26: Eleven expert video batches go live in one merge (VID-1)
 
 Batches 4 to 14 (84 videos) were checked one by one (a still per part, then a frame-by-frame look and a loudness check on the render) and held on the work branch until this merge, so main builds once for all of them instead of eleven times. All 84 use the free Kokoro voice and are marked kokoro in progress.md for a later Marin re-voice. From batch 9 the scripts were written in the making session itself, each batch with a numbers script that recomputes every figure from its lesson; where a figure on screen had to round (a count bar, a whole percent), the narration says "about". The EU AI Act and governance videos say they are teaching material, not legal advice, and use only the lessons' own facts.
+
+## 2026-12-26: Three more expert video batches go live in one merge (VID-1)
+
+Batches 15 to 17 (24 videos: AI management systems and model risk, AI governance in practice and data protection, training dynamics and gradient boosting internals) went live together, 129 of 182 expert lessons now. Same checks as before: a still per part before voicing, a frame-by-frame look and a loudness check after rendering. All use the free Kokoro voice and are marked kokoro in progress.md. One merge keeps main to one production build for all three batches.
