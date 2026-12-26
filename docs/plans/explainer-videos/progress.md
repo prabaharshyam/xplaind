@@ -151,13 +151,13 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 18 | fault-tolerant-training | uploaded | 240 | kokoro | |
 | 18 | two-tower-retrieval-in-depth | uploaded | 238 | kokoro | |
 | 18 | ranking-models-in-depth | uploaded | 247 | kokoro | |
-| 18 | learning-from-biased-clicks | voiced | | kokoro | |
-| 18 | exploration-and-feedback-loops | voiced | | kokoro | |
-| 19 | causal-graphs-and-confounding | voiced | | kokoro | |
-| 19 | propensity-weighting-in-depth | voiced | | kokoro | |
-| 19 | natural-experiments | voiced | | kokoro | |
-| 19 | uplift-modelling | voiced | | kokoro | |
-| 19 | experiments-with-interference | voiced | | kokoro | |
+| 18 | learning-from-biased-clicks | uploaded | 233 | kokoro | |
+| 18 | exploration-and-feedback-loops | uploaded | 241 | kokoro | |
+| 19 | causal-graphs-and-confounding | uploaded | 232 | kokoro | |
+| 19 | propensity-weighting-in-depth | uploaded | 230 | kokoro | |
+| 19 | natural-experiments | uploaded | 232 | kokoro | |
+| 19 | uplift-modelling | uploaded | 230 | kokoro | |
+| 19 | experiments-with-interference | uploaded | 224 | kokoro | |
 | 19 | probabilistic-forecasting | voiced | | kokoro | |
 | 19 | global-forecasting-models | voiced | | kokoro | |
 | 19 | hierarchies-and-slow-sellers | voiced | | kokoro | |
