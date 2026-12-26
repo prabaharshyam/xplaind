@@ -115,12 +115,12 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 13 | safe-ai-steps-in-workflows | uploaded | 223 | kokoro | |
 | 14 | roi-measurement-in-depth | uploaded | 222 | kokoro | |
 | 14 | automation-portfolios | uploaded | 221 | kokoro | |
-| 14 | governing-citizen-automations | voiced | | kokoro | |
-| 14 | finding-silent-failures | voiced | | kokoro | |
-| 14 | ai-act-scope-and-roles | voiced | | kokoro | |
-| 14 | ai-act-risk-classes | voiced | | kokoro | |
-| 14 | ai-act-high-risk-duties | voiced | | kokoro | |
-| 14 | ai-act-general-purpose-and-transparency | voiced | | kokoro | |
+| 14 | governing-citizen-automations | uploaded | 226 | kokoro | |
+| 14 | finding-silent-failures | uploaded | 228 | kokoro | |
+| 14 | ai-act-scope-and-roles | uploaded | 229 | kokoro | |
+| 14 | ai-act-risk-classes | uploaded | 242 | kokoro | |
+| 14 | ai-act-high-risk-duties | uploaded | 238 | kokoro | |
+| 14 | ai-act-general-purpose-and-transparency | uploaded | 241 | kokoro | |
 | 15 | iso-42001-in-depth | voiced | | kokoro | |
 | 15 | nist-ai-rmf-in-practice | voiced | | kokoro | |
 | 15 | one-control-set | voiced | | kokoro | |
