@@ -1,0 +1,199 @@
+id: debugging-training-runs
+title: "61% on 200 beetles, 85% published, and not one error message."
+summary: "A museum's beetle classifier lags a published model by 24 points and shows no errors. See why training bugs hide, the first-loss test, memorising one batch, scrambling the labels, what to log on every run, how to read a loss curve, how to find the first bad batch, and the three silent bugs the museum found."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/debugging-training-runs.mdx: first loss ln C: 2.30 for 10 classes, 5.30 for 200, 10.4 for 32,000; 2%
+# positives: 0.098 against 0.693, bias ln(0.02/0.98) = -3.9; one batch of 32; update ratio about 0.001 (0.1 too large, 0.000001 hardly
+# moving); seeds 84.1, 85.0, 84.4 against 85.1; museum: 61% against 85%, first loss 5.31, one batch stuck at 0.9, 5 of 32 photos black,
+# then 0.01 and 74%; early layers 0.000002 against 0.003, unfrozen 83%; scrambled labels 4% against 0.5%; split by specimen 80%.
+scenes:
+  - chapter: "No error message"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A museum trains a network to sort photos of two hundred kinds of beetle. It reaches sixty one percent accuracy. A published model on a similar collection reaches eighty five. There's no crash, no warning, no error message: just a number that's too low. Where would you start? Decide before we go through the checks."
+    beats:
+      - at: "A museum trains"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "no error message", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: search, text: "sorts photos of 200 beetles" } }
+      - at: "sixty one percent"
+        do: [{ show: { type: bar, id: b1, x: 6.4, y: 3.6, w: 10, value: 0.61, format: percent, tone: red, label: "museum model" } }]
+      - at: "reaches eighty five"
+        do: [{ show: { type: bar, id: c1, x: 6.4, y: 4.4, w: 10, value: 0.85, format: percent, tone: sea, label: "published model" } }]
+      - at: "no error message"
+        do: [{ show: { type: chip, id: d1, x: 8, y: 5.3, tone: brass, text: "no crash, no warning" } }]
+      - at: "Where would you start"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.6, size: 1.0, name: curious } }]
+
+  - chapter: "Bugs that adapt"
+    voice: "Clear. Why training bugs hide."
+    say: "A web page with a bug shows an error. A training run with a bug shows a slightly worse number, because the network adapts: to shuffled labels, a doubled normalisation, or a frozen layer, and learns what it can. So debugging starts with a prediction of what you should see. Then go in order: the data as the network sees it, the first loss, one batch, a small model, and only then tuning."
+    beats:
+      - at: "A web page with a bug"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "bugs that adapt", size: 52 } }
+          - { show: { type: chip, id: a2, x: 4.4, y: 2.4, tone: sea, text: "web page: an error" } }
+      - at: "a slightly worse number"
+        do: [{ show: { type: chip, id: b2, x: 11.6, y: 2.4, tone: red, text: "training: a worse number" } }]
+      - at: "the network adapts"
+        do: [{ show: { type: card, id: c2, x: 8, y: 3.4, w: 10, tone: brass, icon: model, text: "it learns around the bug" } }]
+      - at: "starts with a prediction"
+        do: [{ show: { type: chip, id: d2, x: 8, y: 4.4, tone: sea, text: "predict, then look" } }]
+      - at: "the data as the network sees it"
+        do:
+          - { show: { type: chip, id: e2, x: 3.6, y: 5.4, tone: dim, text: "data as seen" } }
+          - { show: { type: chip, id: f2, x: 8, y: 5.4, tone: dim, text: "first loss" } }
+          - { show: { type: chip, id: g2, x: 12.4, y: 5.4, tone: dim, text: "one batch" } }
+      - at: "a small model"
+        do:
+          - { show: { type: chip, id: h2, x: 5.6, y: 6.2, tone: dim, text: "small model" } }
+          - { show: { type: chip, id: i2, x: 10.4, y: 6.2, tone: dim, text: "then tune" } }
+
+  - chapter: "The first loss"
+    voice: "Numbers, slowly."
+    say: "An untrained classifier should be unsure. With balanced classes, its loss is the natural log of the number of classes: two point three for ten, five point three for two hundred, and ten point four for thirty two thousand. Much higher means confident nonsense; much lower, it knows something it shouldn't. For rare events, guess the base rate: with two percent positives, start the output bias at minus three point nine."
+    beats:
+      - at: "should be unsure"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "the first loss", size: 52 } }
+          - { show: { type: card, id: a3, x: 8, y: 2.4, w: 10, tone: sea, icon: code, text: "first loss = ln(classes)" } }
+      - at: "two point three for ten"
+        do: [{ show: { type: bar, id: b3, x: 6.4, y: 3.4, w: 10, value: 0.221154, format: decimal, max: 10.4, tone: sea, label: "10 classes" } }]
+      - at: "five point three for two hundred"
+        do: [{ show: { type: bar, id: c3, x: 6.4, y: 4.1, w: 10, value: 0.509615, format: decimal, max: 10.4, tone: sea, label: "200 classes" } }]
+      - at: "ten point four"
+        do: [{ show: { type: bar, id: d3, x: 6.4, y: 4.8, w: 10, value: 1, format: decimal, max: 10.4, tone: sea, label: "32,000 classes" } }]
+      - at: "confident nonsense"
+        do:
+          - { show: { type: chip, id: e3, x: 4.4, y: 5.7, tone: red, text: "higher: confident nonsense" } }
+          - { show: { type: chip, id: f3, x: 11.6, y: 5.7, tone: red, text: "lower: knows too much" } }
+      - at: "minus three point nine"
+        do: [{ show: { type: chip, id: g3, x: 8, y: 6.5, tone: brass, text: "2% positives: bias −3.9" } }]
+
+  - chapter: "Two quick tests"
+    voice: "Practical. Minutes, not days."
+    say: "Next, memorise one batch. Take thirty two examples, switch off augmentation and regularisation, and train on them alone. The loss should approach zero within a few hundred steps. If not, look for a wrong label mapping, softmax applied twice, a layer missing from the optimiser, or a reshape that mixes examples. Then scramble the labels: validation must stay at guessing level, or the same item sits in both splits."
+    beats:
+      - at: "memorise one batch"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "two quick tests", size: 52 } }
+          - { show: { type: card, id: a4, x: 8, y: 2.4, w: 10, tone: sea, icon: layers, text: "one batch of 32: loss → near 0" } }
+      - at: "a wrong label mapping"
+        do:
+          - { show: { type: chip, id: b4, x: 4.4, y: 3.5, tone: red, text: "wrong label mapping" } }
+          - { show: { type: chip, id: c4, x: 11.6, y: 3.5, tone: red, text: "softmax twice" } }
+      - at: "missing from the optimiser"
+        do:
+          - { show: { type: chip, id: d4, x: 4.4, y: 4.3, tone: red, text: "layer not optimised" } }
+          - { show: { type: chip, id: e4, x: 11.6, y: 4.3, tone: red, text: "reshape mixes rows" } }
+      - at: "scramble the labels"
+        do: [{ show: { type: card, id: f4, x: 8, y: 5.4, w: 10, tone: brass, icon: search, text: "scrambled labels: guessing level?" } }]
+      - at: "in both splits"
+        do: [{ show: { type: chip, id: g4, x: 8, y: 6.4, tone: red, text: "better? an item in both splits" } }]
+
+  - chapter: "What to log"
+    voice: "Steady. One signal deserves more attention."
+    say: "On every run, log five things. Training and validation loss. Gradient size, whole and per layer. The learning rate as really applied. Examples per second. And the update ratio: the step size divided by the weight size, per layer. Healthy is about a thousandth; a tenth is too large, and a millionth is hardly moving. It's the most useful signal and the least used, because it says whether a layer learns."
+    beats:
+      - at: "log five things"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "what to log", size: 52 } }
+      - at: "Training and validation loss"
+        do: [{ show: { type: point, id: a5, x: 7.4, y: 2.3, w: 10, n: 1, text: "Loss, training and validation" } }]
+      - at: "Gradient size"
+        do: [{ show: { type: point, id: b5, x: 7.4, y: 3.0, w: 10, n: 2, text: "Gradient size, per layer" } }]
+      - at: "as really applied"
+        do: [{ show: { type: point, id: c5, x: 7.4, y: 3.7, w: 10, n: 3, text: "Learning rate, as applied" } }]
+      - at: "Examples per second"
+        do: [{ show: { type: point, id: d5, x: 7.4, y: 4.4, w: 10, n: 4, text: "Examples per second" } }]
+      - at: "the update ratio"
+        do: [{ show: { type: point, id: e5, x: 7.4, y: 5.1, w: 10, n: 5, text: "Update ratio: step ÷ weight" } }]
+      - at: "about a thousandth"
+        do:
+          - { show: { type: chip, id: f5, x: 3.6, y: 6.1, tone: red, text: "0.1: too big" } }
+          - { show: { type: chip, id: g5, x: 8, y: 6.1, tone: sea, text: "0.001: healthy" } }
+          - { show: { type: chip, id: h5, x: 12.4, y: 6.1, tone: red, text: "0.000001: stuck" } }
+
+  - chapter: "Reading the curve"
+    voice: "Practical. Five shapes."
+    say: "Then read the curve. Flat from the start: no signal, no gradient or no updates, and the other logs say which. Falls, then flat but far too high: a learning rate too large to settle, or a model too small. A sawtooth the length of an epoch: the data isn't shuffled. A sudden jump, then recovery: a bad batch, or a resume that lost state. And validation better than training is often harmless."
+    beats:
+      - at: "read the curve"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "reading the curve", size: 52 } }
+      - at: "Flat from the start"
+        do: [{ show: { type: card, id: a6, x: 8, y: 2.4, w: 11, tone: red, icon: chart, text: "flat from the start: no signal" } }]
+      - at: "Falls, then flat"
+        do: [{ show: { type: card, id: b6, x: 8, y: 3.4, w: 11, tone: brass, icon: chart, text: "falls, then too high: rate or size" } }]
+      - at: "A sawtooth"
+        do: [{ show: { type: card, id: c6, x: 8, y: 4.4, w: 11, tone: brass, icon: chart, text: "epoch-long sawtooth: not shuffled" } }]
+      - at: "A sudden jump"
+        do: [{ show: { type: card, id: d6, x: 8, y: 5.4, w: 11, tone: brass, icon: chart, text: "a jump: bad batch, lost state" } }]
+      - at: "often harmless"
+        do: [{ show: { type: chip, id: e6, x: 8, y: 6.4, tone: sea, text: "val beats train: often fine" } }]
+
+  - chapter: "Bad batches and noise"
+    voice: "Steady. Two habits."
+    say: "A NaN spreads, so by the time you see it, every weight is broken. Check every step that the loss and gradients are finite; if not, skip the update and save the batch. Log each batch's identity and seed, then replay it layer by layer. And mind the noise: run the baseline with several seeds first. If it scores eighty four point one, eighty five and eighty four point four, a new idea at eighty five point one shows nothing yet."
+    beats:
+      - at: "A NaN spreads"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "bad batches and noise", size: 52 } }
+      - at: "Check every step"
+        do: [{ show: { type: card, id: a7, x: 8, y: 2.4, w: 10.5, tone: sea, icon: check, text: "not finite? skip, save the batch" } }]
+      - at: "Log each batch's identity"
+        do: [{ show: { type: card, id: b7, x: 8, y: 3.4, w: 10.5, tone: sea, icon: search, text: "batch ids + seed: replay it" } }]
+      - at: "several seeds"
+        do: [{ show: { type: chip, id: c7, x: 8, y: 4.4, tone: dim, text: "baseline seeds: 84.1, 85.0, 84.4" } }]
+      - at: "eighty five point one"
+        do: [{ show: { type: card, id: d7, x: 8, y: 5.5, w: 10.5, tone: red, icon: warning, text: "new idea 85.1: shows nothing yet" } }]
+
+  - chapter: "Three silent bugs"
+    voice: "A short story."
+    say: "The museum's first loss was five point three one: fine. But one batch got stuck at zero point nine. Printed after processing, five of thirty two photos were almost black: sixteen-bit scans, clipped to eight bits. Fixed, accuracy rose to seventy four. Then update ratios showed early layers barely moving, frozen by a line left from an old test. Unfrozen, with a lower rate for pretrained layers: eighty three percent."
+    beats:
+      - at: "first loss was five point three one"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "three silent bugs", size: 52 } }
+          - { show: { type: chip, id: a8, x: 8, y: 2.3, tone: sea, text: "first loss 5.31: fine" } }
+      - at: "stuck at zero point nine"
+        do: [{ show: { type: chip, id: b8, x: 8, y: 3.0, tone: red, text: "one batch: stuck at 0.9" } }]
+      - at: "almost black"
+        do: [{ show: { type: card, id: c8, x: 8, y: 3.9, w: 10.5, tone: red, icon: warning, text: "5 of 32 black: 16-bit clipped" } }]
+      - at: "rose to seventy four"
+        do: [{ show: { type: bar, id: d8, x: 6.4, y: 4.9, w: 10, value: 0.74, format: percent, tone: brass, label: "accuracy, fix by fix" } }]
+      - at: "barely moving"
+        do: [{ show: { type: chip, id: e8, x: 8, y: 5.8, tone: red, text: "early layers: 0.000002" } }]
+      - at: "eighty three percent"
+        do: [{ move: { id: d8, value: 0.83 } }, { tone: { id: d8, tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So start with tests that take minutes. Scrambled labels then gave four percent, where half a percent was expected: some beetles were photographed several times and sat in both splits. Split by specimen, the honest score was eighty percent, the first number the team could trust. Here's what you learnt. One: predict the first loss. Two: memorise one batch. Three: scramble the labels. Four: log update ratios. And five: run several seeds. Now try it: predict your first loss."
+    beats:
+      - at: "So start with tests"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Predict the first loss" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Memorise one batch" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Scramble the labels" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Log update ratios" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Run several seeds" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: predict your first loss", tone: sea, w: 8.4, icon: sparkle } }]
