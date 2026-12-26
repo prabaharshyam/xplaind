@@ -217,6 +217,8 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Batch 18.** Ids: `data-parallel-training-in-depth training-memory-in-depth input-pipelines-and-gpu-use fault-tolerant-training two-tower-retrieval-in-depth ranking-models-in-depth learning-from-biased-clicks exploration-and-feedback-loops`. Written in the making session on 26 Dec; figures in batch-18-numbers.py.
 
+**Batch 19.** Ids: `causal-graphs-and-confounding propensity-weighting-in-depth natural-experiments uplift-modelling experiments-with-interference probabilistic-forecasting global-forecasting-models hierarchies-and-slow-sellers forecasts-in-production`. Written in the making session on 26 Dec; figures in batch-19-numbers.py (global-forecasting-models uses the lesson's table as given; the interference margin of ±1.7 is the lesson's, an exact recompute from its rounded inputs gives 1.8). Negative figures go in chips as a plain hyphen (-0.16), never a superscript minus. Hooks end on more than three words ("Decide before we look at the costs.") so the layout check stays quiet.
+
 - Tiny percentages (0.1% against 0.9%, 1.9% against 14.3%) need a small bar max, or the bars are invisible: ranking-models-in-depth uses max 2 and max 20.
 - Two cues that overlap ("from fourteen percent to five", "falls from fourteen") fire in the wrong order; pick cues that do not share words.
 - Prices are illustrations and say so (fault-tolerant-training part 7: "check current prices").
