@@ -178,3 +178,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 21 | gpu-sharing-and-scheduling | voiced | | kokoro | |
 | 21 | ml-finops | voiced | | kokoro | |
 | 21 | ml-platform-design | voiced | | kokoro | |
+| 22 | ai-attack-trees | voiced | | kokoro | |
+| 22 | injection-detection-in-depth | voiced | | kokoro | |
+| 22 | information-flow-control | voiced | | kokoro | |
+| 22 | exfiltration-and-egress | voiced | | kokoro | |
+| 22 | attack-success-statistics | voiced | | kokoro | |
+| 22 | automated-red-teaming | voiced | | kokoro | |
+| 22 | red-team-scope-and-findings | voiced | | kokoro | |
+| 22 | guardrail-tuning | voiced | | kokoro | |
