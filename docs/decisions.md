@@ -1569,3 +1569,7 @@ Batches 18 and 19 (17 videos: training at scale, recommenders in depth, causal i
 ## 2026-12-26: Three more expert video batches go live in one merge (VID-1)
 
 Batches 15 to 17 (24 videos: AI management systems and model risk, AI governance in practice and data protection, training dynamics and gradient boosting internals) went live together, 129 of 182 expert lessons now. Same checks as before: a still per part before voicing, a frame-by-frame look and a loudness check after rendering. All use the free Kokoro voice and are marked kokoro in progress.md. One merge keeps main to one production build for all three batches.
+
+## 2026-12-26: Expert batches 20 and 21 go live, and every expert lesson is voiced (VID-1)
+
+Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores in depth, GPU platforms and ML FinOps) and the first two of batch 22 (ai-attack-trees, injection-detection-in-depth) went live together, 164 of 182 expert lessons now, all in the free Kokoro voice. The other 18 are voiced and rendering; they go live in one more merge, to keep Vercel builds to one per batch of merges.
