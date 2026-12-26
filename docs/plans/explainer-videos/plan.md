@@ -22,9 +22,9 @@ One session writes the scripts in the plan's order and another voices, renders a
 | 12 | live (26 Dec) |
 | 13 | live (26 Dec) |
 | 14 | live (26 Dec) |
-| 15 | written in the making session (26 Dec); uploaded |
-| 16 | written in the making session (26 Dec); uploaded |
-| 17 | written in the making session (26 Dec); uploaded |
+| 15 | written in the making session (26 Dec); live |
+| 16 | written in the making session (26 Dec); live |
+| 17 | written in the making session (26 Dec); live |
 | 18 | written in the making session (26 Dec); voiced, rendering |
 | 19 | writing (26 Dec) |
 
