@@ -225,3 +225,10 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** input-pipelines-and-gpu-use says nine thousand one hundred for 9,091 (the lesson's figure). two-tower-retrieval-in-depth says "about four hundred times" for 410. fault-tolerant-training's 12 hours for 4,096 GPUs is 12.2.
 
+**Batch 20.** Ids: `model-test-suites model-promotion-gates progressive-model-rollouts retraining-policies drift-tests-in-depth drift-in-text-and-embeddings estimating-quality-without-labels monitoring-alerts-that-hold`. Written in the making session on 26 Dec; figures in batch-20-numbers.py. The rollout sample size (6,340 per arm) uses 95% power, as the lesson does; an 80% power formula gives about 3,800.
+
+- A `percent` bar shows value × 100 whatever its max, so a share like 1.1% needs `decimal` with max 10 and "(%)" in the label (drift-in-text-and-embeddings part 7).
+- Scripts below 600 words: add a sentence from the lesson's failure list rather than padding (drift-in-text, monitoring-alerts).
+
+**Review notes, not changed:** retraining-policies says forty cents for going from 12.6 to 14 days (the lesson's figure; exact is 33 cents) and four hundred and three for daily (402.5). drift-tests-in-depth says half an SD gives 0.24 (the lesson's simulated value; d² is 0.25) and 0.050 for 50 buckets (0.049).
+

@@ -25,8 +25,9 @@ One session writes the scripts in the plan's order and another voices, renders a
 | 15 | written in the making session (26 Dec); live |
 | 16 | written in the making session (26 Dec); live |
 | 17 | written in the making session (26 Dec); live |
-| 18 | written in the making session (26 Dec); voiced, rendering |
+| 18 | written in the making session (26 Dec); uploaded |
 | 19 | written in the making session (26 Dec); voiced, rendering |
+| 20 | written in the making session (26 Dec); voicing |
 
 progress.md has the state of each video.
 
