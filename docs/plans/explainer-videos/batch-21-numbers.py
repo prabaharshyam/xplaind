@@ -18,7 +18,7 @@ print("platform: size", 30e6 * 80 * 8 * 2 * 2 / 1e9, "GB (77 GiB);", "slow with 
       round(365 * .5 / 24 / .25), "days")
 
 # gpu-autoscaling-in-depth
-print("autoscaling: 100/70 =", round(100 / 70, 2), "; four spares over a 16-hour evening =", 4 * 16, "server hours; table values are the lesson's simulation")
+print("autoscaling: 100/70 =", round(100 / 70, 2), "; spares 64 server hours and the policy table are the lesson's simulation output")
 
 # gpu-sharing-and-scheduling
 print("sharing: useful share", round(.78 * .55 * .92 * 100), "%; GPUs back", 31 - 5, "+", 7 - 2, "=", 31 - 5 + 7 - 2)
