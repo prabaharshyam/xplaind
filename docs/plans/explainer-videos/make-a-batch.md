@@ -247,3 +247,10 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 
 **Review notes, not changed:** guardrail-tuning says three independent layers miss 0.1% (0.11³ is 0.13%; the lesson's simulation) and about $13,000 a month (13,667). red-team-scope-and-findings derives "in nine days" from two weeks minus day five.
 
+**Batch 23.** Ids: `model-file-security signing-and-provenance poisoning-and-backdoors-in-depth third-party-model-and-tool-risk membership-inference-in-depth differential-privacy-in-depth memorisation-and-extraction embedding-and-model-theft`. Written in the making session on 26 Dec; figures in batch-23-numbers.py (study results, simulation ranks and audit counts are used as the lessons give them).
+
+- The first beat's cue must fall within the first three words of part 1 (signing-and-provenance first had "software for harbour cranes").
+- When a lesson says "more than half", use a chip, not a bar that would print 50% (embedding-and-model-theft).
+
+**Review notes, not changed:** differential-privacy-in-depth shows the suspicion bar with two decimals (97.00). poisoning-and-backdoors-in-depth is 642 words, near the 650 limit.
+
