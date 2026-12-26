@@ -146,10 +146,10 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 17 | categories-and-missing-values-in-boosting | live | 240 | kokoro | |
 | 17 | boosting-custom-objectives | live | 235 | kokoro | |
 | 18 | data-parallel-training-in-depth | uploaded | 243 | kokoro | |
-| 18 | training-memory-in-depth | voiced | | kokoro | |
-| 18 | input-pipelines-and-gpu-use | voiced | | kokoro | |
-| 18 | fault-tolerant-training | voiced | | kokoro | |
-| 18 | two-tower-retrieval-in-depth | voiced | | kokoro | |
+| 18 | training-memory-in-depth | uploaded | 243 | kokoro | |
+| 18 | input-pipelines-and-gpu-use | uploaded | 237 | kokoro | |
+| 18 | fault-tolerant-training | uploaded | 240 | kokoro | |
+| 18 | two-tower-retrieval-in-depth | uploaded | 238 | kokoro | |
 | 18 | ranking-models-in-depth | voiced | | kokoro | |
 | 18 | learning-from-biased-clicks | voiced | | kokoro | |
 | 18 | exploration-and-feedback-loops | voiced | | kokoro | |
