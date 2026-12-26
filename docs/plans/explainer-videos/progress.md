@@ -162,3 +162,11 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 19 | global-forecasting-models | voiced | | kokoro | |
 | 19 | hierarchies-and-slow-sellers | voiced | | kokoro | |
 | 19 | forecasts-in-production | voiced | | kokoro | |
+| 20 | model-test-suites | voiced | | kokoro | |
+| 20 | model-promotion-gates | voiced | | kokoro | |
+| 20 | progressive-model-rollouts | voiced | | kokoro | |
+| 20 | retraining-policies | voiced | | kokoro | |
+| 20 | drift-tests-in-depth | written | | kokoro | |
+| 20 | drift-in-text-and-embeddings | written | | kokoro | |
+| 20 | estimating-quality-without-labels | written | | kokoro | |
+| 20 | monitoring-alerts-that-hold | written | | kokoro | |
