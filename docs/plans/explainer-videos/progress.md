@@ -162,11 +162,39 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 19 | global-forecasting-models | live | 228 | kokoro | |
 | 19 | hierarchies-and-slow-sellers | live | 231 | kokoro | |
 | 19 | forecasts-in-production | live | 221 | kokoro | |
-| 20 | model-test-suites | voiced | | kokoro | |
-| 20 | model-promotion-gates | voiced | | kokoro | |
-| 20 | progressive-model-rollouts | voiced | | kokoro | |
-| 20 | retraining-policies | voiced | | kokoro | |
-| 20 | drift-tests-in-depth | written | | kokoro | |
-| 20 | drift-in-text-and-embeddings | written | | kokoro | |
-| 20 | estimating-quality-without-labels | written | | kokoro | |
-| 20 | monitoring-alerts-that-hold | written | | kokoro | |
+| 20 | model-test-suites | live | 226 | kokoro | |
+| 20 | model-promotion-gates | live | 229 | kokoro | |
+| 20 | progressive-model-rollouts | live | 226 | kokoro | |
+| 20 | retraining-policies | live | 212 | kokoro | |
+| 20 | drift-tests-in-depth | live | 226 | kokoro | |
+| 20 | drift-in-text-and-embeddings | live | 221 | kokoro | |
+| 20 | estimating-quality-without-labels | live | 222 | kokoro | |
+| 20 | monitoring-alerts-that-hold | live | 214 | kokoro | |
+| 21 | point-in-time-features | live | 220 | kokoro | |
+| 21 | online-offline-consistency | live | 234 | kokoro | |
+| 21 | streaming-features | live | 221 | kokoro | |
+| 21 | feature-platform-operations | live | 217 | kokoro | |
+| 21 | gpu-autoscaling-in-depth | live | 225 | kokoro | |
+| 21 | gpu-sharing-and-scheduling | live | 236 | kokoro | |
+| 21 | ml-finops | live | 228 | kokoro | |
+| 21 | ml-platform-design | live | 220 | kokoro | |
+| 22 | ai-attack-trees | live | 219 | kokoro | |
+| 22 | injection-detection-in-depth | live | 229 | kokoro | |
+| 22 | information-flow-control | live | 230 | kokoro | |
+| 22 | exfiltration-and-egress | live | 226 | kokoro | |
+| 22 | attack-success-statistics | live | 232 | kokoro | |
+| 22 | automated-red-teaming | live | 237 | kokoro | |
+| 22 | red-team-scope-and-findings | live | 225 | kokoro | |
+| 22 | guardrail-tuning | live | 232 | kokoro | |
+| 23 | model-file-security | live | 227 | kokoro | |
+| 23 | signing-and-provenance | live | 220 | kokoro | |
+| 23 | poisoning-and-backdoors-in-depth | live | 239 | kokoro | |
+| 23 | third-party-model-and-tool-risk | live | 224 | kokoro | |
+| 23 | membership-inference-in-depth | live | 229 | kokoro | |
+| 23 | differential-privacy-in-depth | live | 224 | kokoro | |
+| 23 | memorisation-and-extraction | live | 226 | kokoro | |
+| 23 | embedding-and-model-theft | live | 233 | kokoro | |
+| 24 | agent-credentials-in-depth | live | 226 | kokoro | |
+| 24 | sandboxes-in-depth | live | 225 | kokoro | |
+| 24 | detecting-hijacked-agents | live | 228 | kokoro | |
+| 24 | agent-containment-and-forensics | live | 228 | kokoro | |
