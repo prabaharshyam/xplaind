@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { SignInForm as Form } from "@/components/account/signin-form";
 import type { SignUpReason } from "@/lib/browser/account-sync";
 
-const REASON_IDS = ["pdf", "interview", "progress", "practice", "tools", "library"] as const;
+const REASON_IDS = ["pdf", "interview", "progress", "practice", "tools", "library", "pass"] as const;
 type PageReason = (typeof REASON_IDS)[number];
 
 /** AQ-11: the line under the heading says why the visitor came. */
@@ -15,6 +15,7 @@ const SUBLINES: Record<PageReason, string> = {
   practice: "Keep your practice scores.",
   tools: "Try the AI tools.",
   library: "Open the research papers and books.",
+  pass: "Your pass goes on your account. You come straight back to pay.",
 };
 
 /** The sign-in page's heading and form, driven by the address: ?next, ?reason, ?error, ?sent and ?mode. */

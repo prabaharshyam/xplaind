@@ -8,7 +8,7 @@ import { GOOGLE_STATE_COOKIE, parseGoogleIdForm, parseGoogleRedirectForm } from 
 import { GOOGLE_CODE_COOKIE, GOOGLE_TOKEN_URL, googleCodeConfig, readCodeCookie } from "@/lib/account/google-code";
 import { siteUrl } from "@/lib/site";
 import { finishSignIn } from "@/lib/account/finish";
-import { safeNext } from "@/lib/account/http";
+import { arrival, safeNext } from "@/lib/account/http";
 import { accountsEnabled } from "@/lib/supabase/config";
 import { adminClient, userClient } from "@/lib/supabase/server";
 
@@ -33,8 +33,9 @@ export async function POST(request: NextRequest) {
   const { error } = await client.auth.signInWithIdToken({ provider: "google", token: parsed.credential, nonce: parsed.nonce });
   if (error) return back("provider");
 
-  if ((await finishSignIn(client, admin, new Date().toISOString())) !== "ok") return back("adult");
-  return done(NextResponse.redirect(new URL(next, request.url), 303));
+  const result = await finishSignIn(client, admin, new Date().toISOString());
+  if (result === "adult") return back("adult");
+  return done(NextResponse.redirect(new URL(arrival(next, result), request.url), 303));
 }
 
 /**
@@ -75,8 +76,9 @@ export async function GET(request: NextRequest) {
   if (!client || !admin) return back("off");
   const { error } = await client.auth.signInWithIdToken({ provider: "google", token, nonce: saved.nonce });
   if (error) return back("provider");
-  if ((await finishSignIn(client, admin, new Date().toISOString())) !== "ok") return back("adult");
-  const res = NextResponse.redirect(new URL(next, request.url), 303);
+  const result = await finishSignIn(client, admin, new Date().toISOString());
+  if (result === "adult") return back("adult");
+  const res = NextResponse.redirect(new URL(arrival(next, result), request.url), 303);
   res.cookies.set(GOOGLE_CODE_COOKIE, "", { path: "/auth/google", maxAge: 0, secure: true, sameSite: "lax" });
   return res;
 }

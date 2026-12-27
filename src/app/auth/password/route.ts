@@ -2,7 +2,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { parsePasswordForm, signUpHitExistingAccount } from "@/lib/account/auth-forms";
 import { finishSignIn } from "@/lib/account/finish";
-import { ipKey, rateLimit, safeNext } from "@/lib/account/http";
+import { arrival, ipKey, rateLimit, safeNext } from "@/lib/account/http";
 import { accountsEnabled } from "@/lib/supabase/config";
 import { adminClient, userClient } from "@/lib/supabase/server";
 
@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
     // With "Confirm email" on in Supabase, there is no session until the learner opens the email.
     if (!data.session) return back({ sent: "confirm" });
   }
-  if ((await finishSignIn(client, admin)) !== "ok") return back({ error: "adult" });
-  return NextResponse.redirect(new URL(next, request.url), 303);
+  const result = await finishSignIn(client, admin);
+  if (result === "adult") return back({ error: "adult" });
+  return NextResponse.redirect(new URL(arrival(next, result), request.url), 303);
 }

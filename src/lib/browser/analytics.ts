@@ -3,7 +3,8 @@
 // its own servers that changes every day. Nothing is sent until NEXT_PUBLIC_POSTHOG_KEY is set.
 // Returning learners are measured from activity_days for signed-in learners, not from here.
 
-export const ANALYTICS_EVENTS = ["quiz_started", "quiz_completed", "stop_done"] as const;
+// AN-3: with the visit's utm_* tags, these say which campaign brought sign-ups, interviews and passes. Still no identifier.
+export const ANALYTICS_EVENTS = ["quiz_started", "quiz_completed", "stop_done", "signup", "interview_started", "checkout_start", "purchase"] as const;
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 type Props = Record<string, string | number | boolean>;
 

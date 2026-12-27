@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { sendFunnel } from "@/components/funnel-ping";
+import { track } from "@/lib/browser/analytics";
 import { previousScores, type SavedSummary } from "@/lib/interview/reports";
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ZARINA_STATUS, ZarinaOrb, type ZarinaState } from "@/components/interview/zarina";
@@ -255,6 +256,7 @@ export function VoiceInterviewer({
     }
     script.current.acks.forEach(warm);
     sendFunnel("interview_started"); // VI-25
+    track("interview_started"); // AN-3
     if (ctx && script.current.hear) {
       try {
         const m = await openMic(ctx);

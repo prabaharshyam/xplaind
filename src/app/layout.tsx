@@ -25,6 +25,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
 import "./globals.css";
+import { JoinedPing } from "@/components/funnel-ping";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
 // BR-14 (2026-12-13, owner: titles did not look bold and the site looked dull; "change the font to the one we have in
@@ -118,7 +119,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* UX-7, AQ-5: on screen from the first paint of a session; PageLoaderControl hides it. */}
         <PageLoader />
         <SiteHeader />
-        <div id="page" className="flex-1">
+        <JoinedPing />
+        {/* UX-36: at least a screen tall, so the footer never shows while a page streams in and then jumps away. */}
+        <div id="page" className="min-h-svh flex-1">
           {children}
         </div>
         <SiteFooter />
