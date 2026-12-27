@@ -180,21 +180,21 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 21 | ml-platform-design | live | 220 | kokoro | |
 | 22 | ai-attack-trees | live | 219 | kokoro | |
 | 22 | injection-detection-in-depth | live | 229 | kokoro | |
-| 22 | information-flow-control | voiced | | kokoro | |
-| 22 | exfiltration-and-egress | voiced | | kokoro | |
-| 22 | attack-success-statistics | voiced | | kokoro | |
-| 22 | automated-red-teaming | voiced | | kokoro | |
-| 22 | red-team-scope-and-findings | voiced | | kokoro | |
-| 22 | guardrail-tuning | voiced | | kokoro | |
-| 23 | model-file-security | voiced | | kokoro | |
-| 23 | signing-and-provenance | voiced | | kokoro | |
-| 23 | poisoning-and-backdoors-in-depth | voiced | | kokoro | |
-| 23 | third-party-model-and-tool-risk | voiced | | kokoro | |
-| 23 | membership-inference-in-depth | voiced | | kokoro | |
-| 23 | differential-privacy-in-depth | voiced | | kokoro | |
-| 23 | memorisation-and-extraction | voiced | | kokoro | |
-| 23 | embedding-and-model-theft | voiced | | kokoro | |
-| 24 | agent-credentials-in-depth | voiced | | kokoro | |
-| 24 | sandboxes-in-depth | voiced | | kokoro | |
-| 24 | detecting-hijacked-agents | voiced | | kokoro | |
-| 24 | agent-containment-and-forensics | voiced | | kokoro | |
+| 22 | information-flow-control | live | 230 | kokoro | |
+| 22 | exfiltration-and-egress | live | 226 | kokoro | |
+| 22 | attack-success-statistics | live | 232 | kokoro | |
+| 22 | automated-red-teaming | live | 237 | kokoro | |
+| 22 | red-team-scope-and-findings | live | 225 | kokoro | |
+| 22 | guardrail-tuning | live | 232 | kokoro | |
+| 23 | model-file-security | live | 227 | kokoro | |
+| 23 | signing-and-provenance | live | 220 | kokoro | |
+| 23 | poisoning-and-backdoors-in-depth | live | 239 | kokoro | |
+| 23 | third-party-model-and-tool-risk | live | 224 | kokoro | |
+| 23 | membership-inference-in-depth | live | 229 | kokoro | |
+| 23 | differential-privacy-in-depth | live | 224 | kokoro | |
+| 23 | memorisation-and-extraction | live | 226 | kokoro | |
+| 23 | embedding-and-model-theft | live | 233 | kokoro | |
+| 24 | agent-credentials-in-depth | live | 226 | kokoro | |
+| 24 | sandboxes-in-depth | live | 225 | kokoro | |
+| 24 | detecting-hijacked-agents | live | 228 | kokoro | |
+| 24 | agent-containment-and-forensics | live | 228 | kokoro | |
