@@ -766,7 +766,7 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 
 Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` records reasons up to 3 November.
 
-- **27 Dec (MKT-1):** launch ad kit made from research on long-running ads: eight images and four videos, in feed and Stories sizes. A second set of the same size opens with the pain each group feels. A plan for a 28-second film, `docs/strategy/ad-film-empty-chair.md`, was then made for free as a 3D scene (`marketing/ads/empty-chair/`). A 36-second launch video in 9:16 and 16:9 is in `marketing/ads/launch/`.
+- **27 Dec (MKT-1):** launch ad kit made from research on long-running ads: eight images and four videos, in feed and Stories sizes. A second set of the same size opens with the pain each group feels. A plan for a 28-second film, `docs/strategy/ad-film-empty-chair.md`, was then made for free as a 3D scene (`marketing/ads/empty-chair/`). A 36-second launch video in 9:16 and 16:9 is in `marketing/ads/launch/`. The free voice misreads words such as IT, GitHub and resume; `marketing/ads/say.py` holds the corrections.
 - **27 Dec (PAY-29, AC-14, AN-3, UX-36, SC-7):** final checks before the social media launch on 28 Dec: fixes on the way to paying, merged on the owner's "Open the PR and merge it", which also approved the privacy wording.
 - **24 Dec (VC-3):** "Fix the seven links": seven Anthropic course links move to academy.claude.com.
 - **25 Dec (VC-4):** "Swap them": Claude Platform 101, Tool use with the Messages API and Build an MCP server replace three retiring Anthropic courses. The three entries say "Pending owner review" until the owner opens them (ED-4).
