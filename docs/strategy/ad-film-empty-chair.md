@@ -4,6 +4,8 @@ A 28-second ad film for IT professionals who want to move into AI. Vertical 9:16
 
 **The idea in one line:** a keyboard types by itself in front of an empty chair. By the end it is typing by itself again, because she built the thing that does it.
 
+> **What was made (27 December 2026).** The owner chose not to spend anything, so the film was built as a 3D scene with free software: same script and times, but nobody on screen. In scene 3 the empty chair turns to face the viewer. Sources: `marketing/ads/empty-chair/`. The plan below is the version with an actress, for when there is a budget (about US$25 through Vercel AI Gateway, checked 27 December 2026).
+
 ## A. Creative direction
 
 **Style: quiet cinema with one impossible thing in it.** Everything looks like an ordinary office and an ordinary flat. Only the keys break the rules.
