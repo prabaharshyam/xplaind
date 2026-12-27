@@ -187,12 +187,12 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 22 | red-team-scope-and-findings | uploaded | 225 | kokoro | |
 | 22 | guardrail-tuning | uploaded | 232 | kokoro | |
 | 23 | model-file-security | uploaded | 227 | kokoro | |
-| 23 | signing-and-provenance | voiced | | kokoro | |
-| 23 | poisoning-and-backdoors-in-depth | voiced | | kokoro | |
-| 23 | third-party-model-and-tool-risk | voiced | | kokoro | |
-| 23 | membership-inference-in-depth | voiced | | kokoro | |
-| 23 | differential-privacy-in-depth | voiced | | kokoro | |
-| 23 | memorisation-and-extraction | voiced | | kokoro | |
+| 23 | signing-and-provenance | uploaded | 220 | kokoro | |
+| 23 | poisoning-and-backdoors-in-depth | uploaded | 239 | kokoro | |
+| 23 | third-party-model-and-tool-risk | uploaded | 224 | kokoro | |
+| 23 | membership-inference-in-depth | uploaded | 229 | kokoro | |
+| 23 | differential-privacy-in-depth | uploaded | 224 | kokoro | |
+| 23 | memorisation-and-extraction | uploaded | 226 | kokoro | |
 | 23 | embedding-and-model-theft | voiced | | kokoro | |
 | 24 | agent-credentials-in-depth | voiced | | kokoro | |
 | 24 | sandboxes-in-depth | voiced | | kokoro | |
