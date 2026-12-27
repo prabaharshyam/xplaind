@@ -1573,3 +1573,7 @@ Batches 15 to 17 (24 videos: AI management systems and model risk, AI governance
 ## 2026-12-26: Expert batches 20 and 21 go live, and every expert lesson is voiced (VID-1)
 
 Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores in depth, GPU platforms and ML FinOps) and the first two of batch 22 (ai-attack-trees, injection-detection-in-depth) went live together, 164 of 182 expert lessons now, all in the free Kokoro voice. The other 18 are voiced and rendering; they go live in one more merge, to keep Vercel builds to one per batch of merges.
+
+## 2026-12-27: Every expert lesson has its explainer video (VID-1)
+
+The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
