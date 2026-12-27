@@ -1594,3 +1594,5 @@ The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team met
 The owner asked for campaign images and videos built on ads that already work. Eight images and four videos were made from our own type, colours and sample report, with the free Kokoro voice, so they cost nothing. The finished files are handed to the owner, not kept in git; the sources are in `marketing/ads/`. False urgency, job promises and the 30-minute half price are left out on purpose, and the testimonial image waits for the person's written yes.
 
 The owner then asked for copy that connects with each group's pain, so set 2 opens with a lived moment (going blank, late nights, starting over) and not the product. It names the pain once and answers it; it never says anything about the reader's own situation in a way Meta bans, and never uses fear of losing a job.
+
+The owner's third round asked for a sharper tone ("before your role gets replaced") and then a film plan. The film shows the worry as an empty chair and answers it; it never says anyone lost a job or got one.
