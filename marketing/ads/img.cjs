@@ -1,0 +1,5 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']});const only=process.argv.slice(2);const L=only.length?only:['feedback','quiz','price','tester','nocode','tabs','lang','quote'];
+await Promise.all([1350,1920].map(async h=>{const g=await b.newPage({viewport:{width:1080,height:h}});for(const a of L){await g.goto(`file://${__dirname}/img.html?ad=${a}&h=${h}`);await g.evaluate(()=>document.fonts.ready);await g.waitForTimeout(150);
+const over=await g.evaluate(()=>{const s=st.getBoundingClientRect(),f=document.querySelector('.b').getBoundingClientRect(),o=[];document.querySelectorAll('#st>*:not(.b):not(#tb)').forEach(e=>{const r=e.getBoundingClientRect();if(r.bottom>f.top-10||r.right>1081)o.push(e.className+' '+Math.round(r.bottom)+'>'+Math.round(f.top))});return o});if(over.length)console.log(a,h,over);
+await g.screenshot({path:`${__dirname}/out/images/${a}-${h==1350?'feed-4x5':'story-9x16'}.png`})}}));await b.close()})()

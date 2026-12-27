@@ -1588,3 +1588,7 @@ Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores
 ## 2026-12-27: Every expert lesson has its explainer video (VID-1)
 
 The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
+
+## 2026-12-27: Launch ads (MKT-1)
+
+The owner asked for campaign images and videos built on ads that already work. Eight images and four videos were made from our own type, colours and sample report, with the free Kokoro voice, so they cost nothing. The finished files are handed to the owner, not kept in git; the sources are in `marketing/ads/`. False urgency, job promises and the 30-minute half price are left out on purpose, and the testimonial image waits for the person's written yes.
