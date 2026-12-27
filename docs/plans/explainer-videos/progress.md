@@ -193,8 +193,8 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 23 | membership-inference-in-depth | uploaded | 229 | kokoro | |
 | 23 | differential-privacy-in-depth | uploaded | 224 | kokoro | |
 | 23 | memorisation-and-extraction | uploaded | 226 | kokoro | |
-| 23 | embedding-and-model-theft | voiced | | kokoro | |
-| 24 | agent-credentials-in-depth | voiced | | kokoro | |
-| 24 | sandboxes-in-depth | voiced | | kokoro | |
-| 24 | detecting-hijacked-agents | voiced | | kokoro | |
-| 24 | agent-containment-and-forensics | voiced | | kokoro | |
+| 23 | embedding-and-model-theft | uploaded | 233 | kokoro | |
+| 24 | agent-credentials-in-depth | uploaded | 226 | kokoro | |
+| 24 | sandboxes-in-depth | uploaded | 225 | kokoro | |
+| 24 | detecting-hijacked-agents | uploaded | 228 | kokoro | |
+| 24 | agent-containment-and-forensics | uploaded | 228 | kokoro | |
