@@ -180,13 +180,13 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 21 | ml-platform-design | live | 220 | kokoro | |
 | 22 | ai-attack-trees | live | 219 | kokoro | |
 | 22 | injection-detection-in-depth | live | 229 | kokoro | |
-| 22 | information-flow-control | voiced | | kokoro | |
-| 22 | exfiltration-and-egress | voiced | | kokoro | |
-| 22 | attack-success-statistics | voiced | | kokoro | |
-| 22 | automated-red-teaming | voiced | | kokoro | |
-| 22 | red-team-scope-and-findings | voiced | | kokoro | |
-| 22 | guardrail-tuning | voiced | | kokoro | |
-| 23 | model-file-security | voiced | | kokoro | |
+| 22 | information-flow-control | uploaded | 230 | kokoro | |
+| 22 | exfiltration-and-egress | uploaded | 226 | kokoro | |
+| 22 | attack-success-statistics | uploaded | 232 | kokoro | |
+| 22 | automated-red-teaming | uploaded | 237 | kokoro | |
+| 22 | red-team-scope-and-findings | uploaded | 225 | kokoro | |
+| 22 | guardrail-tuning | uploaded | 232 | kokoro | |
+| 23 | model-file-security | uploaded | 227 | kokoro | |
 | 23 | signing-and-provenance | voiced | | kokoro | |
 | 23 | poisoning-and-backdoors-in-depth | voiced | | kokoro | |
 | 23 | third-party-model-and-tool-risk | voiced | | kokoro | |
