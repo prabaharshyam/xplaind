@@ -32,7 +32,9 @@ def frame(n):
         q=[(x*W,(1-y)*H) for x,y in json.load(open(s+'_quad.json'))];c=coef(q,sc.width,sc.height);wp=sc.transform((W,H),Image.PERSPECTIVE,c,Image.BICUBIC);mk=Image.new('L',sc.size,255).transform((W,H),Image.PERSPECTIVE,c,Image.BICUBIC);im=im.copy();im.paste(wp,(0,0),mk)
     if s in PUSH:
         z=PUSH[s][0]+(PUSH[s][1]-PUSH[s][0])*f/max(1,round((b-a)*24)-1);w,h=W/z,H/z;cx,cy=W/2,H*(.42 if s in('s6','s7') else .5);x0,y0=(W-w)/2,(H-h)*(cy/H);im=im.transform((W,H),Image.EXTENT,(x0,y0,x0+w,y0+h),Image.BICUBIC)
-    A=np.asarray(im,np.float32)*VG+GR[n%8]
+    A=np.asarray(im,np.float32)
+    if s in('s2','s3'):A=255*(A/255)**(.80 if s=='s3' else .88)
+    A=A*VG+GR[n%8]
     if t>=23.9:A*=1-.62*min(1,(t-23.9)/.3)
     im=Image.fromarray(A.clip(0,255).astype(np.uint8))
     for c,x,y in capt+[('end',24.0,99)]:

@@ -1,0 +1,5 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const {chromium}=require('playwright'),fs=require('fs');const [,,mode,...a]=process.argv,wide=mode.includes('wide'),F=30,N=Math.round((76*60/128+.6)*F);
+(async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']});const mk=async()=>{const g=await b.newPage({viewport:wide?{width:1920,height:1080}:{width:1080,height:1920}});g.on('pageerror',e=>console.log(e.message));await g.goto('file://'+__dirname+'/v.html'+(wide?'?wide':''));await g.evaluate(()=>Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]));await g.waitForTimeout(300);return g};
+const dir=__dirname+(mode.includes('still')?'/st-':'/fr-')+(wide?'w':'t');fs.mkdirSync(dir,{recursive:true});const fr=mode.includes('still')?a.map(x=>Math.round(x*F)):[...Array(N).keys()];let k=0;
+const run=async()=>{const g=await mk();while(k<fr.length){const i=k++;await g.evaluate(t=>draw(t),fr[i]/F);await g.screenshot({path:`${dir}/${String(i).padStart(4,'0')}.jpg`,type:'jpeg',quality:95})}};await Promise.all(mode.includes('still')?[run()]:[run(),run()]);await b.close();console.log('ok',fr.length)})()
