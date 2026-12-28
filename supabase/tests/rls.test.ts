@@ -605,6 +605,38 @@ describe("Project submissions (CT-2)", () => {
   });
 });
 
+describe("Lesson feedback (LF-1)", () => {
+  const O = "00000000-0000-4000-8000-000000001f01";
+  const P = "00000000-0000-4000-8000-000000001f02";
+  const add = "insert into lesson_feedback (user_id, stop_id, lang, feeling) values ($1, $2, 'en', $3)";
+  beforeAll(async () => {
+    await q("insert into auth.users (id, email) values ($1, 'f1@example.com'), ($2, 'f2@example.com')", [O, P]);
+    await q(add, [P, "what-is-ai", "lost"]);
+  });
+
+  it("a learner adds, changes, reads and takes back only their own answers", async () => {
+    const seen = await asUser(db.client, O, async () => {
+      await q(add, [O, "what-is-ai", "fine"]);
+      await q("update lesson_feedback set feeling = 'loved'");
+      return (await q("select user_id, feeling from lesson_feedback")).rows;
+    });
+    expect(seen).toEqual([{ user_id: O, feeling: "loved" }]);
+    expect((await fails(asUser(db.client, O, () => q(add, [P, "x", "fine"])))).code).toBe("42501");
+    expect(await asUser(db.client, O, async () => (await q("delete from lesson_feedback where user_id = $1", [P])).rowCount)).toBe(0);
+    expect((await fails(asUser(db.client, null, () => q("select * from lesson_feedback")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(q(add, [O, "y", "angry"]))).code).toBe("23514");
+  });
+
+  it("only the server reads the counts, which name nobody, and answers go with the account", async () => {
+    for (const user of [O, null]) expect((await fails(asUser(db.client, user, () => q("select * from lesson_feedback_summary()")))).code).toBe(PERMISSION_DENIED);
+    const rows = (await q("select * from lesson_feedback_summary()")).rows;
+    expect(rows[0]).toMatchObject({ stop_id: "what-is-ai", lost: "1" });
+    expect(JSON.stringify(rows)).not.toContain(P);
+    await q("delete from auth.users where id = $1", [P]);
+    expect((await q("select count(*)::int as n from lesson_feedback where user_id = $1", [P])).rows[0].n).toBe(0);
+  });
+});
+
 describe("Daily drills and owner metrics (DR-1, MX-1)", () => {
   const Q = "00000000-0000-4000-8000-0000000000c3";
   const R = "00000000-0000-4000-8000-0000000000c4";

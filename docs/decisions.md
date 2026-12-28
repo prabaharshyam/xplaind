@@ -1589,6 +1589,12 @@ Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores
 
 The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
 
+## 2026-12-29: How a lesson felt (LF-1)
+
+- **Signed-in learners only.** Under-18s and visitors have no account, and nothing about them may be stored (PV-2).
+- **One tap, no text box.** Free text would collect personal details and need reading; the counts already say which lesson to open first. A "what lost you?" box can follow if the counts are not enough.
+- **The browser remembers the last answer,** so opening a lesson costs no extra server call. On a new device the faces start empty; tapping again replaces the saved answer.
+
 ## 2026-12-28: The site audit, P0 to P3
 
 The owner attached an audit of the site and asked for all of it. What was decided along the way:
