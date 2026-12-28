@@ -17,6 +17,7 @@ import { PhoneTabBar } from "@/components/phone-tab-bar";
 import { AppFrameSync, AppRail } from "@/components/app-frame";
 import { Toaster } from "@/components/toast";
 import { APP_SCRIPT, FOCUS_SCRIPT } from "@/lib/app-frame";
+import { PASS_SCRIPT } from "@/lib/browser/pro-pass";
 import { CURRENCY_SCRIPT } from "@/lib/billing/currency-script";
 import { usdPricesOn } from "@/lib/billing/plans";
 import { allowIndexing } from "@/lib/indexing";
@@ -107,6 +108,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* APP-1: the app frame for a learner signed in on this device, chosen before paint. */}
         <script dangerouslySetInnerHTML={{ __html: APP_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: FOCUS_SCRIPT }} />
+        {/* PAY-30: whether a Pro lesson opens on the pass card or on the placeholder, chosen before paint. */}
+        <script dangerouslySetInnerHTML={{ __html: PASS_SCRIPT }} />
         {/* GL-2: rupees or dollars, guessed before paint; only once US dollar prices are on. */}
         {usdPricesOn() && <script dangerouslySetInnerHTML={{ __html: CURRENCY_SCRIPT }} />}
       </head>

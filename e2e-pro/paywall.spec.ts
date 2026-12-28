@@ -51,6 +51,36 @@ test.describe("a Pro lesson (PAY-23)", () => {
     await expect(body(page)).toHaveCount(0);
   });
 
+  test("the pass card never shows and then goes away while the pass is checked, so no tap on it is lost", async ({ page }) => {
+    await as(page); // signed in, and this device knows nothing about a pass yet: the first lesson after signing in
+    // The check waits until the test lets it go.
+    let answer = () => {};
+    const held = new Promise<void>((r) => (answer = r));
+    await page.route(`**${PRO}`, async (r) => {
+      if (r.request().method() === "POST") await held;
+      await r.continue();
+    });
+    // From the first paint on, note each time the card appears or goes away.
+    await page.addInitScript(() => {
+      const seen: boolean[] = [];
+      Object.assign(window, { cardSeen: seen });
+      const look = () => {
+        const now = Array.from(document.querySelectorAll(".xp-paywall")).some((e) => e.getClientRects().length > 0);
+        if (now !== (seen.at(-1) ?? false)) seen.push(now);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const asked = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(PRO));
+    await page.goto(PRO);
+    await asked;
+    await expect(page.getByText("Opening your lesson…")).toBeAttached();
+    await expect(card(page)).toHaveCount(0);
+    answer();
+    await expect(card(page)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { cardSeen: boolean[] }).cardSeen)).toEqual([true]);
+  });
+
   test("a running pass opens the whole lesson, in English and in Tamil, and the next one too", async ({ page }) => {
     await as(page, "active");
     await page.goto(PRO);
