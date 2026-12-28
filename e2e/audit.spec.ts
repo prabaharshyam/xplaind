@@ -40,7 +40,7 @@ test("the job and role addresses people guess land on the right page", async ({ 
 
 test("llms.txt states the prices, what is free and the languages", async ({ request }) => {
   const txt = await (await request.get("/llms.txt")).text();
-  for (const s of ["## Facts", "₹1,197", "7 January 2027", "Tamil, Hindi, Tanglish, Hinglish", "11 AI role roadmaps", "/compare/xplaind-vs-roadmap-sh", "/changelog"]) expect(txt).toContain(s);
+  for (const s of ["## Facts", "₹1,747", "₹2,027", "Tamil, Hindi, Tanglish, Hinglish", "11 AI role roadmaps", "/compare/xplaind-vs-roadmap-sh", "/changelog"]) expect(txt).toContain(s);
 });
 
 test("a starter kit downloads as a zip, and only for a capstone", async ({ request }) => {

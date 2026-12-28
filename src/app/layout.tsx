@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignUpDialog } from "@/components/account/signup-dialog";
 import { UpgradePrompt } from "@/components/billing/upgrade-prompt";
-import { OfferPopup } from "@/components/billing/holiday-offer";
+import { OfferPopup } from "@/components/billing/offer-popup";
+import { proOpen } from "@/lib/billing/config";
 import { RenewalNoteCard } from "@/components/billing/renewal-note";
 import { MotionEffects, PageEnter } from "@/components/motion/motion-effects";
 import { SiteMotion } from "@/components/motion/site-motion";
@@ -136,9 +137,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SignUpDialog />
         <Toaster />
         <UpgradePrompt />
-        {/* PAY-20: the Christmas & New Year offer, once, for a first-time visitor. It reads the path, so its own boundary. */}
+        {/* PAY-20, PAY-32: the standing offer, once, for a first-time visitor, while passes are on sale. It reads the path, so its own boundary. */}
         <Suspense fallback={null}>
-          <OfferPopup />
+          {proOpen() && <OfferPopup />}
         </Suspense>
         <MotionEffects />
         {/* These read the URL, so pages with dynamic URLs render them in the browser. */}

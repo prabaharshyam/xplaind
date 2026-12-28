@@ -11,8 +11,7 @@ import { rememberPass } from "@/lib/browser/pro-pass";
 import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { useCurrency } from "@/components/billing/currency";
-import { refreshOffer, useOfferPercent } from "@/components/billing/holiday-offer";
-import { FIRST_PASS, OFFER, offerCovers, passMinor } from "@/lib/billing/offer";
+import { OFFER, offerPercentFor, passMinor } from "@/lib/billing/offer";
 
 type CashfreeCheckout = { checkout: (o: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
@@ -91,9 +90,8 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
   const currency = useCurrency();
   const plan = PLANS[planId];
-  // PAY-30: until the introductory price ends, 6 and 12 months are half price; PAY-27: then 20% and 25% off a first pass.
-  // The server prices the order by its own clock, and refuses an order whose price has changed.
-  const { percent: offerOff, intro } = useOfferPercent(planId);
+  // PAY-32: the standing offer. The server prices the order from the same numbers, and refuses one whose price has changed.
+  const offerOff = offerPercentFor(planId, currency);
   const base = priceMinor(plan, currency);
   const full = passMinor(planId, currency, offerOff);
   const price = money(full, currency);
@@ -164,13 +162,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   };
 
   const payRazorpay = async () => {
-    const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}), ...(offerCovers(planId, currency) ? { offer: offerOff } : {}) }) });
-    // PAY-30: the introductory price changed between showing it and paying (the offer ended): show the new price.
-    if (res.status === 409) {
-      await refreshOffer();
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(body?.error ?? "The price has changed. Please check it and try again.");
-    }
+    const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}), ...(offerOff ? { offer: offerOff } : {}) }) });
     if (res.status === 401) {
       return toSignIn();
     }
@@ -311,7 +303,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
                   <span className="tabular-nums">{money(offerOff ? base : full, currency)}</span>
                 </p>
                 <p className="flex justify-between gap-4 text-teal-800 dark:text-teal-300">
-                  <span>{offerOff ? `${(intro ? OFFER : FIRST_PASS).name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
+                  <span>{offerOff ? `${OFFER.name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
                   <span className="tabular-nums">−{money(savedPaise, currency)}</span>
                 </p>
               </>

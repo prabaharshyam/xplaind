@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PLANS } from "@/lib/billing/plans";
 import { getExplainerVideo, getPaths, getStops } from "./index";
 import { pathView } from "./paths";
 import { roadmapFaq } from "./roadmap-faq";
@@ -67,7 +66,8 @@ describe("roadmap and pricing structured data (SE-21)", () => {
   it("gives the exact rupee price of every pass", () => {
     const offers = graphOf(pricingGraph()).flatMap((p) => p.offers as Node[]);
     // The 7-day pass is withdrawn from sale (PAY-19), so it must not be offered.
-    for (const id of ["pass_month", "pass_6month", "pass_year"] as const) expect(offers).toContainEqual(expect.objectContaining({ priceCurrency: "INR", price: (PLANS[id].paise / 100).toFixed(2) }));
+    // PAY-32: what a buyer pays now, not the full price.
+    expect(offers.map((o) => [o.priceCurrency, o.price])).toEqual([["INR", "399.00"], ["INR", "1747.00"], ["INR", "2027.00"]]);
     expect(offers.map((o) => o.price)).not.toContain("99.00");
   });
 });

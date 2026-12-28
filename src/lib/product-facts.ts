@@ -1,7 +1,7 @@
 // PF-3 (2026-12-28, site audit): the one place for what Xplaind is, what is free, what Pro adds, what it costs and how
 // much there is of everything. Pages, FAQs, /llms.txt and structured data read these, so they cannot disagree.
-// Prices come from billing/plans.ts, dates from billing/offer.ts, counts from content/. Server only (it reads content).
-import { FIRST_PASS_LINE, OFFER, offerCovers, passMinor } from "@/lib/billing/offer";
+// Prices come from billing/plans.ts and billing/offer.ts, counts from content/. Server only (it reads content).
+import { offerPaise } from "@/lib/billing/offer";
 import { ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, money } from "@/lib/billing/plans";
 import { getContent, getPaths, getProjects, getStops, translationLangs } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
@@ -30,10 +30,10 @@ export const FREE_LINE = "The basics lessons, every roadmap, the videos, the pra
 export const PRO_LINE = "A Pro pass opens every intermediate to expert lesson, on every role, with full mock interviews, resume reviews, the AI tutor and a certificate.";
 export const TERMS_LINE = "A pass is one payment with no auto-renewal and a full refund within 7 days.";
 
-/** Every pass and its price in one line, with the introductory price and the date it ends. True after that date too. */
+/** Every pass and what a buyer in India pays now, in one line, with the full price where an offer is on. */
 export function passLine(): string {
   return productFacts()
-    .prices.map((p) => `${p.price} for ${p.length}${p.introPrice ? ` (${p.introPrice} through ${OFFER.endsLabel})` : ""}`)
+    .prices.map((p) => `${p.price} for ${p.length}${p.fullPrice ? ` (full price ${p.fullPrice})` : ""}`)
     .join(", ");
 }
 
@@ -54,12 +54,11 @@ export function productFacts() {
       projects: getProjects().length,
       courses: getContent().resources.length,
     },
-    /** Each pass on sale: the full price, and the introductory price where there is one. */
+    /** Each pass on sale: what a buyer in India pays now, and the full price where an offer is on (PAY-32). */
     prices: ON_SALE_PLAN_IDS.map((id) => {
       const p = PLANS[id];
-      const intro = offerCovers(id, "INR") ? passMinor(id, "INR", OFFER.percentOff) : null;
-      return { id, name: p.name, length: p.months > 1 ? `${p.months} months` : `${p.days} days`, paise: p.paise, price: money(p.paise, "INR"), introPaise: intro, introPrice: intro === null ? null : money(intro, "INR") };
+      const paise = offerPaise(id);
+      return { id, name: p.name, length: p.months > 1 ? `${p.months} months` : `${p.days} days`, paise, price: money(paise, "INR"), fullPrice: paise === p.paise ? null : money(p.paise, "INR") };
     }),
-    offer: { endsAt: OFFER.endsAt, endsLabel: OFFER.endsLabel, after: `After that date, a first pass is ${FIRST_PASS_LINE}.` },
   };
 }

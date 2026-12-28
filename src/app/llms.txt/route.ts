@@ -24,7 +24,7 @@ export function GET(): Response {
     `- Lesson languages: ${LANGUAGES.map((l) => l.name).join(", ")}. Every lesson is in English, and ${facts.counts.translatedLessons} are in all five. Mock interviews are in English.`,
     `- Free: ${FREE_LINE} A free account also has ${FREE_TRIES}.`,
     `- Pro: ${PRO_LINE}`,
-    ...facts.prices.map((p) => `- Pro price in India, ${p.name}: ${p.price} for ${p.length}${p.introPrice ? `, or ${p.introPrice} through ${facts.offer.endsLabel} (introductory price)` : ""}`),
+    ...facts.prices.map((p) => `- Pro price in India, ${p.name}: ${p.price} for ${p.length}${p.fullPrice ? ` (full price ${p.fullPrice})` : ""}`),
     `- Terms: ${TERMS_LINE}`,
     "",
     `Every lesson's answer in full: ${base}/llms-full.txt`,

@@ -34,7 +34,7 @@ export async function ownRefCode(admin: SupabaseClient, userId: string, random: 
   return null;
 }
 
-/** Whether this learner has ever had a paid pass; a first-pass price is only for those who have not (RF-1, PAY-27).
+/** Whether this learner has ever had a paid pass; a friend's discount is only for those who have not (RF-1).
  *  With the learner's own session or the service role. */
 export async function hasBought(db: SupabaseClient, userId: string): Promise<boolean> {
   const { count } = await db.from("payments").select("order_id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "paid");

@@ -190,7 +190,7 @@ export default function PricingPage() {
                   <h3 className="mt-4 text-2xl font-semibold tracking-tight text-balance">{p.name}</h3>
                   <p className="mt-1 text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 </div>
-                {/* PAY-30, PAY-27: the price, with this visitor's offer price. */}
+                {/* PAY-32: the price, with the standing offer. */}
                 <div className="mt-6">
                   <PlanPrice planId={id} />
                 </div>

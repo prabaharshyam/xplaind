@@ -9,7 +9,6 @@ import { paymentsConfig, proOpen } from "@/lib/billing/config";
 import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { siteUrl } from "@/lib/site";
 import { offerPercentFor, passMinor } from "@/lib/billing/offer";
-import { hasBought } from "@/lib/billing/referral";
 
 const Body = z.strictObject({
   planId: z.enum(ON_SALE_PLAN_IDS),
@@ -32,8 +31,8 @@ export async function POST(request: Request) {
   if (!profile) return problem(403, "Please finish setting up your account, and confirm you are 18 or older, before buying a pass.");
 
   const plan = PLANS[parsed.data.planId];
-  // PAY-30: introductory price, then PAY-27's first-pass offer (Cashfree sells in rupees only).
-  const offerOff = offerPercentFor(plan.id, "INR", Date.now(), !(await hasBought(session.client, session.user.id)));
+  // PAY-32: the standing offer (Cashfree sells in rupees only).
+  const offerOff = offerPercentFor(plan.id, "INR");
   const amount = passMinor(plan.id, "INR", offerOff);
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));
   const { error } = await session.admin.from("payments").insert({

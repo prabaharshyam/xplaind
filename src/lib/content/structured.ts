@@ -6,7 +6,6 @@ import { type Goal, LESSON_LANGS, type Stop } from "./schema";
 import type { LevelId } from "@/lib/levels";
 import { siteUrl } from "@/lib/site";
 import { BRAND_PROFILES } from "@/lib/business";
-import { OFFER } from "@/lib/billing/offer";
 import { productFacts } from "@/lib/product-facts";
 import { isFreeLesson, isOpenLesson } from "@/lib/lesson-access";
 
@@ -166,8 +165,7 @@ export function roadmapGraph(pathId: string, lessons: { id: string; title: strin
 }
 
 /**
- * SE-21: the passes with their exact rupee prices. The introductory price is its own offer with the day it ends, so the
- * data stays true after that day without a new build.
+ * SE-21: the passes with the exact rupee prices a buyer pays now (PAY-32).
  */
 export function pricingGraph(): Record<string, unknown> {
   const url = `${siteUrl()}/pricing`;
@@ -182,10 +180,7 @@ export function pricingGraph(): Record<string, unknown> {
       description: `Every intermediate to expert AI lesson, full AI mock interviews, resume reviews and the AI tutor for ${p.length}. One payment, no auto-renewal.`,
       brand: { "@type": "Brand", name: "Xplaind" },
       image: `${siteUrl()}/brand/xplaind-logo.png`,
-      offers: [
-        { ...base, price: rupees(p.paise) },
-        ...(p.introPaise === null ? [] : [{ ...base, name: OFFER.name, price: rupees(p.introPaise), priceValidUntil: new Date(OFFER.endsAt).toISOString().slice(0, 10) }]),
-      ],
+      offers: [{ ...base, price: rupees(p.paise) }],
     })),
   };
 }

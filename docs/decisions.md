@@ -1644,3 +1644,14 @@ The owner asked for popular security skills, an audit and fixes, without disturb
 ## 2026-12-28: Dependabot pull requests get no Vercel preview (CO-9)
 
 The owner is turning on Dependabot security updates. Each of its pull requests would have started a paid preview build that nobody reviews, so `dependabot/*` branches are skipped. GitHub Actions still runs every check on them, and merging one builds production as usual.
+
+## 2026-12-28: One standing offer (PAY-32)
+
+The owner set 27% off 6 months and ₹2,027 for 12 months "until I change", and asked not to tell visitors that an earlier price had ended.
+
+- **It replaces the earlier offers.** A year at half price was ₹2,394, more than the new ₹2,027, so the half price could not run beside it. The first-pass price (20% and 25%) was higher than the new one on both passes.
+- **It ends PAY-30 early.** That price, live since 29 December, was advertised through 7 January 2027 (₹1,197 and ₹2,394). 6 months goes up and 12 months goes down. The owner was told before the merge.
+- **For everyone, not only first-time buyers.** The owner named no condition.
+- **No timer and no end date in the words,** because there is none. The prices are plain HTML, so the page asks the server nothing and no price changes while it loads.
+- **₹1,747.** 27% off ₹2,394 is ₹1,747.62; the pass costs whole rupees, rounded down so the saving is never less than the page says. ₹2,027 is 57.7% off ₹4,788, shown as 57%.
+- **To change it:** `OFFER.percentOff` and `ROUND_PAISE` in `src/lib/billing/offer.ts`.
