@@ -9,8 +9,9 @@ import { siteUrl } from "@/lib/site";
  * no learners. On 18 Dec GoogleOther (Google's research crawler, not Search) made 21,501 of 69,000 requests and most of
  * that day's US$2.20 of Fast Origin Transfer; AhrefsBot (an SEO tool's crawler) made 2,688. Googlebot, Bingbot and the
  * AI answer crawlers stay allowed, so the site still shows up in search and AI answers.
+ * CO-7 (2026-12-28): three more SEO tools' crawlers, Majestic (MJ12bot), Semrush and SE Ranking.
  */
-const BLOCKED_CRAWLERS = ["GoogleOther", "AhrefsBot"] as const;
+const BLOCKED_CRAWLERS = ["GoogleOther", "AhrefsBot", "MJ12bot", "SemrushBot", "SERankingBacklinksBot"] as const;
 const PRIVATE = ["/go/", "/result", "/api/", "/dashboard", "/settings", "/signin", "/auth/", "/card/"];
 
 export default function robots(): MetadataRoute.Robots {

@@ -1601,3 +1601,7 @@ The owner attached an audit of the site and asked for all of it. What was decide
 - **The repository check costs about $0.002 a run** (the fast model, inside the practice allowance). It downloads a public repository's archive with size caps and runs nothing from it.
 - **Old projects and interviews do not appear on a public profile** with their links, because the site had not said they would (`SHOWN_FROM`).
 - **Drafted with AI, waiting for the owner's reading:** the capstone acceptance lines, the comparisons and the sample resume.
+
+## 2026-12-28: robots.txt turns away three more SEO crawlers (CO-7)
+
+The owner asked whether Fast Origin Transfer can be reduced. From 21 to 27 Dec (UTC) xplaind read about 9.4 GB from the page cache. SE Ranking's crawler read 0.65 GB and Semrush's 0.28 GB; Majestic's MJ12bot made 19,539 requests and took 3.3 GB of Fast Data Transfer (its page-cache share is not reported by name). All three only feed paid SEO tools, so they join AhrefsBot in robots.txt. The saving is small, about 10% of cache reads. meta-webindexer (0.77 GB) stays allowed because it feeds Meta's AI answers. The larger daily line was Deployment Storage, about US$0.95 on 26 Dec against US$0.14 for Fast Origin Transfer; most of the 73 stored deployments came from the 37 production deploys on 21 to 25 Dec, so fewer production deploys is the main lever for both.
