@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getExplainerVideo, getStops } from "./index";
-import { lessonGraph, videoNode } from "./structured";
+import { PLANS } from "@/lib/billing/plans";
+import { getExplainerVideo, getPaths, getStops } from "./index";
+import { pathView } from "./paths";
+import { roadmapFaq } from "./roadmap-faq";
+import { lessonGraph, pricingGraph, roadmapGraph, videoNode } from "./structured";
 
 type Node = Record<string, unknown>;
 const graphOf = (g: Record<string, unknown>) => g["@graph"] as Node[];
@@ -47,5 +50,24 @@ describe("lesson structured data (SE-9): explainer videos for Google video resul
     expect(pro[0]).toMatchObject({ isAccessibleForFree: false, hasPart: { isAccessibleForFree: false, cssSelector: ".xp-paywall" } });
     expect(pro.some((n) => n["@type"] === "FAQPage")).toBe(false);
     expect(JSON.stringify(pro)).not.toContain(stop.flashcards[0].a.slice(0, 40));
+  });
+});
+
+describe("roadmap and pricing structured data (SE-21)", () => {
+  it("lists real languages, marks each lesson free or not, and repeats the page's own questions", () => {
+    for (const p of getPaths()) {
+      const view = pathView(p);
+      const faq = roadmapFaq(view);
+      const [course, page] = graphOf(roadmapGraph(p.id, view.stages.flatMap((s) => s.lessons), faq));
+      expect(course.inLanguage).toEqual(expect.arrayContaining(["en"]));
+      expect((course.hasPart as Node[]).every((l) => typeof l.isAccessibleForFree === "boolean")).toBe(true);
+      expect((page.mainEntity as Node[]).map((q) => q.name)).toEqual(faq.map((f) => f.q));
+    }
+  });
+  it("gives the exact rupee price of every pass", () => {
+    const offers = graphOf(pricingGraph()).flatMap((p) => p.offers as Node[]);
+    // The 7-day pass is withdrawn from sale (PAY-19), so it must not be offered.
+    for (const id of ["pass_month", "pass_6month", "pass_year"] as const) expect(offers).toContainEqual(expect.objectContaining({ priceCurrency: "INR", price: (PLANS[id].paise / 100).toFixed(2) }));
+    expect(offers.map((o) => o.price)).not.toContain("99.00");
   });
 });

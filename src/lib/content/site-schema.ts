@@ -1,4 +1,4 @@
-// CP-1, CM-1, OP-1 and CL-1 (2026-12-28, site audit): the small one-file sets under content/site.
+// CP-1, CP-3, OL-1 and CL-1 (2026-12-28, site audit): the small one-file sets under content/site.
 import { z } from "zod";
 
 const Text = z.string().trim().min(1);
@@ -14,7 +14,7 @@ export const Capstones = z.strictObject({
 });
 export type Capstones = z.infer<typeof Capstones>;
 
-/** CM-1: one honest comparison. Every fact about the other side was read on its own pages, on checked_on. */
+/** CP-3: one honest comparison. Every fact about the other side was read on its own pages, on checked_on. */
 export const Comparison = z.strictObject({
   id: Slug,
   other: Text.max(40),
@@ -30,7 +30,7 @@ export const Comparison = z.strictObject({
 export type Comparison = z.infer<typeof Comparison>;
 export const Comparisons = z.strictObject({ ...review, pages: z.array(Comparison).min(1) });
 
-/** OP-1: a made-up, labelled resume before and after its review. */
+/** OL-1: a made-up, labelled resume before and after its review. */
 export const ResumeSample = z.strictObject({
   ...review,
   person: Text.max(120),

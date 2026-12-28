@@ -1588,3 +1588,16 @@ Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores
 ## 2026-12-27: Every expert lesson has its explainer video (VID-1)
 
 The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
+
+## 2026-12-28: The site audit, P0 to P3
+
+The owner attached an audit of the site and asked for all of it. What was decided along the way:
+
+- **Earlier decisions this reverses:** the 30-minute offer timer (PAY-20, PAY-22, PAY-25) is gone, and an AI check of projects is back (GR-1, against CT-2 and SP-6). The home headline and the owner's line under it (HD-9) are word for word as they were; the positioning line sits below them.
+- **Certificates stay.** The audit asked for a readiness profile "in place of" them, but they are part of what people paid for. The profile leads with projects and interviews instead, and certificates come last.
+- **No duplicate pages.** `/switch-to-ai/<job>` and `/interview-questions/<role>` redirect to `/switch/<job>` and `/interview/for/<role>`, which already rank, rather than being second copies.
+- **"Free" is not claimed for whole roadmaps in structured data.** The audit asked for `isAccessibleForFree` on roadmaps. A roadmap is free to see but most of its lessons are Pro, so the course is "Partially Free" and each lesson says which it is.
+- **Languages in structured data are the ones that role's lessons have**, not a fixed list.
+- **The repository check costs about $0.002 a run** (the fast model, inside the practice allowance). It downloads a public repository's archive with size caps and runs nothing from it.
+- **Old projects and interviews do not appear on a public profile** with their links, because the site had not said they would (`SHOWN_FROM`).
+- **Drafted with AI, waiting for the owner's reading:** the capstone acceptance lines, the comparisons and the sample resume.

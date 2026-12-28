@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMeta({
   path: "/compare",
 });
 
-/** CM-1: where Xplaind fits, and when something else is the better choice. */
+/** CP-3: where Xplaind fits, and when something else is the better choice. */
 export default function ComparePage() {
   return (
     <main>

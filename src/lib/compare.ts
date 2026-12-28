@@ -1,4 +1,4 @@
-// CM-1: our side of a comparison, with the counts and prices filled in from product-facts, so it never goes stale.
+// CP-3: our side of a comparison, with the counts and prices filled in from product-facts, so it never goes stale.
 import { passLine, productFacts } from "@/lib/product-facts";
 
 export function fillFacts(text: string): string {

@@ -458,7 +458,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (new Set(w.sprint_projects).size !== 3) error(file, "a sprint project is listed twice", "SP-2");
   }
 
-  // ---- capstones and comparisons (CP-1, CM-1) ---------------------------------
+  // ---- capstones and comparisons (CP-1, CP-3) ---------------------------------
   const { capstones, comparisons, resumeSample } = bundle.site;
   if (capstones) {
     const file = SITE_FILES.capstones.file;
@@ -477,7 +477,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   }
   if (comparisons) {
     const file = SITE_FILES.comparisons.file;
-    for (const p of comparisons.pages) if (daysBetween(p.checked_on, opts.today) > PRICE_STALE_DAYS) gap(file, `${p.id} was checked on ${p.checked_on}; check it again`, "CM-1");
+    for (const p of comparisons.pages) if (daysBetween(p.checked_on, opts.today) > PRICE_STALE_DAYS) gap(file, `${p.id} was checked on ${p.checked_on}; check it again`, "CP-3");
     if (!isHumanName(comparisons.reviewed_by)) gap(file, "no person has reviewed the comparisons yet", "ED-4");
   }
   if (resumeSample && !isHumanName(resumeSample.reviewed_by)) gap(SITE_FILES.resumeSample.file, "no person has reviewed the sample resume yet", "ED-4");

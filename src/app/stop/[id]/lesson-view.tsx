@@ -152,7 +152,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
               }
             />
           ) : isOpenLesson(stop.id) ? (
-            // OP-1: a sample lesson, open to everyone.
+            // OL-1: a sample lesson, open to everyone.
             <LessonBody id={stop.id} lang={lang} />
           ) : (
             // CG-1: the quick answer and why it matters are open to everyone; the rest of a free lesson needs a free account.

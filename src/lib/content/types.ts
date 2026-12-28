@@ -67,7 +67,7 @@ export type Bundle = {
   videoViews: VideoViews | null;
   /** AQ-2: the labelled sample interview report, or null when the file is missing. */
   sampleReport: SampleReport | null;
-  /** CP-1, CM-1, OP-1, CL-1: the one-file sets under content/site. */
+  /** CP-1, CP-3, OL-1, CL-1: the one-file sets under content/site. */
   site: SiteContent;
   patterns: Entry<InterviewPattern>[];
   designs: Entry<SystemDesign>[];

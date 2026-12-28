@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
 
 const H2 = "text-2xl font-semibold tracking-tight md:text-3xl";
 
-/** OP-1: the whole product, open: three lessons, one interview report, one resume review. No account asked for. */
+/** OL-1: the whole product, open: three lessons, one interview report, one resume review. No account asked for. */
 export default function SamplesPage() {
   const resume = getResumeSample();
   const report = getSampleReport()?.report;
@@ -74,21 +74,21 @@ export default function SamplesPage() {
             <p className="mt-4 text-lg">
               Match score <b className="tabular-nums">{resume.score_before}</b> before, <b className="tabular-nums">{resume.score_after}</b> after
             </p>
-            <dl className="mt-6 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            <ul className="mt-6 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
               {[{ before: resume.summary_before, after: resume.summary_after, why: "It says what you do now, where you are going and what proves it." }, ...resume.lines].map((l) => (
-                <div key={l.before} className="grid gap-4 py-5 sm:grid-cols-2">
+                <li key={l.before} className="grid gap-4 py-5 sm:grid-cols-2">
                   <div>
-                    <dt className={`text-sm ${muted}`}>Before</dt>
-                    <dd className="mt-1 leading-7">{l.before}</dd>
+                    <p className={`text-sm ${muted}`}>Before</p>
+                    <p className="mt-1 leading-7">{l.before}</p>
                   </div>
                   <div>
-                    <dt className="text-sm font-medium text-brand-800 dark:text-brand-300">After</dt>
-                    <dd className="mt-1 leading-7 font-medium">{l.after}</dd>
-                    <dd className={`mt-2 text-sm leading-6 ${muted}`}>{l.why}</dd>
+                    <p className="text-sm font-medium text-brand-800 dark:text-brand-300">After</p>
+                    <p className="mt-1 leading-7 font-medium">{l.after}</p>
+                    <p className={`mt-2 text-sm leading-6 ${muted}`}>{l.why}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </dl>
+            </ul>
             <p className="mt-4 leading-7">Words the job post asked for that were missing: {resume.missing_keywords.join(", ")}.</p>
             <Link href="/ai/resume" className={`${secondaryButton} mt-4`}>
               Review my resume

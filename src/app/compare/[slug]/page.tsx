@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/compare/[slug]">)
   return c ? pageMeta({ title: [`Xplaind vs ${c.other}: Which Should You Use to Learn AI?`, `Xplaind vs ${c.other}`], description: c.verdict, path: `/compare/${c.id}` }) : {};
 }
 
-/** CM-1: one comparison: who each suits first, then the facts, then where we read them. */
+/** CP-3: one comparison: who each suits first, then the facts, then where we read them. */
 export default async function ComparisonPage({ params }: PageProps<"/compare/[slug]">) {
   const c = find((await params).slug);
   if (!c) notFound();

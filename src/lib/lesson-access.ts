@@ -20,7 +20,7 @@ export const proOnSale = (): boolean => process.env.NEXT_PUBLIC_PRO_OPEN === "1"
 export const showsPro = (id: string, level: string | null | undefined): boolean => proOnSale() && Boolean(level) && !isFreeLesson({ id, level: level as LevelId });
 
 /**
- * OP-1 (2026-12-28, site audit): three basics lessons anyone can read in full, in five languages, with no account, so a
+ * OL-1 (2026-12-28, site audit): three basics lessons anyone can read in full, in five languages, with no account, so a
  * visitor can judge the lessons before signing up. All three must be free lessons.
  */
 export const OPEN_LESSONS = ["prompting-without-jargon", "python-functions", "how-ai-products-work"] as const;
