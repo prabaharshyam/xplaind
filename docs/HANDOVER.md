@@ -16,7 +16,7 @@ This document holds no secrets and must never hold any. Keys live in Vercel and 
 2. Run `npm install`, then `npm run check` (lint, typecheck, unit tests, content validation). Everything should pass.
 3. Run `npm run dev` and open the home page, a roadmap (`/roadmap/ai-engineer`), a lesson (`/stop/rag-app`), `/videos`, `/interview`. Look at it in light and dark, at 360 px wide and at desktop width. Most owner feedback is about how pages look and read.
 4. Skim `docs/PRD.md` headings and the newest rows (NV-8, IP-4, LY-1, LY-2, UX-7, LT-1, LT-2, BR-10, PAY-7 to PAY-11, CG-1, RZ-1, BIZ-1, IR-1, PR-1, CT-1, IL-1, PP-1, then FOCUS-2, MB-8 to MB-10, LQ-1 to LQ-7, and the newest: VI-34 to VI-40 for the interviewer and EX-1 to EX-14 for the expert tier). Requirement IDs such as `RM-2` are the spec and go at the start of every commit message. IDs must be unique: search the PRD before inventing one (on 16 Nov `LB-1` and `LB-2` turned out to be taken by the papers library).
-5. Read section 3 (the owner) and section 12 (what is pending) before proposing anything. Read the migrations note at the top of section 9: every migration up to 16 Nov is applied to production, `20261214000000_payments_usd.sql` (checked 26 Dec) and `20261228000000_text_limits.sql` are not, and a new one must be applied (and recorded there) when you add it.
+5. Read section 3 (the owner) and section 12 (what is pending) before proposing anything. Read the migrations note at the top of section 9: every migration up to 16 Nov is applied to production, `20261214000000_payments_usd.sql` is not (checked 28 Dec), and a new one must be applied (and recorded there) when you add it.
 
 Starter prompt you can paste into a new Claude session:
 
@@ -358,7 +358,7 @@ Migrations in `supabase/migrations`, applied in order. Run them in the Supabase 
 | `20261126000000_interview_preps.sql` | `interview_preps` (PREP-3): one interview prep plan per learner, own row only. **Run in production on 26 Nov** |
 | `20261126010000_prep_reminders.sql` | `prep_reminders` (PREP-7): the daily interview prep email, server writes only. **Run in production on 26 Nov** |
 | `20261129000000_funnel_positioning_events.sql` | Three more funnel events (PS-6): `interview_trial_done`, `resume_check`, `trial_upgrade_click`. **Run in production on 29 Nov** |
-| `20261228000000_text_limits.sql` | Length limits on ids and links learners write themselves (SC-8). **Not yet run:** existing rows fit, and the site works without it |
+| `20261228000000_text_limits.sql` | Length limits on ids and links learners write themselves (SC-8). **Run in production on 28 Dec** |
 | `20261214000000_payments_usd.sql` | `payments.currency` may be USD (GL-2; `amount_paise` holds cents for USD rows) and `metrics_summary()` counts rupee and dollar revenue apart. **Not yet run: run it before switching on NEXT_PUBLIC_USD_PRICES.** The site works without it while dollar prices are off |
 | `20261201000000_metrics_and_drills.sql` | `daily_drills` (DR-1, learners read and add their own) and `metrics_summary()` (MX-1, server only). **Run in production on 1 Dec** |
 | `20261130020000_interview_report_sharing.sql` | `interview_reports.shared` (VI-32): a report's score card shared by link, set only by the server. **Run in production on 30 Nov** |
@@ -761,7 +761,6 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 - **The weekly link check runs every Monday:** the last run was on 30 Nov.
 - **Translated lesson pages are in the sitemap.**
 - **One Supabase migration is not applied:** `20261214000000_payments_usd.sql` (checked 26 Dec). Harmless while prices are in rupees only; run it before `NEXT_PUBLIC_USD_PRICES` is set, or every dollar order fails.
-- **`20261228000000_text_limits.sql` is not applied either (SC-8).** Needs the owner's yes.
 - **Security choices for the owner (SC-8, 28 Dec):** the public repository shows every Pro lesson's source; `main` has no branch protection; Dependabot security updates are off; Supabase's leaked-password check is off. A full script policy is a later slice.
 
 ---
@@ -770,7 +769,7 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 
 Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` records reasons up to 3 November.
 
-- **28 Dec (SC-8):** security audit: headers, sign-in form and password guards, voice call limits, patched dependencies, length limits (migration not yet run), seven security skills
+- **28 Dec (SC-8):** security audit: headers, sign-in form and password guards, voice call limits, patched dependencies, length limits in the database (migration run the same day), seven security skills
 - **28 Dec (CO-7):** owner asked about Fast Origin Transfer again. About US$0.14 a day now; three SEO tool crawlers join the robots.txt block. Deployment Storage (US$0.95 a day) is the larger line, driven by the number of production deploys.
 - **27 Dec (PAY-29, AC-14, AN-3, UX-36, SC-7):** final checks before the social media launch on 28 Dec: fixes on the way to paying, merged on the owner's "Open the PR and merge it", which also approved the privacy wording.
 - **24 Dec (VC-3):** "Fix the seven links": seven Anthropic course links move to academy.claude.com.
