@@ -7,7 +7,7 @@ import { shareCard, type ShareCard } from "@/lib/interview/share";
  * Links and interviews appear only when they were added after Settings, the project page and the share button began to
  * say a public profile shows them. Anything older stays as it was: a project's title, and no interview.
  */
-export const SHOWN_FROM = "2026-12-29T00:00:00+05:30";
+export const SHOWN_FROM = "2026-12-29T06:00:00+05:30";
 /** How many shared interviews a profile lists. */
 const MAX_INTERVIEWS = 5;
 
