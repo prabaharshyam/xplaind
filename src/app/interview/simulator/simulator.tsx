@@ -5,6 +5,7 @@ import { Icon } from "@/components/art/icons";
 import { SIGNUP_EVENT, needAccount } from "@/lib/browser/account-sync";
 import { useHydrated } from "@/lib/browser/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { InAppNote } from "@/components/in-app-note";
 import { abortRecognition, joinText, useDictation, useSpeechSupported } from "@/components/interview/speech";
 import { useAiAccess } from "@/components/ai/ai-gate";
 import { AnswerReviewBlock, InterviewReviewPanel, useInterviewReview } from "@/components/ai/ai-interview-review";
@@ -506,6 +507,7 @@ export function Simulator({
                 <span className={room.soft}>with follow-ups and the full report. One free interview per account, no card needed.</span>
               </p>
             )}
+            <InAppNote forWhat="mic" />
             {/* VI-31 (2026-11-30, owner chose item 3): what the learner agrees to sits by the start button, so the
                 start goes straight into the call instead of a separate "Before you start" screen (VI-2 consent kept). */}
             {!proNo && !(freeTry && jdMode) && (

@@ -51,7 +51,15 @@ export function visitorKey(headers: Pick<Headers, "get">): string {
 
 /** Only same-site paths, so a sign-in link cannot redirect anywhere else. */
 export function safeNext(value: string | null | undefined, fallback = "/"): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : fallback;
+  // SC-7: URL parsing drops tabs and line breaks, so "/<tab>/evil.com" would otherwise leave the site.
+  return value && !/[\t\n\r]/.test(value) && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : fallback;
+}
+
+/** AN-3: where a finished sign-in goes. A brand-new account carries ?joined=1, which the page counts once and removes. Pure. */
+export function arrival(next: string, result: "ok" | "new"): string {
+  if (result === "ok") return next;
+  const [path, hash] = next.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}joined=1${hash ? `#${hash}` : ""}`;
 }
 
 export async function readJson(request: Request, maxBytes = 200_000): Promise<unknown> {

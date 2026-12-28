@@ -120,7 +120,7 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     }
   });
 
-  it("logs why the AI service refused a call, without the learner's text (CO-7)", async () => {
+  it("logs why the AI service refused a call, without the learner's text (CO-8)", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockResolvedValue({ data: "ok", error: null });
     const err = Object.assign(new Error("400 credit balance is too low"), { status: 400, requestID: "req_1" });

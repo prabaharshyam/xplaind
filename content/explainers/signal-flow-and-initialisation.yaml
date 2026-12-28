@@ -1,0 +1,182 @@
+id: signal-flow-and-initialisation
+title: "Loss stuck at 1.386 for an hour. The signal never reached the end."
+summary: "A 20-layer network for motor sounds sits at the loss of a uniform guess, and new learning rates change nothing. See how one size factor per layer decides whether a signal vanishes or explodes, He and Xavier initialisation, normalisation, residual paths and clipping, why residual stacks grow, batch norm's two modes, and which tool fixed which problem."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/signal-flow-and-initialisation-00b8ce34a9.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/signal-flow-and-initialisation-00b8ce34a9.jpg"
+  seconds: 241
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/signal-flow-and-initialisation.mdx: factor = sqrt(n x weight variance / 2); 512 inputs: std 0.01, 0.044,
+# 0.0625, 0.1 give factors 0.16, 0.71, 1.0, 1.6; after 20 layers 0.001, 1, 12,000; He variance 2/inputs, Xavier 2/(inputs + outputs),
+# PyTorch default 1/(3 x inputs); 24 blocks with 2 branches: variance 49, size 7; GPT-2 scale 1/sqrt(48) = 0.144, variance 2; four classes,
+# ln 4 = 1.386; sizes 0.16, 0.0001, 1e-16 after layers 1, 5, 20; drift to 40 after 3,000 steps; 0.8 to 3 with norm and residuals; gradient
+# 30 against 0.8; clipping at 2 on about 1% of steps (batch-17-numbers.py).
+scenes:
+  - chapter: "Stuck at 1.386"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A team builds a network with twenty layers to find faults in the sound of factory motors, with four fault classes. The loss sits at one point three eight six for an hour. They try three learning rates and a different optimiser. Nothing changes. The weights came from an old tutorial: small random numbers. What's wrong, and where would you look? Decide before we follow the signal through the network."
+    beats:
+      - at: "A team builds a network"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "stuck at 1.386", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: model, text: "20 layers, motor sounds, 4 faults" } }
+      - at: "one point three eight six"
+        do: [{ show: { type: card, id: b1, x: 8, y: 3.7, w: 10, tone: red, icon: chart, text: "loss 1.386 for an hour" } }]
+      - at: "three learning rates"
+        do: [{ show: { type: chip, id: c1, x: 8, y: 4.7, tone: dim, text: "3 rates, new optimiser: nothing" } }]
+      - at: "small random numbers"
+        do: [{ show: { type: chip, id: d1, x: 8, y: 5.5, tone: brass, text: "'small random numbers'" } }]
+      - at: "What's wrong"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.7, size: 1.0, name: curious } }]
+
+  - chapter: "One factor, many layers"
+    voice: "Clear. A factor applied again and again."
+    say: "Before a network learns anything, a signal has to survive the trip through it twice: activations forwards, and gradients backwards. Every layer multiplies the signal's size by some factor. In a shallow network that hardly matters; in a deep one it's applied again and again. Over twenty layers, a factor of zero point seven leaves a thousandth. One keeps it at one. And one point six makes it twelve thousand."
+    beats:
+      - at: "survive the trip"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "one factor, many layers", size: 52 } }
+          - { show: { type: chip, id: a2, x: 4.4, y: 2.4, tone: sea, text: "activations: forwards" } }
+          - { show: { type: chip, id: b2, x: 11.6, y: 2.4, tone: sea, text: "gradients: backwards" } }
+      - at: "multiplies the signal's size"
+        do: [{ show: { type: card, id: c2, x: 8, y: 3.5, w: 10, tone: brass, icon: layers, text: "each layer: size × a factor" } }]
+      - at: "zero point seven"
+        do: [{ show: { type: card, id: d2, x: 8, y: 4.6, w: 10, tone: red, icon: warning, text: "0.7 per layer → 0.001: vanished" } }]
+      - at: "One keeps it at one"
+        do: [{ show: { type: card, id: e2, x: 8, y: 5.6, w: 10, tone: sea, icon: check, text: "1.0 per layer → 1: healthy" } }]
+      - at: "twelve thousand"
+        do: [{ show: { type: card, id: f2, x: 8, y: 6.6, w: 10, tone: red, icon: warning, text: "1.6 per layer → 12,000: exploded" } }]
+
+  - chapter: "The factor of a layer"
+    voice: "Numbers, slowly."
+    say: "A layer adds up its inputs, each times a random weight, and a ReLU then sets the negative half to zero. So the factor is the square root of inputs times weight variance, over two. With five hundred and twelve inputs, weights with a spread of one hundredth give zero point one six. A spread of point zero four four gives zero point seven one. Point zero six two five gives exactly one. And a tenth gives one point six."
+    beats:
+      - at: "A layer adds up its inputs"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "the factor of a layer", size: 52 } }
+      - at: "So the factor"
+        do: [{ show: { type: card, id: a3, x: 8, y: 2.4, w: 10, tone: sea, icon: code, text: "factor = √(n × variance ÷ 2)" } }]
+      - at: "one hundredth give"
+        do: [{ show: { type: bar, id: b3, x: 6.4, y: 3.4, w: 10, value: 0.08, format: decimal, max: 2, tone: red, label: "std 0.01: factor" } }]
+      - at: "point zero four four"
+        do: [{ show: { type: bar, id: c3, x: 6.4, y: 4.2, w: 10, value: 0.355, format: decimal, max: 2, tone: brass, label: "std 0.044: factor" } }]
+      - at: "gives exactly one"
+        do: [{ show: { type: bar, id: d3, x: 6.4, y: 5.0, w: 10, value: 0.5, format: decimal, max: 2, tone: sea, label: "std 0.0625: factor" } }]
+      - at: "one point six"
+        do: [{ show: { type: bar, id: e3, x: 6.4, y: 5.8, w: 10, value: 0.8, format: decimal, max: 2, tone: red, label: "std 0.1: factor" } }]
+
+  - chapter: "He and Xavier"
+    voice: "Steady. Two recipes."
+    say: "Between a dead network and an exploding one lies a spread of point zero four against point one, so small random numbers isn't a recipe. He initialisation solves for a factor of one: weight variance is two over the inputs. Use it for ReLU. Xavier uses two over inputs plus outputs, a compromise for tanh. And check library defaults: PyTorch's linear layer starts smaller than He."
+    beats:
+      - at: "Between a dead network"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "He and Xavier", size: 52 } }
+          - { show: { type: chip, id: a4, x: 8, y: 2.3, tone: red, text: "0.04 dead, 0.1 exploding" } }
+      - at: "He initialisation"
+        do: [{ show: { type: card, id: b4, x: 8, y: 3.4, w: 10, tone: sea, icon: check, text: "He: variance 2 ÷ inputs", sub: "for ReLU" } }]
+      - at: "Xavier uses"
+        do: [{ show: { type: card, id: c4, x: 8, y: 4.6, w: 10, tone: brass, icon: layers, text: "Xavier: 2 ÷ (inputs + outputs)", sub: "for tanh" } }]
+      - at: "check library defaults"
+        do: [{ show: { type: chip, id: d4, x: 8, y: 5.8, tone: dim, text: "PyTorch default: 1 ÷ (3 × in)" } }]
+
+  - chapter: "Three more tools"
+    voice: "Practical. Each for its own problem."
+    say: "Good starting weights only help at the start; once weights move, factors drift. Normalisation measures the signal and rescales it on every pass: batch norm over the batch, layer norm over one example. Residual paths compute x plus f of x, so the gradient always has a route that isn't multiplied. And clipping by global norm shrinks a rare, huge gradient, keeping its direction."
+    beats:
+      - at: "factors drift"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "three more tools", size: 52 } }
+          - { show: { type: chip, id: a5, x: 8, y: 2.3, tone: dim, text: "weights move, factors drift" } }
+      - at: "Normalisation measures"
+        do: [{ show: { type: card, id: b5, x: 8, y: 3.3, w: 11, tone: sea, icon: chart, text: "normalisation: rescale every pass", sub: "batch norm, layer norm" } }]
+      - at: "Residual paths"
+        do: [{ show: { type: card, id: c5, x: 8, y: 4.5, w: 11, tone: sea, icon: layers, text: "residual: x + f(x)", sub: "a route without multiplying" } }]
+      - at: "clipping by global norm"
+        do: [{ show: { type: card, id: d5, x: 8, y: 5.7, w: 11, tone: brass, icon: scissors, text: "clipping: shrink a rare shock", sub: "direction kept" } }]
+
+  - chapter: "Residual stacks grow"
+    voice: "Steady. A sum that keeps growing."
+    say: "Residual stacks grow too. Each branch adds output with variance about one, and variances add. After twenty four blocks with two branches each, the stream has variance forty nine, size seven. GPT two's cure: start the last weight matrix of every branch smaller, by one over the square root of the number of branches. With forty eight branches, that's zero point one four four, and total variance starts at two, at any depth."
+    beats:
+      - at: "Residual stacks grow too"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "residual stacks grow", size: 52 } }
+          - { show: { type: chip, id: a6, x: 8, y: 2.3, tone: dim, text: "each branch adds variance ~1" } }
+      - at: "variance forty nine"
+        do: [{ show: { type: bar, id: b6, x: 6.4, y: 3.3, w: 10, value: 1, format: count, max: 49, tone: red, label: "variance, 48 branches: plain → scaled" } }]
+      - at: "GPT two's cure"
+        do: [{ show: { type: card, id: c6, x: 8, y: 4.4, w: 10.5, tone: sea, icon: code, text: "last matrix × 1 ÷ √branches" } }]
+      - at: "zero point one four four"
+        do: [{ show: { type: chip, id: d6, x: 8, y: 5.4, tone: sea, text: "48 branches: × 0.144" } }]
+      - at: "total variance starts at two"
+        do: [{ move: { id: b6, value: 0.040816 } }, { tone: { id: b6, tone: sea } }]
+
+  - chapter: "Batch norm's two modes"
+    voice: "Practical, a little sharp."
+    say: "Batch norm has two modes. In training it uses the current batch; at prediction time, a running average. Three problems follow. Forget the mode, and a prediction depends on the other rows in the batch. Use tiny batches, like four examples, and the statistics are noise. And if each batch holds one class or one customer, the statistics leak the label. Layer norm has none of these problems."
+    beats:
+      - at: "Batch norm has two modes"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "batch norm's two modes", size: 52 } }
+          - { show: { type: chip, id: a7, x: 4.4, y: 2.4, tone: sea, text: "training: this batch" } }
+          - { show: { type: chip, id: b7, x: 11.6, y: 2.4, tone: sea, text: "predicting: running average" } }
+      - at: "Forget the mode"
+        do: [{ show: { type: card, id: c7, x: 8, y: 3.5, w: 11, tone: red, icon: warning, text: "wrong mode: depends on other rows" } }]
+      - at: "like four examples"
+        do: [{ show: { type: card, id: d7, x: 8, y: 4.5, w: 11, tone: red, icon: warning, text: "batch of 4: noisy statistics" } }]
+      - at: "leak the label"
+        do: [{ show: { type: card, id: e7, x: 8, y: 5.5, w: 11, tone: red, icon: warning, text: "one class per batch: label leaks" } }]
+      - at: "Layer norm has none"
+        do: [{ show: { type: chip, id: f7, x: 8, y: 6.5, tone: sea, text: "layer norm: none of these" } }]
+
+  - chapter: "Look inside"
+    voice: "A short story."
+    say: "The motor team ran one forward pass and printed sizes: zero point one six after layer one, a ten thousandth after layer five, and almost nothing after layer twenty. He initialisation brought sizes near one, and loss fell within minutes. After three thousand steps, the last layers drifted to forty, so they added layer norm and residual paths. Rare loud bangs still gave huge gradients; clipping at two touched about one step in a hundred."
+    beats:
+      - at: "printed sizes"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "look inside", size: 52 } }
+          - { show: { type: chip, id: a8, x: 3.6, y: 2.4, tone: brass, text: "layer 1: 0.16" } }
+      - at: "after layer five"
+        do: [{ show: { type: chip, id: b8, x: 8, y: 2.4, tone: red, text: "layer 5: 0.0001" } }]
+      - at: "after layer twenty"
+        do: [{ show: { type: chip, id: c8, x: 12.4, y: 2.4, tone: red, text: "layer 20: almost 0" } }]
+      - at: "He initialisation brought"
+        do: [{ show: { type: card, id: d8, x: 8, y: 3.5, w: 10.5, tone: sea, icon: check, text: "He, std 0.0625: sizes near 1" } }]
+      - at: "drifted to forty"
+        do: [{ show: { type: card, id: e8, x: 8, y: 4.6, w: 10.5, tone: brass, icon: layers, text: "drift to 40: layer norm, residuals" } }]
+      - at: "clipping at two"
+        do: [{ show: { type: card, id: f8, x: 8, y: 5.7, w: 10.5, tone: brass, icon: scissors, text: "bangs: clip at 2, ~1% of steps" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So one point three eight six was the natural log of four: a uniform guess, because the output layer received nothing. Each tool answered its own problem: initialisation the start, normalisation the drift, and clipping the shocks. Here's what you learnt. One: compute the size factor. Two: use He for ReLU. Three: normalise against drift. Four: give gradients a residual path. And five: clip rare shocks, and log how often. Now try it: record sizes per layer."
+    beats:
+      - at: "So one point three eight six"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Compute the size factor" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "He for ReLU" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Normalise against drift" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Give gradients a residual path" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Clip rare shocks, log how often" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: record sizes per layer", tone: sea, w: 8.4, icon: sparkle } }]

@@ -1562,10 +1562,37 @@ The OpenAI credit ran out on 24 Dec. The free voice chosen is Kokoro-82M (Apache
 
 Batches 4 to 14 (84 videos) were checked one by one (a still per part, then a frame-by-frame look and a loudness check on the render) and held on the work branch until this merge, so main builds once for all of them instead of eleven times. All 84 use the free Kokoro voice and are marked kokoro in progress.md for a later Marin re-voice. From batch 9 the scripts were written in the making session itself, each batch with a numbers script that recomputes every figure from its lesson; where a figure on screen had to round (a count bar, a whole percent), the narration says "about". The EU AI Act and governance videos say they are teaching material, not legal advice, and use only the lessons' own facts.
 
-## 2026-12-26: Failed AI calls are logged with their reason (CO-7)
+## 2026-12-26: Expert batches 18 and 19 go live, and every expert script is written (VID-1)
+
+Batches 18 and 19 (17 videos: training at scale, recommenders in depth, causal inference and forecasting in depth) went live together, 146 of 182 expert lessons now, all in the free Kokoro voice. In the same session the last 44 scripts (batches 20 to 24) were written, validated, checked on layout sheets and recomputed with a numbers script per batch, so the rest of the work is voicing, rendering and uploading. One merge again keeps main to one production build; rendering and voicing run in the cloud session, not on Vercel, so they add no Vercel CPU charge.
+
+## 2026-12-26: Three more expert video batches go live in one merge (VID-1)
+
+Batches 15 to 17 (24 videos: AI management systems and model risk, AI governance in practice and data protection, training dynamics and gradient boosting internals) went live together, 129 of 182 expert lessons now. Same checks as before: a still per part before voicing, a frame-by-frame look and a loudness check after rendering. All use the free Kokoro voice and are marked kokoro in progress.md. One merge keeps main to one production build for all three batches.
+
+## 2026-12-26: Final checks before the social media launch (PAY-29, AC-14, AN-3, UX-36, SC-7)
+
+The owner asked for a first-time visitor's audit before launching on Monday 28 December, with ads to follow. The live site had no errors, no broken requests and no sideways scroll on the pages walked; the losses were on the way to paying.
+
+- **The chosen pass travels in the address** (`/pricing?buy=<plan>`), which the pricing page already understood, so nothing new is stored in the browser.
+- **Notes inside other apps' browsers, not a block.** Ads open in Instagram's or Facebook's own browser, where Google sign-in, UPI apps and the microphone can fail. This was not reproduced on a real phone, so the note says "may not work" and the page still lets people carry on.
+- **No Meta or Google pixel.** The rule against tracking scripts stands. Sales are counted in PostHog beside the utm tag, so the owner can see which ad sells; the ad platforms cannot optimise on purchases.
+- **A new account is counted once** by a `joined=1` mark on the return address that the page removes at once.
+- **The privacy page was wrong:** it said nothing after the question mark is kept, but utm tags are. It now says so (owner approved the wording on 27 December).
+- **Left alone:** the 490 KB `/interview` page (text still appears quickly and it is not an ad landing page), prices, and the unapplied dollar migration (harmless while dollar prices are off).
+
+## 2026-12-26: Expert batches 20 and 21 go live, and every expert lesson is voiced (VID-1)
+
+Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores in depth, GPU platforms and ML FinOps) and the first two of batch 22 (ai-attack-trees, injection-detection-in-depth) went live together, 164 of 182 expert lessons now, all in the free Kokoro voice. The other 18 are voiced and rendering; they go live in one more merge, to keep Vercel builds to one per batch of merges.
+
+## 2026-12-27: Every expert lesson has its explainer video (VID-1)
+
+The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
+
+## 2026-12-26: Failed AI calls are logged with their reason (CO-8)
 
 The owner finished an interview with Zarina and the report failed with "The AI service could not answer that". The usage table showed all 11 AI calls that day failed with no tokens used, on both models; the last call that worked was on 6 December. The SDK, models and request shape have not changed since then, so the cause is on the Anthropic account (credit, billing or the key), not the report. The exact reason was not known, because the code did not log it. The interview seemed fine because Zarina falls back to question-bank follow-ups when the model fails. `runAi` now logs the status, request id and message.
 
 ## 2026-12-26: Zarina picks up the candidate's words on about half her follow-ups (VI-41)
 
-The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-7 also meant every follow-up came from the question bank, which cannot react to an answer.
+The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-8 also meant every follow-up came from the question bank, which cannot react to an answer.

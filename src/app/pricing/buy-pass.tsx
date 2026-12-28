@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { InAppNote } from "@/components/in-app-note";
+import { track } from "@/lib/browser/analytics";
 import { rememberPass } from "@/lib/browser/pro-pass";
 import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
@@ -107,6 +109,14 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
       .catch(() => undefined);
   };
 
+  // PAY-29: a signed-out buyer signs in and comes straight back to this pass's window, not to the top of the page. `busy`
+  // is cleared because the router keeps this page alive: Back would otherwise find the button stuck on "Opening…".
+  const toSignIn = () => {
+    setBusy(false);
+    dialog.current?.close();
+    router.push(`/signin?${new URLSearchParams({ reason: "pass", next: `/pricing?buy=${planId}` })}`);
+  };
+
   const applyPromo = async () => {
     const c = code.trim();
     if (!c || checking) return;
@@ -115,9 +125,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
     const res = await fetch("/api/billing/promo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, code: c }) }).catch(() => null);
     setChecking(false);
     if (res?.status === 401) {
-      dialog.current?.close();
-      router.push("/signin?next=/pricing");
-      return;
+      return toSignIn();
     }
     const body = (await res?.json().catch(() => null)) as (Promo & { error?: string }) | null;
     if (!res?.ok || !body?.code) {
@@ -164,9 +172,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
       throw new Error(body?.error ?? "The price has changed. Please check it and try again.");
     }
     if (res.status === 401) {
-      dialog.current?.close();
-      router.push("/signin?next=/pricing");
-      return;
+      return toSignIn();
     }
     const order = (await res.json().catch(() => null)) as (RazorpayOrder & { free?: boolean }) | null;
     // PAY-9: a 100% code needs no payment; the server has already started the pass.
@@ -193,6 +199,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           const body = (await v?.json().catch(() => null)) as { order?: string; error?: string } | null;
           // Verified or still being confirmed: the return page shows the outcome from our records.
           if (v && (v.ok || v.status === 202)) {
+            if (v.ok) track("purchase", { plan: planId, currency: order.currency, value: order.amount / 100 }); // AN-3
             rememberPass("pro"); // PAY-23: the next lesson opens behind a placeholder, not the pass card.
             return router.push(`/pricing/return?order_id=${encodeURIComponent(body?.order ?? order.receipt)}`);
           }
@@ -215,6 +222,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
     checkout.on("payment.failed", (r) => {
       failure = r.error?.description ? `The payment failed: ${r.error.description}` : "The payment failed. Please try again or use another method.";
     });
+    track("checkout_start", { plan: planId }); // AN-3
     // Our dialog sits in the browser's top layer, above Razorpay's window, so it steps aside while
     // Razorpay is open and comes back with the message if the payment is cancelled or fails.
     dialog.current?.close();
@@ -229,9 +237,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
       if (provider === "razorpay") return await payRazorpay();
       const res = await fetch("/api/billing/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, phone, agree }) });
       if (res.status === 401) {
-        dialog.current?.close();
-        router.push("/signin?next=/pricing");
-        return;
+        return toSignIn();
       }
       const data = (await res.json().catch(() => null)) as { paymentSessionId?: string; mode?: "sandbox" | "production"; error?: string } | null;
       if (!res.ok || !data?.paymentSessionId || !data.mode) throw new Error(data?.error ?? "Could not start the payment. Please try again.");
@@ -385,6 +391,8 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
               />
             </label>
           )}
+
+          <InAppNote forWhat="pay" path={`/pricing?buy=${planId}`} />
 
           {error && (
             <p role="alert" className="rounded-2xl bg-rose-50 px-3 py-2 text-sm text-rose-900 dark:bg-rose-950 dark:text-rose-100">

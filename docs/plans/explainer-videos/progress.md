@@ -121,11 +121,80 @@ One row per lesson, in batch order (plan.md). Voice: "openai-marin" is the usual
 | 14 | ai-act-risk-classes | live | 242 | kokoro | |
 | 14 | ai-act-high-risk-duties | live | 238 | kokoro | |
 | 14 | ai-act-general-purpose-and-transparency | live | 241 | kokoro | |
-| 15 | iso-42001-in-depth | voiced | | kokoro | |
-| 15 | nist-ai-rmf-in-practice | voiced | | kokoro | |
-| 15 | one-control-set | voiced | | kokoro | |
-| 15 | ai-inventory-and-tiering | voiced | | kokoro | |
-| 15 | model-risk-management-in-depth | voiced | | kokoro | |
-| 15 | independent-validation | voiced | | kokoro | |
-| 15 | fairness-testing-in-depth | voiced | | kokoro | |
-| 15 | risk-limits-and-monitoring | voiced | | kokoro | |
+| 15 | iso-42001-in-depth | live | 236 | kokoro | |
+| 15 | nist-ai-rmf-in-practice | live | 231 | kokoro | |
+| 15 | one-control-set | live | 233 | kokoro | |
+| 15 | ai-inventory-and-tiering | live | 234 | kokoro | |
+| 15 | model-risk-management-in-depth | live | 235 | kokoro | |
+| 15 | independent-validation | live | 229 | kokoro | |
+| 15 | fairness-testing-in-depth | live | 235 | kokoro | |
+| 15 | risk-limits-and-monitoring | live | 237 | kokoro | |
+| 16 | ai-impact-assessments | live | 234 | kokoro | |
+| 16 | auditing-ai-systems | live | 231 | kokoro | |
+| 16 | documentation-that-holds-up | live | 229 | kokoro | |
+| 16 | assessing-ai-vendors | live | 233 | kokoro | |
+| 16 | serious-incident-reporting | live | 242 | kokoro | |
+| 16 | dpdp-act-in-depth | live | 246 | kokoro | |
+| 16 | personal-data-in-models | live | 235 | kokoro | |
+| 16 | automated-decisions-and-explanations | live | 236 | kokoro | |
+| 17 | optimisers-in-depth | live | 237 | kokoro | |
+| 17 | learning-rate-and-batch-size | live | 228 | kokoro | |
+| 17 | signal-flow-and-initialisation | live | 241 | kokoro | |
+| 17 | debugging-training-runs | live | 237 | kokoro | |
+| 17 | boosting-objective-maths | live | 222 | kokoro | |
+| 17 | histogram-boosting-internals | live | 233 | kokoro | |
+| 17 | categories-and-missing-values-in-boosting | live | 240 | kokoro | |
+| 17 | boosting-custom-objectives | live | 235 | kokoro | |
+| 18 | data-parallel-training-in-depth | live | 243 | kokoro | |
+| 18 | training-memory-in-depth | live | 243 | kokoro | |
+| 18 | input-pipelines-and-gpu-use | live | 237 | kokoro | |
+| 18 | fault-tolerant-training | live | 240 | kokoro | |
+| 18 | two-tower-retrieval-in-depth | live | 238 | kokoro | |
+| 18 | ranking-models-in-depth | live | 247 | kokoro | |
+| 18 | learning-from-biased-clicks | live | 233 | kokoro | |
+| 18 | exploration-and-feedback-loops | live | 241 | kokoro | |
+| 19 | causal-graphs-and-confounding | live | 232 | kokoro | |
+| 19 | propensity-weighting-in-depth | live | 230 | kokoro | |
+| 19 | natural-experiments | live | 232 | kokoro | |
+| 19 | uplift-modelling | live | 230 | kokoro | |
+| 19 | experiments-with-interference | live | 224 | kokoro | |
+| 19 | probabilistic-forecasting | live | 232 | kokoro | |
+| 19 | global-forecasting-models | live | 228 | kokoro | |
+| 19 | hierarchies-and-slow-sellers | live | 231 | kokoro | |
+| 19 | forecasts-in-production | live | 221 | kokoro | |
+| 20 | model-test-suites | live | 226 | kokoro | |
+| 20 | model-promotion-gates | live | 229 | kokoro | |
+| 20 | progressive-model-rollouts | live | 226 | kokoro | |
+| 20 | retraining-policies | live | 212 | kokoro | |
+| 20 | drift-tests-in-depth | live | 226 | kokoro | |
+| 20 | drift-in-text-and-embeddings | live | 221 | kokoro | |
+| 20 | estimating-quality-without-labels | live | 222 | kokoro | |
+| 20 | monitoring-alerts-that-hold | live | 214 | kokoro | |
+| 21 | point-in-time-features | live | 220 | kokoro | |
+| 21 | online-offline-consistency | live | 234 | kokoro | |
+| 21 | streaming-features | live | 221 | kokoro | |
+| 21 | feature-platform-operations | live | 217 | kokoro | |
+| 21 | gpu-autoscaling-in-depth | live | 225 | kokoro | |
+| 21 | gpu-sharing-and-scheduling | live | 236 | kokoro | |
+| 21 | ml-finops | live | 228 | kokoro | |
+| 21 | ml-platform-design | live | 220 | kokoro | |
+| 22 | ai-attack-trees | live | 219 | kokoro | |
+| 22 | injection-detection-in-depth | live | 229 | kokoro | |
+| 22 | information-flow-control | live | 230 | kokoro | |
+| 22 | exfiltration-and-egress | live | 226 | kokoro | |
+| 22 | attack-success-statistics | live | 232 | kokoro | |
+| 22 | automated-red-teaming | live | 237 | kokoro | |
+| 22 | red-team-scope-and-findings | live | 225 | kokoro | |
+| 22 | guardrail-tuning | live | 232 | kokoro | |
+| 23 | model-file-security | live | 227 | kokoro | |
+| 23 | signing-and-provenance | live | 220 | kokoro | |
+| 23 | poisoning-and-backdoors-in-depth | live | 239 | kokoro | |
+| 23 | third-party-model-and-tool-risk | live | 224 | kokoro | |
+| 23 | membership-inference-in-depth | live | 229 | kokoro | |
+| 23 | differential-privacy-in-depth | live | 224 | kokoro | |
+| 23 | memorisation-and-extraction | live | 226 | kokoro | |
+| 23 | embedding-and-model-theft | live | 233 | kokoro | |
+| 24 | agent-credentials-in-depth | live | 226 | kokoro | |
+| 24 | sandboxes-in-depth | live | 225 | kokoro | |
+| 24 | detecting-hijacked-agents | live | 228 | kokoro | |
+| 24 | agent-containment-and-forensics | live | 228 | kokoro | |

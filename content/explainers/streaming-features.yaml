@@ -1,0 +1,182 @@
+id: streaming-features
+title: "Card fraud in ten minutes. Is an hour-old count good enough?"
+summary: "A card company's nightly feature misses attacks of many small payments. See windows, event time and watermarks, duplicates and ids, how much a short window misses right now, testing the value of freshness before building, state that survives, and a training twin that matched live within a point."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-26
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/streaming-features-af8cda45b0.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/streaming-features-af8cda45b0.jpg"
+  seconds: 222
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P3/streaming-features.mdx: nightly payments yesterday; 61% -> 74% at the same blocks, one hour old 62%; tumbling,
+# sliding, session; one-minute buckets, error at most one bucket; average delay 20 s: one minute a third missing, five minutes about 7%, an hour
+# half a percent, 30 s wait about 93%; hourly job taking ten minutes 40 minutes old; 90% within 5 s, 99% within 70 s, old terminals every
+# 15 minutes; ids kept 24 hours; 20 million cards, 3 payments a day, about 100 MB vs almost 10 GB; within a point (batch-21-numbers.py).
+scenes:
+  - chapter: "Ten minutes"
+    voice: "A practical puzzle. Pause after the question."
+    say: "A card company counts each card's payments every night. But someone who steals a card number often tries it many times within ten minutes, and last night's count shows nothing. A live stream is costly to build and run. Would a count that is one hour old catch most of these attacks? Decide before we look at what freshness is worth."
+    beats:
+      - at: "A card company"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.45, text: "ten minutes", size: 60 } }
+          - { show: { type: card, id: a1, x: 8, y: 2.6, w: 10, tone: dim, icon: card, text: "nightly: payments yesterday" } }
+      - at: "many times within ten minutes"
+        do: [{ show: { type: chip, id: b1, x: 4.4, y: 3.6, tone: red, text: "attack: minutes" } }]
+      - at: "last night's count"
+        do: [{ show: { type: chip, id: c1, x: 11.6, y: 3.6, tone: brass, text: "nightly count: blind" } }]
+      - at: "costly to build"
+        do: [{ show: { type: chip, id: d1, x: 8, y: 4.5, tone: dim, text: "streams cost effort" } }]
+      - at: "one hour old"
+        do: [{ show: { type: lottie, id: th1, x: 8, y: 6.0, size: 1.0, name: curious } }]
+
+  - chapter: "Windows"
+    voice: "Clear. Three shapes."
+    say: "A streaming feature is updated as events arrive. First, pick a window. Tumbling windows run from two o'clock to ten past, then to twenty past, so at ten past and one second the count drops to zero. A sliding window is always the last ten minutes from now, which is what a model needs. Session windows group events that follow closely, like one visit to a website."
+    beats:
+      - at: "updated as events arrive"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t2_, x: 8, y: 1.35, text: "windows", size: 52 } }
+          - { show: { type: chip, id: a2, x: 8, y: 2.4, tone: dim, text: "updated as events arrive" } }
+      - at: "Tumbling windows"
+        do: [{ show: { type: card, id: b2, x: 8, y: 3.4, w: 10, tone: brass, icon: layers, text: "tumbling: resets to zero" } }]
+      - at: "A sliding window"
+        do: [{ show: { type: card, id: c2, x: 8, y: 4.5, w: 10, tone: sea, icon: check, text: "sliding: last ten minutes" } }]
+      - at: "Session windows"
+        do: [{ show: { type: card, id: d2, x: 8, y: 5.6, w: 10, tone: dim, icon: user, text: "session: one visit" } }]
+
+  - chapter: "Buckets"
+    voice: "Steady. A practical trick."
+    say: "A true sliding window must forget each event after exactly ten minutes. A common shortcut keeps one count per minute, and adds the last ten. The error is at most one bucket: one minute out of ten. And keep raw events for quiet cards: for twenty million cards with three payments a day, an hour of events needs about a hundred megabytes, against almost ten gigabytes of fixed buckets."
+    beats:
+      - at: "forget each event"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t3_, x: 8, y: 1.35, text: "buckets", size: 52 } }
+          - { show: { type: chip, id: a3, x: 8, y: 2.4, tone: dim, text: "exact: forget after 10 minutes" } }
+      - at: "one count per minute"
+        do: [{ show: { type: dots, id: b3, x: 8, y: 3.4, w: 6, cols: 10, groups: [{ n: 10, tone: sea }] } }]
+      - at: "at most one bucket"
+        do: [{ show: { type: chip, id: c3, x: 8, y: 4.3, tone: sea, text: "error: at most 1 of 10" } }]
+      - at: "twenty million cards"
+        do: [{ show: { type: card, id: d3, x: 8, y: 5.3, w: 10, tone: dim, icon: database, text: "20 million cards, 3 a day" } }]
+      - at: "a hundred megabytes"
+        do: [{ show: { type: chip, id: e3, x: 4.4, y: 6.3, tone: sea, text: "raw events: ~100 MB" } }]
+      - at: "almost ten gigabytes"
+        do: [{ show: { type: chip, id: f3, x: 11.6, y: 6.3, tone: red, text: "fixed buckets: ~10 GB" } }]
+
+  - chapter: "Late and repeated"
+    voice: "Clear. Two problems."
+    say: "A payment terminal in a tunnel sends its message three minutes late. Count by event time, or a burst of delayed messages looks like an attack. A watermark says all events up to some time have probably arrived, so a window can close. And most message systems deliver at least once, so give each event an id, remember the ids, and skip repeats. After a crash, a checkpoint restores the counts with their place in the log, so nothing is lost or counted twice."
+    beats:
+      - at: "in a tunnel"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t4_, x: 8, y: 1.35, text: "late and repeated", size: 52 } }
+          - { show: { type: chip, id: a4, x: 8, y: 2.4, tone: brass, text: "message: 3 minutes late" } }
+      - at: "Count by event time"
+        do: [{ show: { type: card, id: b4, x: 8, y: 3.4, w: 10, tone: sea, icon: check, text: "count by event time" } }]
+      - at: "A watermark"
+        do: [{ show: { type: card, id: c4, x: 8, y: 4.5, w: 10, tone: brass, icon: doc, text: "watermark: up to here, all in" } }]
+      - at: "at least once"
+        do: [{ show: { type: chip, id: d4, x: 8, y: 5.5, tone: red, text: "delivered at least once" } }]
+      - at: "give each event an id"
+        do: [{ show: { type: chip, id: e4, x: 8, y: 6.3, tone: sea, text: "ids: skip repeats" } }]
+      - at: "a checkpoint"
+        do: [{ show: { type: chip, id: f4, x: 8, y: 7.1, tone: sea, text: "checkpoint: state + position" } }]
+
+  - chapter: "What's missing now"
+    voice: "Steady. Numbers, slowly."
+    say: "A live decision can't wait, so it reads whatever has arrived. With an average delay of twenty seconds, a one-minute window misses about a third of its events right now. A five-minute window misses about seven percent, and an hour, half a percent. So very short windows are fragile: a slow network makes calm customers look calmer. That's fine, as long as training has the same gap."
+    beats:
+      - at: "can't wait"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t5_, x: 8, y: 1.35, text: "what's missing now", size: 52 } }
+          - { show: { type: chip, id: a5, x: 8, y: 2.3, tone: dim, text: "average delay: 20 s" } }
+      - at: "about a third"
+        do: [{ show: { type: bar, id: b5, x: 6.4, y: 3.3, w: 10, value: 0.33, format: percent, tone: red, label: "missing now: 1-minute window" } }]
+      - at: "about seven percent"
+        do: [{ show: { type: bar, id: c5, x: 6.4, y: 4.1, w: 10, value: 0.07, format: percent, tone: brass, label: "5 minutes" } }]
+      - at: "half a percent"
+        do: [{ show: { type: chip, id: d5, x: 8, y: 4.9, tone: sea, text: "an hour: 0.5%" } }]
+      - at: "very short windows are fragile"
+        do: [{ show: { type: card, id: e5, x: 8, y: 5.8, w: 10, tone: red, icon: warning, text: "slow network: fewer payments" } }]
+
+  - chapter: "Test the value first"
+    voice: "Practical. Before building."
+    say: "Before building a stream, test its value offline. Train three times: with the feature as of the decision, with a copy one hour old, and with one a day old. The difference is the value of freshness. Sometimes it's zero, like a favourite shop category. And a batch job is often enough: an hourly job that takes ten minutes is forty minutes old on average."
+    beats:
+      - at: "test its value offline"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t6_, x: 8, y: 1.35, text: "test the value first", size: 52 } }
+      - at: "Train three times"
+        do: [{ show: { type: card, id: a6, x: 8, y: 2.5, w: 10, tone: brass, icon: model, text: "now, one hour old, one day old" } }]
+      - at: "the value of freshness"
+        do: [{ show: { type: chip, id: b6, x: 8, y: 3.5, tone: sea, text: "gap = value of freshness" } }]
+      - at: "a favourite shop category"
+        do: [{ show: { type: chip, id: c6, x: 8, y: 4.3, tone: dim, text: "favourite category: zero" } }]
+      - at: "forty minutes old"
+        do: [{ show: { type: card, id: d6, x: 8, y: 5.4, w: 10, tone: sea, icon: chart, text: "hourly job: ~40 minutes old" } }]
+
+  - chapter: "The card test"
+    voice: "A short story. Numbers, slowly."
+    say: "For the card company, payments in the last ten minutes, as of the decision, raised fraud caught at the same number of blocks from sixty one percent to seventy four. Messages arrive fast: ninety percent within five seconds, ninety nine within seventy. They chose event time, one-minute buckets, no waiting, and ids kept for twenty four hours."
+    beats:
+      - at: "For the card company"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7_, x: 8, y: 1.35, text: "the card test", size: 52 } }
+      - at: "sixty one percent"
+        do: [{ show: { type: bar, id: a7, x: 6.4, y: 2.5, w: 10, value: 0.61, format: percent, tone: brass, label: "fraud caught: nightly" } }]
+      - at: "seventy four"
+        do: [{ show: { type: bar, id: b7, x: 6.4, y: 3.3, w: 10, value: 0.74, format: percent, tone: sea, label: "last 10 minutes, live" } }]
+      - at: "ninety percent within five seconds"
+        do: [{ show: { type: chip, id: c7, x: 8, y: 4.2, tone: sea, text: "90% in 5 s, 99% in 70 s" } }]
+      - at: "They chose event time"
+        do: [{ show: { type: card, id: d7, x: 8, y: 5.3, w: 10, tone: sea, icon: check, text: "event time, 1-minute buckets" } }]
+      - at: "twenty four hours"
+        do: [{ show: { type: chip, id: e7, x: 8, y: 6.3, tone: dim, text: "ids kept 24 hours" } }]
+
+  - chapter: "The training twin"
+    voice: "Clear. A warning, then a fix."
+    say: "Old terminals that report every fifteen minutes always miss the window, so a flag, terminal reports late, became a feature. The first training set recomputed counts from complete data, every late event included, and the live score was off from day one. The second used arrival times, and offline and live results agreed within a point. A chart now shows the median delay and the share arriving after seventy seconds, with an alert if it doubles."
+    beats:
+      - at: "Old terminals"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8_, x: 8, y: 1.35, text: "the training twin", size: 52 } }
+          - { show: { type: chip, id: a8, x: 8, y: 2.4, tone: brass, text: "old terminals: every 15 min" } }
+      - at: "terminal reports late"
+        do: [{ show: { type: chip, id: b8, x: 8, y: 3.2, tone: sea, text: "flag: reports late" } }]
+      - at: "from complete data"
+        do: [{ show: { type: card, id: c8, x: 8, y: 4.3, w: 10, tone: red, icon: warning, text: "complete counts: too high" } }]
+      - at: "arrival times"
+        do: [{ show: { type: card, id: d8, x: 8, y: 5.4, w: 10, tone: sea, icon: check, text: "arrival times: within a point" } }]
+      - at: "A chart now shows"
+        do: [{ show: { type: chip, id: e8, x: 8, y: 6.4, tone: brass, text: "alert: late share doubles" } }]
+
+  - chapter: "What you learnt"
+    voice: "Answer the opening question first, simply. Then warm and steady, with a clear pause after each number."
+    say: "So would an hour-old count catch most attacks? No: it caught sixty two percent, barely above nightly, while the live count caught seventy four. Here's what you learnt. One: use a sliding window. Two: count by event time. Three: skip repeats by id. Four: test freshness before building. And five: train on what arrived. Now try it: price your freshest feature."
+    beats:
+      - at: "So would an hour-old count"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One:"
+        do: [{ show: { type: point, id: pt1, x: 6.6, y: 2.25, w: 11.6, n: 1, text: "Use a sliding window" } }]
+      - at: "Two:"
+        do: [{ show: { type: point, id: pt2, x: 6.6, y: 3.1, w: 11.6, n: 2, text: "Count by event time" } }]
+      - at: "Three:"
+        do: [{ show: { type: point, id: pt3, x: 6.6, y: 3.95, w: 11.6, n: 3, text: "Skip repeats by id" } }]
+      - at: "Four:"
+        do: [{ show: { type: point, id: pt4, x: 6.6, y: 4.8, w: 11.6, n: 4, text: "Test freshness first" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: pt5, x: 6.6, y: 5.65, w: 11.6, n: 5, text: "Train on what arrived" } }]
+      - at: "Now try it"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: price your freshness", tone: sea, w: 8.4, icon: sparkle } }]

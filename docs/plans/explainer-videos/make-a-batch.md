@@ -195,3 +195,67 @@ A lesson switched to the free voice is re-voiced whole (the clip stamp names the
 - A bar that moves to a later month must not keep an earlier month's label: risk-limits-and-monitoring part 8 and one-control-set part 8 label the change, not one end of it.
 
 **Review notes, not changed:** fairness-testing-in-depth's 36.8% approval is said as "about thirty seven" because the bar shows 37%. risk-limits-and-monitoring's alarm figures were recomputed from the binomial distribution and match the lesson (red at 7: 39%, at 11: 4% and 66%).
+
+**Batch 16.** Ids: `ai-impact-assessments auditing-ai-systems documentation-that-holds-up assessing-ai-vendors serious-incident-reporting dpdp-act-in-depth personal-data-in-models automated-decisions-and-explanations`. Written in the making session on 26 Dec; figures in batch-16-numbers.py.
+
+- Governance and data-law videos say "teaching material, not legal advice" and keep to the lessons' facts as checked on 22 December 2026 (GDPR Articles 22 and 35, AI Act Articles 27, 73 and 86, DPDP dates, CERT-In six hours, EDPB Opinion 28/2024, SCHUFA and Dun & Bradstreet rulings).
+- Percentages with a decimal on a bar use the decimal format with max 100 (automated-decisions-and-explanations part 3: 99.40); a figure said with a decimal but shown on a chip stays on a chip (auditing-ai-systems part 8: 14.6%).
+- Count bars for hours and days (serious-incident-reporting parts 3 and 5) and crore rupees (dpdp-act-in-depth part 7) use exact values on a shared max.
+- Watch the pans: down, right, left after down returns to an earlier screen; auditing-ai-systems part 9 was changed to down.
+- Hooks frame a supposed starting point where the lesson gives none ("Suppose one tick at sign up", "Someone on the team says"), never a new figure.
+
+**Review notes, not changed:** auditing-ai-systems says "about six hundred" for 584 (the lesson's own rounding). automated-decisions-and-explanations says nineteen percent for 212 of 1,140 (18.6%, as the lesson). assessing-ai-vendors' retention bar shows months, so 30 days shows as 1.
+
+**Batch 17.** Ids: `optimisers-in-depth learning-rate-and-batch-size signal-flow-and-initialisation debugging-training-runs boosting-objective-maths histogram-boosting-internals categories-and-missing-values-in-boosting boosting-custom-objectives`. Written in the making session on 26 Dec; figures in batch-17-numbers.py.
+
+- Machine-learning videos say formulas in words and show them on cards ("g = p − y", "factor = √(n × variance ÷ 2)"); a superscript minus does not render in chips, so chips avoid it ("layer 20: almost 0").
+- `dots` needs `w`, `cols` and `groups: [{ n, tone }]`; `node` takes no `w` and wants an icon; lottie size is at least 1.
+- Steps, rows and minutes are count bars on a shared max; small decimals (gains, factors, NDCG changes, learning rates in 10,000ths) are decimal bars whose max is chosen so value × max prints the lesson's figure.
+- A number that moves through several fixes is one bar moved step by step (histogram-boosting-internals part 8: 95 → 84 → 55 → 31 → 20 minutes).
+
+**Review notes, not changed:** optimisers-in-depth shows the uncorrected first Adam step as 3.20 (exactly 3.16; the lesson says 3.2). learning-rate-and-batch-size says "about eight thousand" for 8,192 and "about four thousand" for a critical batch of 4,096. categories-and-missing-values-in-boosting says "over five hundred trillion" for 2^49 − 1 = 562,949,953,421,311.
+
+**Batch 18.** Ids: `data-parallel-training-in-depth training-memory-in-depth input-pipelines-and-gpu-use fault-tolerant-training two-tower-retrieval-in-depth ranking-models-in-depth learning-from-biased-clicks exploration-and-feedback-loops`. Written in the making session on 26 Dec; figures in batch-18-numbers.py.
+
+**Batch 19.** Ids: `causal-graphs-and-confounding propensity-weighting-in-depth natural-experiments uplift-modelling experiments-with-interference probabilistic-forecasting global-forecasting-models hierarchies-and-slow-sellers forecasts-in-production`. Written in the making session on 26 Dec; figures in batch-19-numbers.py (global-forecasting-models uses the lesson's table as given; the interference margin of ±1.7 is the lesson's, an exact recompute from its rounded inputs gives 1.8). Negative figures go in chips as a plain hyphen (-0.16), never a superscript minus. Hooks end on more than three words ("Decide before we look at the costs.") so the layout check stays quiet.
+
+- Tiny percentages (0.1% against 0.9%, 1.9% against 14.3%) need a small bar max, or the bars are invisible: ranking-models-in-depth uses max 2 and max 20.
+- Two cues that overlap ("from fourteen percent to five", "falls from fourteen") fire in the wrong order; pick cues that do not share words.
+- Prices are illustrations and say so (fault-tolerant-training part 7: "check current prices").
+
+**Review notes, not changed:** input-pipelines-and-gpu-use says nine thousand one hundred for 9,091 (the lesson's figure). two-tower-retrieval-in-depth says "about four hundred times" for 410. fault-tolerant-training's 12 hours for 4,096 GPUs is 12.2.
+
+**Batch 20.** Ids: `model-test-suites model-promotion-gates progressive-model-rollouts retraining-policies drift-tests-in-depth drift-in-text-and-embeddings estimating-quality-without-labels monitoring-alerts-that-hold`. Written in the making session on 26 Dec; figures in batch-20-numbers.py. The rollout sample size (6,340 per arm) uses 95% power, as the lesson does; an 80% power formula gives about 3,800.
+
+- A `percent` bar shows value × 100 whatever its max, so a share like 1.1% needs `decimal` with max 10 and "(%)" in the label (drift-in-text-and-embeddings part 7).
+- Scripts below 600 words: add a sentence from the lesson's failure list rather than padding (drift-in-text, monitoring-alerts).
+
+**Review notes, not changed:** retraining-policies says forty cents for going from 12.6 to 14 days (the lesson's figure; exact is 33 cents) and four hundred and three for daily (402.5). drift-tests-in-depth says half an SD gives 0.24 (the lesson's simulated value; d² is 0.25) and 0.050 for 50 buckets (0.049).
+
+**Batch 21.** Ids: `point-in-time-features online-offline-consistency streaming-features feature-platform-operations gpu-autoscaling-in-depth gpu-sharing-and-scheduling ml-finops ml-platform-design`. Written in the making session on 26 Dec; figures in batch-21-numbers.py (AUCs, policy tables and server hours are the lessons' simulation output, used as given). ml-finops says its prices are examples and to check current ones.
+
+- A share the lesson only describes ("distance differs in nearly every row") goes in a chip, not a bar: a bar would print a number the lesson never gave.
+- `count` bars take a `unit` ("weeks", "k$") for sums that are not percentages (ml-platform-design).
+
+**Review notes, not changed:** feature-platform-operations says 183 hours for a year of 30-minute jobs (182.5) and 77 GB (76.8). ml-platform-design says about $860,000 (864,000) and four minutes a month for 99.99% (4.3).
+
+**Batch 22.** Ids: `ai-attack-trees injection-detection-in-depth information-flow-control exfiltration-and-egress attack-success-statistics automated-red-teaming red-team-scope-and-findings guardrail-tuning`. Written in the making session on 26 Dec; figures in batch-22-numbers.py (attack-tree chances, CaMeL's task rates and the layer simulation are used as the lessons give them). ml-style prices in automated-red-teaming are examples.
+
+- The schema caps chip and card text at 32 characters, formulas included: write `s·harm > (1-s)·refusal`, not the full sentence.
+- A cue must match the spoken words exactly: "Good and Turing's" does not match the cue "Good and Turing" (automated-red-teaming).
+- Small rates such as 2.7% or 0.7% go in `decimal` bars with max 10 or 100 and "(%)" in the label, or the bar rounds them to whole percent.
+
+**Review notes, not changed:** guardrail-tuning says three independent layers miss 0.1% (0.11³ is 0.13%; the lesson's simulation) and about $13,000 a month (13,667). red-team-scope-and-findings derives "in nine days" from two weeks minus day five.
+
+**Batch 23.** Ids: `model-file-security signing-and-provenance poisoning-and-backdoors-in-depth third-party-model-and-tool-risk membership-inference-in-depth differential-privacy-in-depth memorisation-and-extraction embedding-and-model-theft`. Written in the making session on 26 Dec; figures in batch-23-numbers.py (study results, simulation ranks and audit counts are used as the lessons give them).
+
+- The transcriber can invent closing lines that were never spoken ("thanks for watching", "for more information visit www.fema.gov"); wer.py shows them as extra words at the end of a part, and they are cut from that part's words.json before rendering.
+- The first beat's cue must fall within the first three words of part 1 (signing-and-provenance first had "software for harbour cranes").
+- When a lesson says "more than half", use a chip, not a bar that would print 50% (embedding-and-model-theft).
+
+**Review notes, not changed:** differential-privacy-in-depth shows the suspicion bar with two decimals (97.00). poisoning-and-backdoors-in-depth is 642 words, near the 650 limit.
+
+**Batch 24.** Ids: `agent-credentials-in-depth sandboxes-in-depth detecting-hijacked-agents agent-containment-and-forensics`. Written in the making session on 26 Dec; figures in batch-24-numbers.py. With this batch every one of the 182 expert lessons has a script.
+
+**Review notes, not changed:** sandboxes-in-depth quotes the lesson's example price (about $20 a month for 1.8 million runs, which matches 60,000 runs a day).
+

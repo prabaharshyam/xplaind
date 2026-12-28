@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { InAppNote } from "@/components/in-app-note";
 import { ACCOUNT_OPENS } from "@/lib/account-opens";
 import type { SignUpReason } from "@/lib/browser/account-sync";
 import { primaryButton, textLink } from "@/components/ui";
@@ -16,6 +17,8 @@ const ERRORS: Record<string, string> = {
   busy: "Too many tries from here. Please wait ten minutes and try again.",
   send: "We could not send the email. Please try again in a few minutes.",
   link: "That sign-in link has expired or was already used. Ask for a new one below.",
+  browser:
+    "Your email is confirmed, but the link opened in a different browser from the one you started in. Sign in here to carry on, with your password or a new sign-in link.",
   off: "Accounts are not switched on yet.",
 };
 
@@ -33,6 +36,7 @@ const REASONS: Record<SignUpReason, string> = {
   videos: "A free account opens every video lesson and video course.",
   courses: "A free account opens every course and certification.",
   project: "A free account opens every step of the project.",
+  pass: "Your pass goes on your account. You come straight back to pay.",
 };
 
 function GoogleMark() {
@@ -123,6 +127,7 @@ export function SignInForm({
       <input type="hidden" name="adult" value="yes" />
       <p className="text-sm text-zinc-600 dark:text-zinc-400">By continuing, you confirm you are 18 or older.</p>
 
+      <InAppNote forWhat="signin" />
       <div className="grid gap-2">
         {/* AQ-11: Google is a plain post to /auth/oauth like GitHub (Google's code flow through xplaind.in, AC-1c), so the
             two buttons match; Google's own script no longer loads. */}

@@ -32,8 +32,10 @@ for (const day of [3, 2, 1] as const) {
     const box = (await c.boundingBox())!;
     expect(box.y).toBeGreaterThan(0);
     // Small: the two soft choices share a line, on a 360 px phone too.
-    const [soon, later] = [await c.getByRole("button", { name: "I'll do it in some time" }).boundingBox(), await c.getByRole("button", { name: "Remind me later" }).boundingBox()];
-    expect(soon!.y).toBe(later!.y);
+    // Both read at one moment: the card is still sliding in, so two separate reads can differ.
+    const tops = await c.getByRole("button", { name: /^(I'll do it in some time|Remind me later)$/ }).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(tops).toHaveLength(2);
+    expect(tops[0]).toBe(tops[1]);
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     await page.waitForTimeout(500);
     if (process.env.SHOTS) await page.screenshot({ path: `test-results/shots/renewal-day-${day}-${page.viewportSize()!.width}.png` });
