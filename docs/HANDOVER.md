@@ -4,7 +4,7 @@ Written 2026-11-08, after PR 43. **Last updated 2026-12-28 (PAY-31: a tap on a P
 
 **Keep this file current.** At the end of every slice, update the "Last updated" line above, section 8 (what is built), section 12 (what is pending), section 13 (timeline) and, when you learn something the hard way, section 11. The owner asked for this on 16 Nov, and `CLAUDE.md` says so too.
 
-**Also merged 2026-12-29 (PR 329):** the site audit, P0 to P3: one source of facts, a calendar end for the introductory price, bridge cards, capstones with starter kits and a repository check, comparisons, open samples, proof on stories and profiles, structured data, a changelog and a companion repository script.
+**Also merged 2026-12-29 (PR 329):** the site audit, P0 to P3: one source of facts, a calendar end for the introductory price, bridge cards, capstones with starter kits and a repository check, comparisons, open samples, proof on stories and profiles, structured data, a changelog and a companion repository script. LF-1, "How did this lesson feel?", followed the same day.
 
 If you are that Claude: read this file first, then `CLAUDE.md`, `AGENTS.md`, and the requirement rows in `docs/PRD.md` for whatever you are about to change. The rest of `docs/` is background; section 14 says what each file is.
 
@@ -337,6 +337,8 @@ PRD IDs in brackets.
 - New visitor fixes (VC-1, 24 Dec): the level check is `placement-test.tsx` (role picker, `/start/[path]` for every role with a check) and `select.ts` (`FIRST_LEVEL` is B1; `isValidStaircase` also takes the older B3 start); `climbedThrough` in `score.ts` passes a level asked once. `studyTime()` in `src/lib/text.ts` is how a lesson's hours are written. `switchTimes()` in `src/lib/content/paths.ts` gives a role's time on the home page and /switch, at `SWITCH_HOURS`. `LaterStages` and `FoldWhenLocked` (`roadmap-gate.tsx`) are the signed-out roadmap (RG-2). Search's own pages are `src/lib/search/pages.ts`: add a page there when it should be found by a word that is in no title.
 - Site audit (28 Dec, PAY-30, PF-3, SE-20, SE-21, BC-1, CP-1 to CP-3, GR-1, OL-1, OS-2, OS-3, PF-4, SL-1, CL-1): facts, prices and counts come from `src/lib/product-facts.ts`; `BridgeCard` on lessons and questions; one-file sets in `content/site/` (capstones, comparisons, sample resume, changelog; add a changelog entry with each release); the repository check in `src/lib/ai/repo-files.ts`, `repo-review.ts` and `/api/ai/repo`; starter kits in `src/lib/projects/`; what a profile may show in `src/lib/learner/proof.ts`; roadmap questions in `src/lib/content/roadmap-faq.ts`; `npm run companion -- <folder>`; `e2e/audit.spec.ts` checks the key pages' HTML.
 
+- Lesson feedback (LF-1, 29 Dec): `src/app/stop/[id]/lesson-feedback.tsx` at the end of `LessonBody`, `/api/lesson-feedback`, table `lesson_feedback`; counts per lesson on /owner/metrics from `lesson_feedback_summary()`.
+
 ## 9. Data model
 
 Migrations in `supabase/migrations`, applied in order. Run them in the Supabase SQL editor (or with the CLI). **Which ones are applied in production is not recorded in the repo; check.**
@@ -362,6 +364,7 @@ Migrations in `supabase/migrations`, applied in order. Run them in the Supabase 
 | `20261129000000_funnel_positioning_events.sql` | Three more funnel events (PS-6): `interview_trial_done`, `resume_check`, `trial_upgrade_click`. **Run in production on 29 Nov** |
 | `20261214000000_payments_usd.sql` | `payments.currency` may be USD (GL-2; `amount_paise` holds cents for USD rows) and `metrics_summary()` counts rupee and dollar revenue apart. **Not yet run: run it before switching on NEXT_PUBLIC_USD_PRICES.** The site works without it while dollar prices are off |
 | `20261201000000_metrics_and_drills.sql` | `daily_drills` (DR-1, learners read and add their own) and `metrics_summary()` (MX-1, server only). **Run in production on 1 Dec** |
+| `20261229000000_lesson_feedback.sql` | `lesson_feedback` (LF-1, learners reach only their own) and `lesson_feedback_summary()` (server only). **Run in production on 29 Dec** |
 | `20261130020000_interview_report_sharing.sql` | `interview_reports.shared` (VI-32): a report's score card shared by link, set only by the server. **Run in production on 30 Nov** |
 | `20261130010000_project_submissions.sql` | `project_submissions` (CT-2): the learner's link to each guided project they built, for the certificate; learners read and change their own. **Run in production on 30 Nov** |
 | `20261130000000_interview_reports.sql` | `interview_reports` (VI-24): saved AI interview reports, learners read and delete their own, server writes; four interview step counts (VI-25). **Run in production on 30 Nov** |
@@ -595,6 +598,8 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 **Site audit (28 Dec), for the owner:** merged in PR 329. Profiles show project links, check scores and shared interviews added from 6 am on 29 December (`SHOWN_FROM`). Not yet tried: the repository check with a real AI call, and a public profile with real data. Read the drafts in `content/site/` (acceptance lines, comparisons, sample resume). Then, only the owner can: send Zaiphr Labs the corrections and record or post the drafts (`docs/strategy/launch-kit.md`); submit the sitemap and Change of Address in Search Console; publish the companion repository (and a template repository, then set `TEMPLATE_REPO` in `src/lib/projects/starter.ts`); give Xplaind's own profile links for `BRAND_PROFILES`; collect story proof with a written yes.
 
+**Lesson feedback (LF-1, 29 Dec):** its table and counting function (`20261229000000_lesson_feedback.sql`) were run in production on 29 Dec, before the merge. Read the answers on /owner/metrics.
+
 **Launch checks (26 Dec), for the owner:** merged on 27 Dec, privacy wording approved. Still to do: add Anthropic credits before ads start; try Google sign-in, a UPI payment and the microphone on a real phone from an Instagram link; raise the email limit (Resend's free plan sends 100 a day and sign-up confirmations share it) or turn off "Confirm email" in Supabase; put utm tags on every ad link; aim ads at India while prices are in rupees only. The promo codes end on 31 Dec. Later: `/interview` is 490 KB, and during the half-price offer 12 months costs the same per day as 6.
 
 **Second new visitor check (VC-2, 24 Dec):** 20 fixes merged in pull request 316 on 24 Dec and live, on the owner's "Fix all 20". Still open: the first seconds inside the 238 explainer videos show the old level code ("level B1"); the page's own start card now says it in words and `video/src/Explainer.tsx` is fixed for new renders. Anthropic moved its courses to academy.claude.com, and all nine of our links to them now go there (the last seven with VC-3, on the owner's "Fix the seven links"). The new course list shows other lengths than ours for six of those seven, and no completion badge for "Introduction to agent skills", which our data still gives a certificate. "Building with the Claude API" is marked as retiring soon, so lessons that point to it need a new pick.
@@ -776,6 +781,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 
 - **28 Dec (PAY-31):** the flaky paywall test traced to a real fault: on a signed-in learner's first Pro lesson the pass card showed, went away for the pass check and came back, and a tap in between was lost. The placeholder now shows from the first paint.
 - **28 Dec (site audit, P0 to P3):** "implement the P0 to P3 one by one": 15 requirements, merged in PR 329 on 29 Dec at the owner's word ("set the date for tomorrow and merge it").
+- **29 Dec (LF-1):** "How did this lesson feel?" at the end of every full lesson, on the owner's request; counts on /owner/metrics.
 - **28 Dec (CO-7):** owner asked about Fast Origin Transfer again. About US$0.14 a day now; three SEO tool crawlers join the robots.txt block. Deployment Storage (US$0.95 a day) is the larger line, driven by the number of production deploys.
 - **27 Dec (PAY-29, AC-14, AN-3, UX-36, SC-7):** final checks before the social media launch on 28 Dec: fixes on the way to paying, merged on the owner's "Open the PR and merge it", which also approved the privacy wording.
 - **24 Dec (VC-3):** "Fix the seven links": seven Anthropic course links move to academy.claude.com.
