@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import robots from "./robots";
 
-describe("robots.txt (CO-4)", () => {
+describe("robots.txt (CO-4, CO-7)", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("shuts out GoogleOther and AhrefsBot, and keeps search and AI answer crawlers in", () => {
+  it("shuts out GoogleOther and SEO tool crawlers, and keeps search and AI answer crawlers in", () => {
     vi.stubEnv("ALLOW_INDEXING", "1");
     const rules = [robots().rules].flat();
     const agents = (r: (typeof rules)[number]) => [r.userAgent].flat();
     const blocked = rules.find((r) => agents(r).includes("GoogleOther"))!;
-    expect(agents(blocked)).toEqual(["GoogleOther", "AhrefsBot"]);
+    expect(agents(blocked)).toEqual(["GoogleOther", "AhrefsBot", "MJ12bot", "SemrushBot", "SERankingBacklinksBot"]);
     expect(blocked.disallow).toBe("/");
     expect(blocked.allow).toBeUndefined();
     // Googlebot falls under "*", which stays open; the AI answer crawlers keep their own open rule.
