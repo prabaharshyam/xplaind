@@ -165,7 +165,7 @@ export function roadmapGraph(pathId: string, lessons: { id: string; title: strin
 }
 
 /**
- * SE-21: the passes with the exact rupee prices a buyer pays now (PAY-31).
+ * SE-21: the passes with the exact rupee prices a buyer pays now (PAY-32).
  */
 export function pricingGraph(): Record<string, unknown> {
   const url = `${siteUrl()}/pricing`;

@@ -66,7 +66,7 @@ describe("roadmap and pricing structured data (SE-21)", () => {
   it("gives the exact rupee price of every pass", () => {
     const offers = graphOf(pricingGraph()).flatMap((p) => p.offers as Node[]);
     // The 7-day pass is withdrawn from sale (PAY-19), so it must not be offered.
-    // PAY-31: what a buyer pays now, not the full price.
+    // PAY-32: what a buyer pays now, not the full price.
     expect(offers.map((o) => [o.priceCurrency, o.price])).toEqual([["INR", "399.00"], ["INR", "1747.00"], ["INR", "2027.00"]]);
     expect(offers.map((o) => o.price)).not.toContain("99.00");
   });

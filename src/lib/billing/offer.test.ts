@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { OFFER, OFFER_PLANS, offerPaise, offerPercentFor, passMinor } from "./offer";
 import { PLANS, money } from "./plans";
 
-describe("the standing 2027 offer (PAY-31)", () => {
+describe("the standing 2027 offer (PAY-32)", () => {
   it("is the owner's price: 27% off 6 months, 12 months for ₹2,027, 30 days unchanged", () => {
     expect(money(offerPaise("pass_6month"), "INR")).toBe("₹1,747");
     expect(money(offerPaise("pass_year"), "INR")).toBe("₹2,027");

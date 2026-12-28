@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/skeleton";
 import { isOwner, pct, retentionCell, rupees, stickiness, type Metrics } from "@/lib/metrics";
+import { getStop } from "@/lib/content";
 import { money } from "@/lib/billing/plans";
 import { currentUser, serviceClient, userClient } from "@/lib/supabase/server";
 
@@ -75,11 +76,12 @@ async function Board() {
   if (!user || !isOwner(user.email)) notFound();
   const admin = serviceClient();
   if (!admin) notFound();
-  const { data, error } = await admin.rpc("metrics_summary");
+  const [{ data, error }, feedback] = await Promise.all([admin.rpc("metrics_summary"), admin.rpc("lesson_feedback_summary")]);
   if (error || !data) return <p role="alert">The metrics could not be loaded: {error?.message ?? "no data"}.</p>;
   const m = data as Metrics;
   const a = m.activation_30d;
   const f = m.funnel_30d;
+  const felt = (feedback.data ?? []) as { stop_id: string; answers: number; loved: number; fine: number; lost: number; too_much: number }[];
   return (
     <div className="flex flex-col gap-10">
       <div>
@@ -152,6 +154,22 @@ async function Board() {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section aria-labelledby="felt-h">
+        <h2 id="felt-h" className="text-xl font-semibold">
+          How lessons felt
+        </h2>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Lessons that lost people or were too much come first. Up to 30.</p>
+        {feedback.error ? (
+          <p role="alert" className="mt-4">
+            The answers could not be loaded: {feedback.error.message}.
+          </p>
+        ) : felt.length === 0 ? (
+          <p className="mt-4">No answers yet.</p>
+        ) : (
+          <Table head={["Lesson", "Answers", "Loved it", "Fine", "Lost me", "Too much"]} rows={felt.map((r) => [getStop(r.stop_id)?.title ?? r.stop_id, r.answers, r.loved, r.fine, r.lost, r.too_much])} />
+        )}
       </section>
 
       {Object.keys(m.paid_by_plan).length > 0 && (

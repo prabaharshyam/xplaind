@@ -1,5 +1,5 @@
 "use client";
-// PAY-20, PAY-25, PAY-31: the pop-up that shows a first-time visitor the standing offer, once. No timer: the offer does
+// PAY-20, PAY-25, PAY-32: the pop-up that shows a first-time visitor the standing offer, once. No timer: the offer does
 // not end by itself (offer.ts), so nothing here says it does.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";

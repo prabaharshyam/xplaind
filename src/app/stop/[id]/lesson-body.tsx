@@ -1,3 +1,4 @@
+import { LessonFeedback } from "./lesson-feedback";
 import Link from "next/link";
 import { Fragment } from "react";
 import { MDXRemote } from "next-mdx-remote/rsc";
@@ -422,6 +423,7 @@ export function LessonBody({ id, lang }: { id: string; lang: PageLang }) {
               {interviewEl}
             </>
           )}
+          <LessonFeedback stopId={stop.id} lang={lang} />
     </>
   );
 }

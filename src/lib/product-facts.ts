@@ -54,7 +54,7 @@ export function productFacts() {
       projects: getProjects().length,
       courses: getContent().resources.length,
     },
-    /** Each pass on sale: what a buyer in India pays now, and the full price where an offer is on (PAY-31). */
+    /** Each pass on sale: what a buyer in India pays now, and the full price where an offer is on (PAY-32). */
     prices: ON_SALE_PLAN_IDS.map((id) => {
       const p = PLANS[id];
       const paise = offerPaise(id);

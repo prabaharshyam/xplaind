@@ -90,7 +90,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
   const currency = useCurrency();
   const plan = PLANS[planId];
-  // PAY-31: the standing offer. The server prices the order from the same numbers, and refuses one whose price has changed.
+  // PAY-32: the standing offer. The server prices the order from the same numbers, and refuses one whose price has changed.
   const offerOff = offerPercentFor(planId, currency);
   const base = priceMinor(plan, currency);
   const full = passMinor(planId, currency, offerOff);

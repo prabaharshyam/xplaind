@@ -1,4 +1,4 @@
-// PAY-22, PAY-31: the standing offer on the home page, straight after the hero. Plain HTML, the same for everyone who pays
+// PAY-22, PAY-32: the standing offer on the home page, straight after the hero. Plain HTML, the same for everyone who pays
 // in rupees; it has no timer because the offer has no end date (offer.ts).
 import Link from "next/link";
 import { offerPerDay } from "@/components/billing/holiday-offer";

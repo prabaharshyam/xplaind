@@ -1,4 +1,4 @@
-// PAY-31: the standing offer, 27% off 6 months and 12 months for ₹2,027, the same for a new buyer and one who has bought
+// PAY-32: the standing offer, 27% off 6 months and 12 months for ₹2,027, the same for a new buyer and one who has bought
 // before. The page and the server's own price are both checked; no order ever reaches the payment company.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";

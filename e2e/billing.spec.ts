@@ -20,7 +20,7 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByRole("link", { name: "Plans for colleges" })).toHaveAttribute("href", "/colleges");
   for (const price of ["₹399", "₹1,747", "₹2,394", "₹2,027", "₹4,788"]) await expect(page.getByText(price, { exact: true }).first()).toBeVisible();
   // PAY-20: the longer passes cost the 30-day price month by month; the price per day.
-  // PAY-31: the standing offer is on the page itself, with no timer and no word of an offer that ended.
+  // PAY-32: the standing offer is on the page itself, with no timer and no word of an offer that ended.
   await expect(page.getByText("₹13 a day").first()).toBeVisible();
   await expect(page.getByText("₹5.6 a day").first()).toBeVisible();
   await expect(page.getByText("12 months for ₹2,027. 6 months at 27% off.")).toBeVisible();
