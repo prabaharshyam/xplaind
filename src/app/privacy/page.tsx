@@ -58,7 +58,7 @@ const STORED: [string, string, string][] = [
   ],
   [
     "Interview readiness and projects (accounts only)",
-    "The score of each mock interview review, each AI voice interview and each AI project review made before 30 November 2026, the role or project, how many questions you answered, the date, and the link you gave to each guided project you submit. Apart from the AI interview reports above: not your answers, the interview transcript, your voice, a job description you pasted, your write-up or the README.",
+    "The score of each mock interview review, each AI voice interview and each AI repository check (never your code), the role or project, how many questions you answered, the date, and the link you gave to each guided project you submit. Apart from the AI interview reports above: not your answers, the interview transcript, your voice, a job description you pasted, your write-up or the README.",
     "To show your readiness trend and decide certificates. Deleted with your account; remove a project link from its project page.",
   ],
   [

@@ -1,5 +1,6 @@
 // Cross-file content checks (ED-8). Pure: takes a loaded bundle, returns issues.
 // Per-file checks live in schema.ts; this file checks how the files fit together.
+import { SITE_FILES } from "./site-schema";
 import { daysBetween } from "@/lib/dates";
 import { INTERVIEW_TOPICS } from "@/lib/interview-topics";
 import { PRICE_STALE_DAYS } from "@/lib/roadmap/cost";
@@ -455,6 +456,30 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     for (const id of w.sprint_projects) if (!bundle.projects.some((p) => p.data.id === id)) error(file, `sprint project "${id}" does not exist`, "SP-2");
     if (new Set(w.sprint_projects).size !== 3) error(file, "a sprint project is listed twice", "SP-2");
   }
+
+  // ---- capstones and comparisons (CP-1, CM-1) ---------------------------------
+  const { capstones, comparisons, resumeSample } = bundle.site;
+  if (capstones) {
+    const file = SITE_FILES.capstones.file;
+    const known = new Set(bundle.projects.map((p) => p.data.id));
+    for (const id of goalIds) if (!capstones.roles[id]) error(file, `role "${id}" has no capstones`, "CP-1");
+    for (const [role, ids] of Object.entries(capstones.roles)) {
+      if (!goalIds.has(role)) error(file, `role "${role}" is not a roadmap`, "CP-1");
+      if (new Set(ids).size !== 3) error(file, `role "${role}" lists a capstone twice`, "CP-1");
+      for (const id of ids) {
+        if (!known.has(id)) error(file, `project "${id}" does not exist`, "CP-1");
+        if (!capstones.acceptance[id]) error(file, `project "${id}" has no acceptance lines`, "CP-1");
+      }
+    }
+    for (const id of Object.keys(capstones.acceptance)) if (!known.has(id)) error(file, `project "${id}" does not exist`, "CP-1");
+    if (!isHumanName(capstones.reviewed_by)) gap(file, "no person has reviewed the acceptance lines yet", "ED-4");
+  }
+  if (comparisons) {
+    const file = SITE_FILES.comparisons.file;
+    for (const p of comparisons.pages) if (daysBetween(p.checked_on, opts.today) > PRICE_STALE_DAYS) gap(file, `${p.id} was checked on ${p.checked_on}; check it again`, "CM-1");
+    if (!isHumanName(comparisons.reviewed_by)) gap(file, "no person has reviewed the comparisons yet", "ED-4");
+  }
+  if (resumeSample && !isHumanName(resumeSample.reviewed_by)) gap(SITE_FILES.resumeSample.file, "no person has reviewed the sample resume yet", "ED-4");
 
   // ---- expert tier and its practice (EX-1 to EX-3) ---------------------------
   const drillIds = new Set(bundle.drills.map((d) => d.data.id));

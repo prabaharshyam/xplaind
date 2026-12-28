@@ -59,11 +59,12 @@ test("topic pages list lessons as cards", async ({ page }) => {
 test("a lesson shows its parts and a reading guide, and no XP", async ({ page }) => {
   await page.goto("/stop/what-is-ai");
   await expect(page.getByRole("heading", { name: /Part 1 of 5/ })).toBeVisible();
-  // LS-4: every lesson ends with how to explain it in an interview, and the follow-up to expect.
-  await unfold(page.locator("#explain")); // MF-1: the extras fold on phones
-  const explain = page.getByRole("region", { name: "How to explain this in an interview" });
-  await expect(explain).toBeVisible();
-  await expect(explain.getByText(/^Likely follow-up:/)).toBeVisible();
+  // BC-1: every lesson has the bridge card: understand it (in five languages), say it in English, the follow-up trap.
+  const bridge = page.getByRole("region", { name: "From understanding it to saying it" });
+  await expect(bridge.getByRole("heading", { level: 3 })).toHaveText(["1. Understand it", "2. Say it in an interview", "3. The follow-up trap"]);
+  const english = await bridge.locator("li p").first().innerText();
+  await bridge.getByRole("button", { name: "हिन्दी" }).click();
+  await expect(bridge.locator("li p").first()).not.toHaveText(english);
   await expect(page.getByText(/\bXP\b/)).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: /Lessons on the/ }).getByText("Next topic on this roadmap →")).toBeVisible();
   expect(await overflow(page)).toBe(false);

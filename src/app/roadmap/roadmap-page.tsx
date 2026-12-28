@@ -9,7 +9,7 @@ import { headerLink } from "@/components/roadmap/styles";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
 import { ExpertTrack } from "@/components/roadmap/expert-track";
-import { getPaths, getStops } from "@/lib/content";
+import { getPaths, getStops, roleCapstones } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
 import { proCatalog } from "@/lib/content/pro-lessons";
@@ -102,6 +102,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
           </>
         }
       />
+      <Capstones path={path} />
       <ExpertTrack path={path} />
       <RelatedPaths path={path} />
       {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
@@ -152,6 +153,27 @@ function RelatedPaths({ path }: { path: Goal }) {
         <List label="Related roadmaps">
           {(before ? [before] : next).map((p) => (
             <ListRow key={p.id} href={`/roadmap/${p.id}`} leading={<IconTile icon="map" />} title={p.name} meta={p.tagline} />
+          ))}
+        </List>
+      </div>
+    </section>
+  );
+}
+
+/** CP-1: the three projects to build for this role, the ones worth showing in an interview. */
+function Capstones({ path }: { path: Goal }) {
+  const three = roleCapstones(path.id);
+  if (!three.length) return null;
+  return (
+    <section id="capstones" aria-labelledby="capstones-h" className="mt-12 scroll-mt-24">
+      <h2 id="capstones-h" className="text-lg font-semibold">
+        Three projects to show an employer
+      </h2>
+      <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">Each has a starter kit and a list of what production-ready means.</p>
+      <div className="mt-3">
+        <List label="Capstone projects">
+          {three.map((c) => (
+            <ListRow key={c.id} href={`/projects/${c.id}`} leading={<IconTile icon="trophy" />} title={c.title} meta={c.summary} trailing={<span className="shrink-0 text-sm text-zinc-600 tabular-nums dark:text-zinc-400">{c.hours} hours</span>} />
           ))}
         </List>
       </div>
