@@ -999,6 +999,22 @@ export const TestimonialsFile = z.strictObject({
         outcome: Text.max(140).optional(),
         /** OS-1: the date the learner confirmed the outcome and said it may be shared. */
         outcome_on: IsoDate.optional(),
+        /**
+         * OS-2 (2026-12-28, site audit): the proof behind an outcome, each part only if the learner gave it and agreed to
+         * share it. Never filled in by us from memory or a guess.
+         */
+        proof: z
+          .strictObject({
+            linkedin: z.url().startsWith("https://www.linkedin.com/in/").optional(),
+            before_role: Text.max(80),
+            after_role: Text.max(80),
+            months: z.number().positive().max(60),
+            hours_per_week: z.number().positive().max(80),
+            project_url: z.url().startsWith("https://").optional(),
+            /** The hardest part of the interview, in their words. */
+            hurdle: Text.max(300).optional(),
+          })
+          .optional(),
       }),
     )
     .max(30),

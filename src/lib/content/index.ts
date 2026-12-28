@@ -12,6 +12,7 @@ import type { Bundle } from "./types";
 import { validateBundle } from "./validate";
 import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, Drill, Lab, GuidedPaper, BuilderMission, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
 import { LESSON_LANGS } from "./schema";
+import type { Changelog, Comparison, ResumeSample } from "./site-schema";
 
 let cached: Bundle | undefined;
 
@@ -60,6 +61,22 @@ export const getStop = (id: string): Stop | undefined => getStops().find((s) => 
 /** LT-1: a lesson in another language, if there is one. */
 export const getTranslation = (id: string, lang: string): StopTranslation | undefined =>
   getContent().translations.find((t) => t.data.id === id && t.data.lang === lang)?.data;
+/**
+ * BC-1: a lesson's idea in plain words in every language it is written in, English first, for the bridge card.
+ * `full` adds text from inside the lesson (PAY-23: only LessonBody may ask for it; other pages are public).
+ */
+export function lessonBridge(id: string, full = false): { id: string; label: string; htmlLang: string; text: string; trapAnswer?: string }[] {
+  const stop = getStop(id);
+  if (!stop) return [];
+  return [
+    { id: "en", label: "English", htmlLang: "en", text: stop.answer },
+    ...LESSON_LANGS.flatMap((l) => {
+      const t = getTranslation(id, l.id);
+      return t ? [{ id: l.id, label: l.label, htmlLang: l.htmlLang, text: (full && t.explain_in_interview?.answer) || t.answer, ...(full && t.explain_in_interview ? { trapAnswer: t.explain_in_interview.follow_up_answer } : {}) }] : [];
+    }),
+  ];
+}
+
 /** LT-1: the languages a lesson can be read in besides English. */
 export const translationLangs = (id: string): LessonLang[] => getContent().translations.filter((t) => t.data.id === id).map((t) => t.data.lang);
 
@@ -201,3 +218,12 @@ export const getExplainerVideo = (lessonId: string): ExplainerVideo | null => {
   // The lesson plays the platform cut; it has no "start free" end card, since the learner is already here.
   return e?.video ? { ...e.video, title: e.title, summary: e.summary, date: e.reviewed_on } : null;
 };
+
+// ---- content/site (2026-12-28) ----
+/** CP-1: a role's three flagship capstones, in order. */
+export const roleCapstones = (pathId: string): GuidedProject[] => (getContent().site.capstones?.roles[pathId] ?? []).flatMap((id) => getProject(id) ?? []);
+/** CP-1: what "production-ready" means for a capstone; empty for the other guided projects. */
+export const acceptanceFor = (projectId: string): string[] => getContent().site.capstones?.acceptance[projectId] ?? [];
+export const getComparisons = (): Comparison[] => getContent().site.comparisons?.pages ?? [];
+export const getResumeSample = (): ResumeSample | null => getContent().site.resumeSample;
+export const getChangelog = (): Changelog["entries"] => getContent().site.changelog?.entries ?? [];

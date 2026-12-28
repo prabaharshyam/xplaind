@@ -20,7 +20,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `test-results/shots/${name}-${page.viewportSize()!.width}.png` });
 };
 const as = (page: Page, pass?: Pass) => signIn(page, pass, BASE);
-/** The holiday pop-up has its own test; elsewhere this is not a first visit. */
+/** The introductory price pop-up has its own test; elsewhere this is not a first visit. */
 const settled = (page: Page) => page.addInitScript(() => localStorage.setItem("xp-offer-seen", "1"));
 
 test.describe("a Pro lesson (PAY-23)", () => {
@@ -49,6 +49,36 @@ test.describe("a Pro lesson (PAY-23)", () => {
     await expect(card(page)).toBeVisible();
     await expect(card(page).getByText("Already have a pass?")).toHaveCount(0);
     await expect(body(page)).toHaveCount(0);
+  });
+
+  test("the pass card never shows and then goes away while the pass is checked, so no tap on it is lost", async ({ page }) => {
+    await as(page); // signed in, and this device knows nothing about a pass yet: the first lesson after signing in
+    // The check waits until the test lets it go.
+    let answer = () => {};
+    const held = new Promise<void>((r) => (answer = r));
+    await page.route(`**${PRO}`, async (r) => {
+      if (r.request().method() === "POST") await held;
+      await r.continue();
+    });
+    // From the first paint on, note each time the card appears or goes away.
+    await page.addInitScript(() => {
+      const seen: boolean[] = [];
+      Object.assign(window, { cardSeen: seen });
+      const look = () => {
+        const now = Array.from(document.querySelectorAll(".xp-paywall")).some((e) => e.getClientRects().length > 0);
+        if (now !== (seen.at(-1) ?? false)) seen.push(now);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const asked = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith(PRO));
+    await page.goto(PRO);
+    await asked;
+    await expect(page.getByText("Opening your lesson…")).toBeAttached();
+    await expect(card(page)).toHaveCount(0);
+    answer();
+    await expect(card(page)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { cardSeen: boolean[] }).cardSeen)).toEqual([true]);
   });
 
   test("a running pass opens the whole lesson, in English and in Tamil, and the next one too", async ({ page }) => {
@@ -164,17 +194,12 @@ test.describe("Pro across the site (PAY-23, PAY-24)", () => {
   });
 });
 
-test("the holiday pop-up waits two minutes from landing, across pages, and its 30 minutes start then (PAY-25)", async ({ page }) => {
+test("the introductory price pop-up waits two minutes from landing, across pages, and has no timer (PAY-25, PAY-30)", async ({ page }) => {
   await page.clock.install();
-  let started = 0;
-  await page.route("**/api/billing/offer-window", async (r) => {
-    if (r.request().method() === "POST") started += 1;
-    const now = await page.evaluate(() => Date.now());
-    await r.fulfill({ json: started ? { running: true, startedAt: now, endsAt: now + 30 * 60_000, open: true, started: true } : { running: true, startedAt: null, endsAt: null, open: true } });
-  });
+  await page.route("**/api/billing/offer-window", (r) => r.fulfill({ json: { running: true, firstPass: false } }));
   await page.goto("/");
   await ready(page);
-  const popup = page.getByRole("dialog", { name: "Your first-visit price on 6 or 12 months of Pro" });
+  const popup = page.getByRole("dialog", { name: /Introductory price on 6 or 12 months of Pro/ });
   await page.clock.fastForward(60_000);
   await expect(popup).toBeHidden();
   // A move to another page keeps the time already spent.
@@ -184,11 +209,9 @@ test("the holiday pop-up waits two minutes from landing, across pages, and its 3
   await page.clock.fastForward(35_000);
   await page.waitForTimeout(1000);
   await expect(popup).toBeHidden();
-  expect(started).toBe(0);
   await page.clock.fastForward(30_000);
   await expect(popup).toBeVisible({ timeout: 10_000 });
-  expect(started).toBe(1);
   await expect(popup.getByText("Every intermediate to expert lesson")).toBeVisible();
-  await expect(popup.getByRole("timer")).toHaveText(/^(30:00|29:\d\d)$/);
+  await expect(popup.getByRole("timer")).toHaveCount(0);
   await shot(page, "popup");
 });

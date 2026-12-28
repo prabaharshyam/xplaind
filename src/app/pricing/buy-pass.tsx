@@ -91,9 +91,9 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
   const currency = useCurrency();
   const plan = PLANS[planId];
-  // PAY-20: during the visitor's 30-minute holiday window the 6-month and 12-month passes are half price; PAY-27: then 20% and 25% off a first pass. The
-  // server prices the order from the same signed start time, and refuses an order whose price has changed.
-  const { percent: offerOff, left: offerLeft } = useOfferPercent(planId);
+  // PAY-30: until the introductory price ends, 6 and 12 months are half price; PAY-27: then 20% and 25% off a first pass.
+  // The server prices the order by its own clock, and refuses an order whose price has changed.
+  const { percent: offerOff, intro } = useOfferPercent(planId);
   const base = priceMinor(plan, currency);
   const full = passMinor(planId, currency, offerOff);
   const price = money(full, currency);
@@ -165,7 +165,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
 
   const payRazorpay = async () => {
     const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}), ...(offerCovers(planId, currency) ? { offer: offerOff } : {}) }) });
-    // PAY-20: the holiday price changed between showing it and paying (the 30 minutes ran out): show the new price.
+    // PAY-30: the introductory price changed between showing it and paying (the offer ended): show the new price.
     if (res.status === 409) {
       await refreshOffer();
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -256,7 +256,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           checkOffer();
         }}>
         {/* PAY-21: the price sits just above, so the button names the pass, as "Get Level Up pass"; screen readers hear the price too. */}
-        {owns ? `Add ${plan.days} days for ${price}` : offerOff ? `Claim ${offerOff}% off` : `Get ${label.split(",")[0]}`}
+        {owns ? `Add ${plan.days} days for ${price}` : `Get ${label.split(",")[0]}`}
         <span className="sr-only">{owns || offerOff ? `: ${label}, ${price}` : `, ${price}`}</span>
       </button>
       <dialog
@@ -311,7 +311,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
                   <span className="tabular-nums">{money(offerOff ? base : full, currency)}</span>
                 </p>
                 <p className="flex justify-between gap-4 text-teal-800 dark:text-teal-300">
-                  <span>{offerOff ? `${(offerLeft ? OFFER : FIRST_PASS).name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
+                  <span>{offerOff ? `${(intro ? OFFER : FIRST_PASS).name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
                   <span className="tabular-nums">−{money(savedPaise, currency)}</span>
                 </p>
               </>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { secondaryButtonSm } from "@/components/ui";
 import { Icon } from "@/components/art/icons";
 import Link from "next/link";
@@ -7,11 +8,11 @@ import { getGlossary, getPaths, getStop } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { PrepStudio } from "./prep-studio";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Interview prep plan: the questions to cover each day",
   description: "Set your interview date and AI role. Get the interview questions to cover each day until then, mock interviews, a readiness score and a day-before checklist.",
-  alternates: { canonical: "/interview/prep" },
-};
+  path: "/interview/prep",
+});
 
 /** PREP-1: a day-by-day question plan worked back from the learner's interview date. */
 export default function InterviewPrepPage() {

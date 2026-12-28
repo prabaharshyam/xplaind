@@ -1,3 +1,4 @@
+import type { SiteContent } from "./site-schema";
 import type { Explainer, CareerSwitch,
   BlogPost,
   Book,
@@ -66,6 +67,8 @@ export type Bundle = {
   videoViews: VideoViews | null;
   /** AQ-2: the labelled sample interview report, or null when the file is missing. */
   sampleReport: SampleReport | null;
+  /** CP-1, CP-3, OL-1, CL-1: the one-file sets under content/site. */
+  site: SiteContent;
   patterns: Entry<InterviewPattern>[];
   designs: Entry<SystemDesign>[];
   /** LT-1: translated lessons. */
@@ -96,6 +99,7 @@ export const emptyBundle = (): Bundle => ({
   testimonials: [],
   videoViews: null,
   sampleReport: null,
+  site: { capstones: null, comparisons: null, resumeSample: null, changelog: null },
   patterns: [],
   designs: [],
   translations: [],

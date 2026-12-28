@@ -9,8 +9,9 @@ import { headerLink } from "@/components/roadmap/styles";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
 import { ExpertTrack } from "@/components/roadmap/expert-track";
-import { getPaths, getStops } from "@/lib/content";
+import { getPaths, getStops, roleCapstones } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
+import { roadmapFaq } from "@/lib/content/roadmap-faq";
 import { pathView } from "@/lib/content/paths";
 import { proCatalog } from "@/lib/content/pro-lessons";
 import { proOpen } from "@/lib/billing/config";
@@ -26,6 +27,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
   const view = pathView(path);
   const model = roadmapModel(path);
   const lessons = view.stages.flatMap((st) => st.lessons);
+  const faq = roadmapFaq(view);
   const sections = model.sections.length;
   const pythonFirst = view.coding === "yes" && !lessons.some((l) => l.id === "python-basics");
   // PS-2: each stage offers one of its own interview questions to answer out loud.
@@ -38,7 +40,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
   }
   return (
     <main className="mx-auto max-w-page px-4 pt-6 pb-16 md:px-6 md:pt-10">
-      <JsonLd data={roadmapGraph(path.id, lessons.map((l) => ({ id: l.id, title: l.title })))} />
+      <JsonLd data={roadmapGraph(path.id, lessons, faq)} />
       <RememberRoadmap pathId={path.id} />
       <RoadmapView
         model={model}
@@ -102,9 +104,23 @@ export function RoadmapPage({ path }: { path: Goal }) {
           </>
         }
       />
+      <Capstones path={path} />
       <ExpertTrack path={path} />
       <RelatedPaths path={path} />
       {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
+      <section aria-labelledby="roadmap-faq-h" className="mt-12">
+        <h2 id="roadmap-faq-h" className="text-lg font-semibold">
+          Questions before you start
+        </h2>
+        <dl className="mt-3 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          {faq.map((f) => (
+            <div key={f.q} className="grid gap-1 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-8">
+              <dt className="font-medium">{f.q}</dt>
+              <dd className="leading-7 text-zinc-700 dark:text-zinc-300">{f.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <ProveIt pathId={path.id} />
     </main>
   );
@@ -152,6 +168,27 @@ function RelatedPaths({ path }: { path: Goal }) {
         <List label="Related roadmaps">
           {(before ? [before] : next).map((p) => (
             <ListRow key={p.id} href={`/roadmap/${p.id}`} leading={<IconTile icon="map" />} title={p.name} meta={p.tagline} />
+          ))}
+        </List>
+      </div>
+    </section>
+  );
+}
+
+/** CP-1: the three projects to build for this role, the ones worth showing in an interview. */
+function Capstones({ path }: { path: Goal }) {
+  const three = roleCapstones(path.id);
+  if (!three.length) return null;
+  return (
+    <section id="capstones" aria-labelledby="capstones-h" className="mt-12 scroll-mt-24">
+      <h2 id="capstones-h" className="text-lg font-semibold">
+        Three projects to show an employer
+      </h2>
+      <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">Each has a starter kit and a list of what production-ready means.</p>
+      <div className="mt-3">
+        <List label="Capstone projects">
+          {three.map((c) => (
+            <ListRow key={c.id} href={`/projects/${c.id}`} leading={<IconTile icon="trophy" />} title={c.title} meta={c.summary} trailing={<span className="shrink-0 text-sm text-zinc-600 tabular-nums dark:text-zinc-400">{c.hours} hours</span>} />
           ))}
         </List>
       </div>

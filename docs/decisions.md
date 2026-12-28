@@ -1589,9 +1589,45 @@ Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores
 
 The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
 
+## 2026-12-29: How a lesson felt (LF-1)
+
+- **Signed-in learners only.** Under-18s and visitors have no account, and nothing about them may be stored (PV-2).
+- **One tap, no text box.** Free text would collect personal details and need reading; the counts already say which lesson to open first. A "what lost you?" box can follow if the counts are not enough.
+- **The browser remembers the last answer,** so opening a lesson costs no extra server call. On a new device the faces start empty; tapping again replaces the saved answer.
+
+## 2026-12-28: The site audit, P0 to P3
+
+The owner attached an audit of the site and asked for all of it. What was decided along the way:
+
+- **Earlier decisions this reverses:** the 30-minute offer timer (PAY-20, PAY-22, PAY-25) is gone, and an AI check of projects is back (GR-1, against CT-2 and SP-6). The home headline and the owner's line under it (HD-9) are word for word as they were; the positioning line sits below them.
+- **Certificates stay.** The audit asked for a readiness profile "in place of" them, but they are part of what people paid for. The profile leads with projects and interviews instead, and certificates come last.
+- **No duplicate pages.** `/switch-to-ai/<job>` and `/interview-questions/<role>` redirect to `/switch/<job>` and `/interview/for/<role>`, which already rank, rather than being second copies.
+- **"Free" is not claimed for whole roadmaps in structured data.** The audit asked for `isAccessibleForFree` on roadmaps. A roadmap is free to see but most of its lessons are Pro, so the course is "Partially Free" and each lesson says which it is.
+- **Languages in structured data are the ones that role's lessons have**, not a fixed list.
+- **The repository check costs about $0.002 a run** (the fast model, inside the practice allowance). It downloads a public repository's archive with size caps and runs nothing from it.
+- **Old projects and interviews do not appear on a public profile** with their links, because the site had not said they would (`SHOWN_FROM`).
+- **Drafted with AI, waiting for the owner's reading:** the capstone acceptance lines, the comparisons and the sample resume.
+
 ## 2026-12-28: robots.txt turns away three more SEO crawlers (CO-7)
 
 The owner asked whether Fast Origin Transfer can be reduced. From 21 to 27 Dec (UTC) xplaind read about 9.4 GB from the page cache. SE Ranking's crawler read 0.65 GB and Semrush's 0.28 GB; Majestic's MJ12bot made 19,539 requests and took 3.3 GB of Fast Data Transfer (its page-cache share is not reported by name). All three only feed paid SEO tools, so they join AhrefsBot in robots.txt. The saving is small, about 10% of cache reads. meta-webindexer (0.77 GB) stays allowed because it feeds Meta's AI answers. The larger daily line was Deployment Storage, about US$0.95 on 26 Dec against US$0.14 for Fast Origin Transfer; most of the 73 stored deployments came from the 37 production deploys on 21 to 25 Dec, so fewer production deploys is the main lever for both.
+
+## 2026-12-26: Failed AI calls are logged with their reason (CO-8)
+
+The owner finished an interview with Zarina and the report failed with "The AI service could not answer that". The usage table showed all 11 AI calls that day failed with no tokens used, on both models; the last call that worked was on 6 December. The SDK, models and request shape have not changed since then, so the cause is on the Anthropic account (credit, billing or the key), not the report. The exact reason was not known, because the code did not log it. The interview seemed fine because Zarina falls back to question-bank follow-ups when the model fails. `runAi` now logs the status, request id and message.
+
+## 2026-12-26: Zarina picks up the candidate's words on about half her follow-ups (VI-41)
+
+The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-8 also meant every follow-up came from the question bank, which cannot react to an answer.
+
+## 2026-12-28: The pass card no longer goes away under a tap (PAY-31)
+
+The browser test "after seeing the passes from a lesson, the payment page leads back to it" failed in some runs: the click on "See Pro passes" did nothing. Recording the page's events showed why. The page the server sends always holds the pass card. For a signed-in learner whose pass this device had not checked yet, the browser then swapped the card for the "Opening your lesson" placeholder and, after the server's answer, put the card back. When the swap fell between the press and the release, the link was gone and the browser sent no click. So it was not a slow page change or a click before React was ready, and a real learner could hit it on their first Pro lesson after signing in; the page also jumped under them.
+
+- **The choice is made before the first paint,** like the theme and the app frame: `PASS_SCRIPT` marks `<html>` and the style sheet shows the placeholder instead of the card. A unit test keeps the script and `passHint()` in agreement.
+- **The session cookie counts as "signed in on this device".** Before, the first page after signing in had no hint, which was the worst case. The cookie is only looked for, never decoded, and it decides only what shows; the server still decides what opens.
+- **Turned down: leaving the card up during the check.** It is a smaller change, but a learner with a pass on a new device would be asked to buy one first, which PAY-23 rules out.
+- **The flaky test is unchanged.** A second test holds the check back and records each time the card appears or goes, so it fails every time on the old code, not one run in three.
 
 ## 2026-12-28: Security audit and hardening (SC-8)
 
@@ -1605,6 +1641,6 @@ The owner asked for popular security skills, an audit and fixes, without disturb
 - **Seven skills added** to `.claude/skills`, each with its licence, copied from these commits: getsentry/skills 6bc9c0e (`sentry-security-review`, renamed because Claude Code has its own `security-review`, and `gha-security-review`), supabase/agent-skills c9be0e9 (`supabase`, `supabase-postgres-best-practices`), trailofbits/skills c8b8821 (`differential-review`, `variant-analysis`, CC BY-SA 4.0) and agamm/claude-code-owasp 1ae29cb (`owasp-security`).
 - **Known and left:** lesson progress and check scores are reported by the learner's browser, so a certificate rests on honesty.
 
-## 2026-12-28: Dependabot pull requests get no Vercel preview (CO-8)
+## 2026-12-28: Dependabot pull requests get no Vercel preview (CO-9)
 
 The owner is turning on Dependabot security updates. Each of its pull requests would have started a paid preview build that nobody reviews, so `dependabot/*` branches are skipped. GitHub Actions still runs every check on them, and merging one builds production as usual.

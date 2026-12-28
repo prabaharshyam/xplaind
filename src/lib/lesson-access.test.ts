@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getStop } from "@/lib/content";
+import { getStop, translationLangs } from "@/lib/content";
 import { LEVEL_IDS } from "./levels";
-import { FREE_LESSONS, isFreeLesson, showsPro } from "./lesson-access";
+import { FREE_LESSONS, isFreeLesson, isOpenLesson, OPEN_LESSONS, showsPro } from "./lesson-access";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -16,6 +16,14 @@ describe("which lessons are Pro (PAY-23)", () => {
       expect(s.level.startsWith("B"), id).toBe(false); // else it need not be listed
       expect(isFreeLesson(s), id).toBe(true);
     }
+  });
+  it("opens three samples to everyone, all of them free lessons in five languages (OL-1)", () => {
+    expect(OPEN_LESSONS).toHaveLength(3);
+    for (const id of OPEN_LESSONS) {
+      expect(isFreeLesson(getStop(id)!), id).toBe(true);
+      expect(translationLangs(id), id).toHaveLength(4);
+    }
+    expect(isOpenLesson("client-discovery")).toBe(false);
   });
   it("marks nothing while passes are not on sale", () => {
     vi.stubEnv("NEXT_PUBLIC_PRO_OPEN", "");

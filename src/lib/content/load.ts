@@ -1,6 +1,7 @@
 // Reads content/ from disk and checks each file against its schema.
 // Node only. Never throws for bad content: problems come back as issues so the
 // validator can list all of them at once.
+import { SITE_FILES } from "./site-schema";
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -249,13 +250,13 @@ function loadVideoViews(root: string, issues: Issue[]): Bundle["videoViews"] {
   return parsed.data;
 }
 
-function loadSampleReport(root: string, issues: Issue[]): Bundle["sampleReport"] {
-  const file = "interview/sample-report.yaml";
+/** A set that lives in one file; null when the file is missing or wrong (the issue says why). */
+function loadOne<T extends z.ZodType>(root: string, file: string, schema: T, issues: Issue[]): z.infer<T> | null {
   const abs = path.join(root, file);
   if (!fs.existsSync(abs)) return null;
   const raw = readYaml(abs, file, issues);
   if (raw === undefined) return null;
-  const parsed = SampleReport.safeParse(raw);
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     issues.push(...zodToIssues(file, parsed.error));
     return null;
@@ -292,7 +293,13 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   bundle.explainers = loadYamlDir(root, "explainers", Explainer, issues);
   bundle.testimonials = loadTestimonials(root, issues);
   bundle.videoViews = loadVideoViews(root, issues);
-  bundle.sampleReport = loadSampleReport(root, issues);
+  bundle.sampleReport = loadOne(root, "interview/sample-report.yaml", SampleReport, issues);
+  bundle.site = {
+    capstones: loadOne(root, SITE_FILES.capstones.file, SITE_FILES.capstones.schema, issues),
+    comparisons: loadOne(root, SITE_FILES.comparisons.file, SITE_FILES.comparisons.schema, issues),
+    resumeSample: loadOne(root, SITE_FILES.resumeSample.file, SITE_FILES.resumeSample.schema, issues),
+    changelog: loadOne(root, SITE_FILES.changelog.file, SITE_FILES.changelog.schema, issues),
+  };
   bundle.patterns = loadYamlDir(root, "interview/patterns", InterviewPattern, issues);
   bundle.designs = loadYamlDir(root, "interview/designs", SystemDesign, issues);
   bundle.translations = loadTranslations(root, issues);

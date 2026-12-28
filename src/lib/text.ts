@@ -37,3 +37,6 @@ export function splitStem(stem: string): { text: string; code?: string } {
  * so every page says so, and the lesson page's own "about 25 minutes" to read does not contradict them.
  */
 export const studyTime = (hours: number): string => `about ${hours} ${hours === 1 ? "hour" : "hours"} with practice`;
+
+/** BC-1: how long a text takes to say at an unhurried interview pace (about 140 words a minute), to the nearest 5 seconds. */
+export const spokenSeconds = (text: string): number => Math.max(5, Math.round(((text.trim().split(/\s+/).length / 140) * 60) / 5) * 5);

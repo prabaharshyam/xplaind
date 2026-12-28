@@ -111,6 +111,8 @@ export function Testimonials({ items, notes = false }: { items: Testimonial[]; /
           );
         })}
       </ul>
+      {/* PF-3: quotes stay word for word (SO-1), so the old name in them is explained rather than edited. */}
+      {items.some((t) => /xplaind\.in/i.test(t.excerpt ?? t.quote)) && <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Xplaind.in is now xplaind.app. Quotes are kept word for word.</p>}
     </div>
   );
 }

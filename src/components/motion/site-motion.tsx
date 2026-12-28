@@ -15,7 +15,7 @@ type Engine = {
  * - Lenis is the only smooth-scroll engine and drives GSAP's ScrollTrigger.
  * - AQ-7 (2026-12-19): headings are never animated. They are whole at first paint, with JavaScript off and in a
  *   full-page screenshot; the word-by-word reveal and the h2 wipe left them half drawn while scrolling.
- * - [data-count] numbers count up, [data-magnetic] buttons lean toward the pointer, the home hero
+ * - [data-magnetic] buttons lean toward the pointer, the home hero
  *   ([data-hero]) and page titles ([data-hero-title]) run a short intro.
  *
  * Only content below the fold is set up to animate, so nothing on screen jumps at load, and only
@@ -187,32 +187,8 @@ function choreograph({ gsap }: Engine): () => void {
   // AQ-7: the promise line no longer fills in as it scrolls. Its faintest frame (zinc-400 on the page) was below 3:1,
   // so the sentence is simply there, solid.
 
-  // Numbers count up to their value, then show the exact original text again.
-  for (const el of root.querySelectorAll<HTMLElement>("[data-count]")) {
-    const text = el.textContent ?? "";
-    const target = Number(text.replace(/[^\d.]/g, ""));
-    if (!Number.isFinite(target) || target <= 0) continue;
-    const suffix = text.replace(/^[\d,.\s]+/, "");
-    const value = { n: 0 };
-    gsap.to(value, {
-      n: target,
-      duration: 1.6,
-      ease: "power2.out",
-      scrollTrigger: { trigger: el, start: "top 92%", once: true },
-      onStart: () => {
-        el.textContent = `0${suffix}`;
-      },
-      onUpdate: () => {
-        el.textContent = `${Math.round(value.n).toLocaleString("en-US")}${suffix}`;
-      },
-      onComplete: () => {
-        el.textContent = text;
-      },
-    });
-    cleanups.push(() => {
-      el.textContent = text;
-    });
-  }
+  // SE-20 (2026-12-28, site audit): numbers no longer count up. While they did, the page held "0 lessons", which is what
+  // crawlers that run scripts recorded.
 
   // Buttons that lean toward the pointer (mouse and trackpad only).
   if (matchMedia("(hover: hover) and (pointer: fine)").matches) {

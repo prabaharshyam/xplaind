@@ -19,8 +19,8 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByRole("link", { name: "Read learner stories" })).toHaveAttribute("href", "/stories");
   await expect(page.getByRole("link", { name: "Plans for colleges" })).toHaveAttribute("href", "/colleges");
   for (const price of ["₹399", "₹2,394", "₹4,788"]) await expect(page.getByText(price, { exact: true }).first()).toBeVisible();
-  // PAY-20: the longer passes cost the 30-day price month by month; the price per day. (The holiday half price shows
-  // only where the host can sign the visitor's offer start time, so this checks what every build shows.)
+  // PAY-20: the longer passes cost the 30-day price month by month; the price per day. (The introductory
+  // price shows only while passes are on sale, so this checks what every build shows.)
   await expect(page.getByText("₹13 a day").first()).toBeVisible();
   await expect(page.getByText("Recommended")).toBeVisible();
   // PAY-21: one box under the passes lists what Pro includes, once, and no card says "one payment".
@@ -53,13 +53,11 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("while a visitor's half price runs, pricing leads with it and counts down to the server's end time (PAY-22)", async ({ page }) => {
-  const now = Date.now();
-  await page.route("**/api/billing/offer-window", (r) => r.fulfill({ json: { running: true, startedAt: now, endsAt: now + 4 * 60_000, open: true } }));
+test("the introductory price shows with the date it ends and no countdown (PAY-30)", async ({ page }) => {
+  await page.route("**/api/billing/offer-window", (r) => r.fulfill({ json: { running: true, firstPass: false } }));
   await page.goto("/pricing");
-  await expect(page.getByText("50% off", { exact: true })).toBeVisible();
-  await expect(page.getByText("Last few minutes at half price")).toBeVisible();
-  await expect(page.getByRole("timer")).toHaveText(/^3:\d\d$/);
+  await expect(page.getByText("Introductory price: 6 months for ₹1,197, 12 months for ₹2,394, through 7 January 2027")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveCount(0);
   await expect(page.getByText("₹1,197", { exact: true })).toBeVisible();
   await expect(page.getByText(/save ₹2,394/)).toBeVisible();
   await expect(page.getByText("₹6.6 a day").first()).toBeVisible();

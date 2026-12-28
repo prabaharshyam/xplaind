@@ -15,7 +15,7 @@ case "$VERCEL_GIT_COMMIT_REF" in
     echo "Skipped: video batch branch $VERCEL_GIT_COMMIT_REF (main builds on merge)."
     exit 0
     ;;
-  # CO-8 (28 Dec 2026): Dependabot only changes package versions, and GitHub Actions tests those free.
+  # CO-9 (28 Dec 2026): Dependabot only changes package versions, and GitHub Actions tests those free.
   dependabot/*)
     echo "Skipped: Dependabot branch $VERCEL_GIT_COMMIT_REF (GitHub Actions tests it; main builds on merge)."
     exit 0
