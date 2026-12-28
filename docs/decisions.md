@@ -1613,3 +1613,12 @@ The owner finished an interview with Zarina and the report failed with "The AI s
 ## 2026-12-26: Zarina picks up the candidate's words on about half her follow-ups (VI-41)
 
 The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-8 also meant every follow-up came from the question bank, which cannot react to an answer.
+
+## 2026-12-28: The pass card no longer goes away under a tap (PAY-31)
+
+The browser test "after seeing the passes from a lesson, the payment page leads back to it" failed in some runs: the click on "See Pro passes" did nothing. Recording the page's events showed why. The page the server sends always holds the pass card. For a signed-in learner whose pass this device had not checked yet, the browser then swapped the card for the "Opening your lesson" placeholder and, after the server's answer, put the card back. When the swap fell between the press and the release, the link was gone and the browser sent no click. So it was not a slow page change or a click before React was ready, and a real learner could hit it on their first Pro lesson after signing in; the page also jumped under them.
+
+- **The choice is made before the first paint,** like the theme and the app frame: `PASS_SCRIPT` marks `<html>` and the style sheet shows the placeholder instead of the card. A unit test keeps the script and `passHint()` in agreement.
+- **The session cookie counts as "signed in on this device".** Before, the first page after signing in had no hint, which was the worst case. The cookie is only looked for, never decoded, and it decides only what shows; the server still decides what opens.
+- **Turned down: leaving the card up during the check.** It is a smaller change, but a learner with a pass on a new device would be asked to buy one first, which PAY-23 rules out.
+- **The flaky test is unchanged.** A second test holds the check back and records each time the card appears or goes, so it fails every time on the old code, not one run in three.
