@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Icon } from "@/components/art/icons";
@@ -10,11 +11,11 @@ import { proOpen } from "@/lib/billing/config";
 import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "The 4-week Proof Sprint: ship one AI project and talk it through",
   description: "Start today: build one AI project from your own field in four weeks, measure it, talk it through in an AI mock interview and get a proof page for your resume and LinkedIn.",
-  alternates: { canonical: "/sprint" },
-};
+  path: "/sprint",
+});
 
 const STEPS = [
   { title: "Pick a project", text: "Three ideas that fit the work you do today." },

@@ -21,7 +21,7 @@ const noop = () => () => {};
  * asks the server for the rest, and gets it only while their pass runs. Coming back to the page asks again, so a pass
  * bought a minute ago opens it and one that ended closes it.
  *
- * PAY-30: the pass card never shows and then makes way for the check, because a tap on it in that moment is lost.
+ * PAY-31: the pass card never shows and then makes way for the check, because a tap on it in that moment is lost.
  */
 export function ProLessonProvider({ id, lang, load, children }: { id: string; lang: PageLang; load: (id: string, lang: PageLang) => Promise<FullLesson>; children: ReactNode }) {
   const account = useAccountState();

@@ -102,7 +102,7 @@ export function lessonData(id: string, lang: PageLang) {
   const navSections: SectionLink[] = [
     { id: "why", title: L.why, icon: "star" },
     ...sections.map((sec, i) => ({ id: slug(sectionKey(i, sec.title)), title: sec.title, icon: SECTION_ICON[sectionKey(i, sec.title)] ?? ("book" as const), part: i })),
-    ...(english.explain_in_interview ? [{ id: "explain", title: "Explain it in an interview", icon: "mic" as const, optional: true }] : []),
+    ...(english.explain_in_interview ? [{ id: "explain", title: "Say it in an interview", icon: "mic" as const }] : []),
     ...(stop.exercise ? [{ id: "try-it", title: stop.exercise.title, icon: "bolt" as const }] : []),
     ...(english.code_task ? [{ id: "write-code", title: "Write the code", icon: "play" as const }] : []),
     { id: "check", title: "Quick check", icon: "check" },
@@ -145,7 +145,6 @@ export function lessonData(id: string, lang: PageLang) {
     .filter(Boolean)
     .join(" and ");
   const moreNames = [
-    english.explain_in_interview && "Interview answer",
     xplorablesFor(english.id).length > 0 && "Xplorable",
     stop.flashcards.length > 0 && "Flashcards",
     terms.length > 0 && "Key terms",

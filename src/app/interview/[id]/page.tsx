@@ -3,6 +3,8 @@ import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { muted, textLink } from "@/components/ui";
+import { BridgeCard } from "@/components/bridge-card";
+import { lessonBridge } from "@/lib/content";
 import { getInterviewView, getInterviewViews } from "@/lib/content/interview";
 import { interviewTopicLabel } from "@/lib/interview-topics";
 import { levelText } from "@/lib/levels";
@@ -36,8 +38,7 @@ export default async function InterviewQuestionPage({ params }: PageProps<"/inte
         {interviewTopicLabel(q.topic)} · {levelText(q.level)}
       </p>
 
-      <h2 className="mt-8 text-xl font-semibold">Short answer</h2>
-      <p className="mt-2 rounded-2xl bg-zinc-100 p-4 leading-7 dark:bg-zinc-900">{q.short_answer}</p>
+      <BridgeCard id="bridge" className="mt-8" understand={lessonBridge(q.stop.id)} say={q.short_answer} trap={q.follow_ups[0]} practiceHref={`/interview/simulator?question=${q.id}`} />
 
       <h2 className="mt-8 text-xl font-semibold">Deeper answer</h2>
       {q.deeper_answer.split(/\n\s*\n/).map((para, i) => (
@@ -59,12 +60,16 @@ export default async function InterviewQuestionPage({ params }: PageProps<"/inte
         <span className={`text-sm ${muted}`}>about {Math.round(q.answer_seconds / 60 * 2) / 2} min</span>
       </p>
 
-      <h2 className="mt-8 text-xl font-semibold">Follow-ups to expect</h2>
-      <ul className="mt-2 list-disc pl-6 leading-7 [&_li]:mt-1">
-        {q.follow_ups.map((f) => (
-          <li key={f}>{f}</li>
-        ))}
-      </ul>
+      {q.follow_ups.length > 1 && (
+        <>
+          <h2 className="mt-8 text-xl font-semibold">More follow-ups to expect</h2>
+          <ul className="mt-2 list-disc pl-6 leading-7 [&_li]:mt-1">
+            {q.follow_ups.slice(1).map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 className="mt-8 text-xl font-semibold">Common mistakes</h2>
       <ul className="mt-2 list-disc pl-6 leading-7 [&_li]:mt-1">

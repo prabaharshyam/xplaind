@@ -12,7 +12,7 @@ const cases: [string, Record<string, string>, string, ReturnType<typeof passHint
   ["last seen without one", { "xp-pro": "0", "xplaind.app.v1": "1" }, SESSION, "free"],
 ];
 
-describe("PAY-30: what a Pro lesson shows before the check", () => {
+describe("PAY-31: what a Pro lesson shows before the check", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each(cases)("%s: the hint, and the same choice before paint", (_who, stored, cookie, hint) => {

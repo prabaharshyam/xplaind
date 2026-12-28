@@ -13,8 +13,7 @@ import { checkPromo } from "@/lib/billing/promo";
 import { REF_COOKIE, REF_PERCENT, hasBought, referralFor } from "@/lib/billing/referral";
 import { bump } from "@/lib/funnel";
 import { createRazorpayOrder, MIN_PAISE } from "@/lib/billing/razorpay";
-import { FIRST_PASS, OFFER, offerPercentFor, passMinor, windowOpen } from "@/lib/billing/offer";
-import { OFFER_COOKIE, readStart } from "@/lib/billing/offer-cookie";
+import { FIRST_PASS, OFFER, offerPercentFor, offerRunning, passMinor } from "@/lib/billing/offer";
 
 const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), agree: z.literal(true), promo: z.string().max(40).optional(), offer: z.union([z.number().int(), z.boolean()]).optional() });
 
@@ -36,13 +35,11 @@ export async function POST(request: Request) {
   const jar = await cookies();
   // GL-2: the currency comes from the visitor's country on the server, never from the browser.
   const currency = await requestCurrency();
-  // PAY-20: the holiday offer, priced from the visitor's signed start time; PAY-27: after it, the first-pass offer. If
-  // the price the learner saw no longer holds (their 30 minutes ran out, or they have bought before), say so before any
-  // order exists.
-  const start = readStart(jar.get(OFFER_COOKIE)?.value);
+  // PAY-30: the introductory price, by the server's clock; PAY-27: after it, the first-pass offer. If the price the
+  // learner saw no longer holds (the offer ended, or they have bought before), say so before any order exists.
   const now = Date.now();
-  const holiday = windowOpen(start, now);
-  const offerOff = offerPercentFor(plan.id, currency, start, now, !holiday && !(await hasBought(session.client, session.user.id)));
+  const holiday = offerRunning(now);
+  const offerOff = offerPercentFor(plan.id, currency, now, !holiday && !(await hasBought(session.client, session.user.id)));
   // `offer` is the percentage the page showed. A page opened before PAY-27 sends true for half price, false for none.
   const shown = parsed.data.offer === true ? OFFER.percentOff : parsed.data.offer;
   if (typeof shown === "number" && shown !== offerOff) {

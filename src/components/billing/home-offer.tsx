@@ -1,67 +1,38 @@
 "use client";
-// PAY-22 (2026-12-22, owner): the first-visit half price, on the home page. It asks the server nothing (CO-1): it reads
-// the end time this device already has, so a window that is running counts down here and one that has ended is not
-// advertised. The 30 minutes start in the pop-up or on /pricing, never here. In the browser only, so a page built
-// before the offer ends can never show it afterwards.
+// PAY-22, PAY-30: the introductory price on the home page: what it is, the date it ends, and no countdown. It asks the
+// server nothing (CO-1). In the browser only, so a page built before the offer ends can never show it afterwards.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useCurrency } from "@/components/billing/currency";
-import { ENDS_KEY, OfferTimer, SEEN_KEY } from "@/components/billing/holiday-offer";
 import { primaryButtonLg } from "@/components/ui";
-import { APP_HINT } from "@/lib/app-frame";
-import { OFFER, type OfferStage, offerStage } from "@/lib/billing/offer";
+import { FIRST_PASS_LINE, OFFER, offerRunning, passMinor } from "@/lib/billing/offer";
 import { PLANS, money, perDayIn } from "@/lib/billing/plans";
-import { discountedPaise } from "@/lib/billing/promo";
 
-type View = { stage: OfferStage; left: number };
-
-function read(): View {
-  const now = Date.now();
-  try {
-    const ends = Number(localStorage.getItem(ENDS_KEY)) || null;
-    const known = Boolean(localStorage.getItem(SEEN_KEY)) || localStorage.getItem(APP_HINT) === "1";
-    return { stage: offerStage(ends, known, now), left: ends ? Math.max(0, ends - now) : OFFER.windowMs };
-  } catch {
-    return { stage: "over", left: 0 };
-  }
-}
+const never = () => () => {};
 
 export function HomeOffer() {
   const currency = useCurrency();
-  const [view, setView] = useState<View | null>(null);
-  useEffect(() => {
-    const tick = () => setView(read());
-    const first = setTimeout(tick, 0);
-    const t = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(t);
-    };
-  }, []);
-  if (!view || view.stage === "over" || currency !== "INR") return null;
-  const live = view.stage === "live";
+  const on = useSyncExternalStore(never, () => offerRunning(Date.now()), () => false);
+  if (!on || currency !== "INR") return null;
   return (
     <section aria-labelledby="offer-heading" className="bg-brass-300 text-brand-950">
       <div className="mx-auto grid max-w-page gap-8 px-4 py-10 md:px-6 md:py-14 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-14">
         <div>
-          <h2 id="offer-heading" className="text-4xl leading-[1.02] font-semibold tracking-[-0.035em] text-balance md:text-6xl">
-            {live ? "Your 50% off is running out" : "First time here? Pro is 50% off"}
+          <h2 id="offer-heading" className="text-3xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance md:text-5xl">
+            Introductory price on Pro, through {OFFER.endsLabel}
           </h2>
           <p className="mt-4 max-w-xl text-lg leading-8">
-            Half price on 6 months and 12 months of Pro: every intermediate to expert lesson, mock interviews, resume reviews and an AI tutor. You get this price once, for 30 minutes.
+            6 and 12 months at half price: every intermediate to expert lesson, mock interviews, resume reviews and an AI tutor. The same price for everyone. After that date, a first pass is {FIRST_PASS_LINE}.
           </p>
-          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-            <Link href="/pricing#plans-h" className={primaryButtonLg}>
-              Claim my 50% off
-            </Link>
-            <OfferTimer left={view.left} label={live ? "Price ends in" : "Starts when you open the prices"} />
-          </div>
+          <Link href="/pricing#plans-h" className={`${primaryButtonLg} mt-6`}>
+            Compare the passes
+          </Link>
         </div>
         <div>
           <ul className="grid grid-cols-2 gap-3 md:gap-4">
             {(["pass_6month", "pass_year"] as const).map((id) => {
               const p = PLANS[id];
-              const half = discountedPaise(p.paise, OFFER.percentOff);
+              const half = passMinor(id, "INR", OFFER.percentOff);
               return (
                 <li key={id}>
                   <Link
@@ -83,7 +54,7 @@ export function HomeOffer() {
               );
             })}
           </ul>
-          <p className="mt-4 text-sm">No auto-renewal. Full refund within 7 days. GST included. Offer ends {OFFER.endsLabel}.</p>
+          <p className="mt-4 text-sm font-medium">No auto-renewal. Full refund within 7 days. GST included.</p>
         </div>
       </div>
     </section>

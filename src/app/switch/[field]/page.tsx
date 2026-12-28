@@ -8,6 +8,7 @@ import { getPaths, getStop, getSwitch, getSwitches } from "@/lib/content";
 import { lessonsByPath } from "@/lib/content/paths";
 import { CODING_LABEL } from "@/lib/paths";
 import { SWITCH_HOURS, roughly, switchPlan } from "@/lib/switch";
+import { pageMeta } from "@/lib/seo";
 import { THEMES } from "@/lib/themes";
 import { SwitchPlanner } from "./switch-planner";
 import { NbLabel } from "@/components/notebook";
@@ -19,11 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/switch/[field]">): Promise<Metadata> {
   const w = getSwitch((await params).field);
   if (!w) return {};
-  return {
-    title: w.question,
-    description: w.answer.slice(0, 160),
-    alternates: { canonical: `/switch/${w.id}` },
-  };
+  return pageMeta({ title: w.question, description: w.answer, path: `/switch/${w.id}` });
 }
 
 const H2 = "text-2xl font-semibold tracking-tight text-zinc-950 md:text-3xl dark:text-white";

@@ -1589,6 +1589,19 @@ Batches 20 and 21 (16 videos: CI/CD for models, drift statistics, feature stores
 
 The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team method, model supply chain, privacy attacks and agent security) went live in one merge, so all 182 expert lessons, and all 420 lessons on the site, now have a video. Every expert video from long-context-in-depth on uses the free Kokoro voice (af_heart, Apache-2.0), because the OpenAI credit ran out on 24 Dec; progress.md records the voice per lesson, so they can be re-voiced in Marin later if the owner buys credit. Rendering ran in the cloud session's container, not on Vercel, so it cost no Vercel CPU; the only Vercel use is Blob storage and bandwidth and one production build per go-live merge.
 
+## 2026-12-28: The site audit, P0 to P3
+
+The owner attached an audit of the site and asked for all of it. What was decided along the way:
+
+- **Earlier decisions this reverses:** the 30-minute offer timer (PAY-20, PAY-22, PAY-25) is gone, and an AI check of projects is back (GR-1, against CT-2 and SP-6). The home headline and the owner's line under it (HD-9) are word for word as they were; the positioning line sits below them.
+- **Certificates stay.** The audit asked for a readiness profile "in place of" them, but they are part of what people paid for. The profile leads with projects and interviews instead, and certificates come last.
+- **No duplicate pages.** `/switch-to-ai/<job>` and `/interview-questions/<role>` redirect to `/switch/<job>` and `/interview/for/<role>`, which already rank, rather than being second copies.
+- **"Free" is not claimed for whole roadmaps in structured data.** The audit asked for `isAccessibleForFree` on roadmaps. A roadmap is free to see but most of its lessons are Pro, so the course is "Partially Free" and each lesson says which it is.
+- **Languages in structured data are the ones that role's lessons have**, not a fixed list.
+- **The repository check costs about $0.002 a run** (the fast model, inside the practice allowance). It downloads a public repository's archive with size caps and runs nothing from it.
+- **Old projects and interviews do not appear on a public profile** with their links, because the site had not said they would (`SHOWN_FROM`).
+- **Drafted with AI, waiting for the owner's reading:** the capstone acceptance lines, the comparisons and the sample resume.
+
 ## 2026-12-28: robots.txt turns away three more SEO crawlers (CO-7)
 
 The owner asked whether Fast Origin Transfer can be reduced. From 21 to 27 Dec (UTC) xplaind read about 9.4 GB from the page cache. SE Ranking's crawler read 0.65 GB and Semrush's 0.28 GB; Majestic's MJ12bot made 19,539 requests and took 3.3 GB of Fast Data Transfer (its page-cache share is not reported by name). All three only feed paid SEO tools, so they join AhrefsBot in robots.txt. The saving is small, about 10% of cache reads. meta-webindexer (0.77 GB) stays allowed because it feeds Meta's AI answers. The larger daily line was Deployment Storage, about US$0.95 on 26 Dec against US$0.14 for Fast Origin Transfer; most of the 73 stored deployments came from the 37 production deploys on 21 to 25 Dec, so fewer production deploys is the main lever for both.
@@ -1601,7 +1614,7 @@ The owner finished an interview with Zarina and the report failed with "The AI s
 
 The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-8 also meant every follow-up came from the question bank, which cannot react to an answer.
 
-## 2026-12-28: The pass card no longer goes away under a tap (PAY-30)
+## 2026-12-28: The pass card no longer goes away under a tap (PAY-31)
 
 The browser test "after seeing the passes from a lesson, the payment page leads back to it" failed in some runs: the click on "See Pro passes" did nothing. Recording the page's events showed why. The page the server sends always holds the pass card. For a signed-in learner whose pass this device had not checked yet, the browser then swapped the card for the "Opening your lesson" placeholder and, after the server's answer, put the card back. When the swap fell between the press and the release, the link was gone and the browser sent no click. So it was not a slow page change or a click before React was ready, and a real learner could hit it on their first Pro lesson after signing in; the page also jumped under them.
 

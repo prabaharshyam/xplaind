@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { ExploreTools } from "@/components/explore-tools";
 import { PageHero } from "@/components/page-hero";
 import { ProductFrame } from "@/components/product-frame";
@@ -8,11 +9,11 @@ import { getPaths, pathLessons } from "@/lib/content";
 import { siteUrl } from "@/lib/site";
 import { PlanStudio } from "./plan-studio";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Stay on track: your weekly AI study plan",
   description: "Stay on track with AI: this week's lessons on your role roadmap, sized to your hours, a practice session, a Monday calendar reminder and an optional weekly progress email.",
-  alternates: { canonical: "/plan" },
-};
+  path: "/plan",
+});
 
 export default function PlanPage() {
   const paths = getPaths();

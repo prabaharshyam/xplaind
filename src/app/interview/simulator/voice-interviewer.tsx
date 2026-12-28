@@ -1478,7 +1478,7 @@ function ReportActions({ reportId, initialShared, onExit, trial }: { reportId: s
       {reportId && (
         <p className="text-sm leading-6">
           Your score card shows the role, date, score, verdict and skill scores. Nothing you said is on it. It stays private until you share it, and you can
-          turn the link off at any time.
+          turn the link off at any time. If your public profile is on, a shared card shows there too.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-0 max-md:z-30 max-md:-mx-4 max-md:border-t max-md:border-zinc-200 max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:backdrop-blur dark:max-md:border-zinc-800">

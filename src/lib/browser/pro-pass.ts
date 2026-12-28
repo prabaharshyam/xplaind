@@ -20,7 +20,7 @@ export function passHint(): PassHint {
   }
 }
 /**
- * PAY-30: runs in <head> before paint. It marks the page when passHint() would say "pro" or "ask", so a Pro lesson's
+ * PAY-31: runs in <head> before paint. It marks the page when passHint() would say "pro" or "ask", so a Pro lesson's
  * first paint already shows the placeholder (globals.css, .xp-pass-check) and no pass card is taken from under a finger.
  */
 export const PASS_SCRIPT = `(function(){try{var s=localStorage,v=s.getItem(${JSON.stringify(PASS)});if(v==="1"||v!=="0"&&(s.getItem(${JSON.stringify(APP_HINT)})==="1"||${SESSION}.test(document.cookie)))document.documentElement.dataset.pass="check"}catch(e){}})()`;
