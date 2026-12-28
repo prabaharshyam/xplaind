@@ -218,7 +218,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PAY-22 (owner, 2026-12-22): the first-visit half price, straight after the hero, while passes are on sale. */}
+      {/* PAY-22, PAY-30 (owner): the standing offer, straight after the hero, while passes are on sale. */}
       {proOpen() && <HomeOffer />}
 
       {/* HD-8 (owner, 2026-12-21): V1.0's 3D road, redrawn as a notebook page. Scrolling through the band walks the road

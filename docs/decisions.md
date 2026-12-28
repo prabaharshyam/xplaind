@@ -1600,3 +1600,13 @@ The owner finished an interview with Zarina and the report failed with "The AI s
 ## 2026-12-26: Zarina picks up the candidate's words on about half her follow-ups (VI-41)
 
 The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-8 also meant every follow-up came from the question bank, which cannot react to an answer.
+
+## 2026-12-28: One standing offer (PAY-30)
+
+The owner set 27% off 6 months and ₹2,027 for 12 months "until I change", and asked not to tell visitors that an earlier price had ended.
+
+- **It replaces the earlier offers.** A year at half price was ₹2,394, more than the new ₹2,027, so the 30-minute offer could not run beside it. The first-pass price (20% and 25%) was higher than the new one on both passes.
+- **For everyone, not only first-time buyers.** The owner named no condition.
+- **No timer and no end date in the words,** because there is none. The prices are plain HTML, so the page asks the server nothing and no price changes while it loads.
+- **₹1,747.** 27% off ₹2,394 is ₹1,747.62; the pass costs whole rupees, rounded down so the saving is never less than the page says. ₹2,027 is 57.7% off ₹4,788, shown as 57%.
+- **To change it:** `OFFER.percentOff` and `ROUND_PAISE` in `src/lib/billing/offer.ts`.

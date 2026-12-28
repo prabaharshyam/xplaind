@@ -117,7 +117,7 @@ test.describe("Pro across the site (PAY-23, PAY-24)", () => {
   test("pricing says what Pro covers and lists every Pro lesson by role", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByText(/^\d+ intermediate to expert lessons$/)).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Get .* pass/ })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /^(Get|Claim) .* pass/ })).toHaveCount(3);
     await shot(page, "pricing-top");
     const section = page.getByRole("region", { name: /^\d+ lessons, from intermediate to expert$/ });
     await section.scrollIntoViewIfNeeded();
@@ -164,17 +164,11 @@ test.describe("Pro across the site (PAY-23, PAY-24)", () => {
   });
 });
 
-test("the holiday pop-up waits two minutes from landing, across pages, and its 30 minutes start then (PAY-25)", async ({ page }) => {
+test("the offer pop-up waits two minutes from landing, across pages, shows once and has no timer (PAY-25, PAY-30)", async ({ page }) => {
   await page.clock.install();
-  let started = 0;
-  await page.route("**/api/billing/offer-window", async (r) => {
-    if (r.request().method() === "POST") started += 1;
-    const now = await page.evaluate(() => Date.now());
-    await r.fulfill({ json: started ? { running: true, startedAt: now, endsAt: now + 30 * 60_000, open: true, started: true } : { running: true, startedAt: null, endsAt: null, open: true } });
-  });
   await page.goto("/");
   await ready(page);
-  const popup = page.getByRole("dialog", { name: "Your first-visit price on 6 or 12 months of Pro" });
+  const popup = page.getByRole("dialog", { name: "Our 2027 price on 6 or 12 months of Pro" });
   await page.clock.fastForward(60_000);
   await expect(popup).toBeHidden();
   // A move to another page keeps the time already spent.
@@ -184,11 +178,16 @@ test("the holiday pop-up waits two minutes from landing, across pages, and its 3
   await page.clock.fastForward(35_000);
   await page.waitForTimeout(1000);
   await expect(popup).toBeHidden();
-  expect(started).toBe(0);
   await page.clock.fastForward(30_000);
   await expect(popup).toBeVisible({ timeout: 10_000 });
-  expect(started).toBe(1);
-  await expect(popup.getByText("Every intermediate to expert lesson")).toBeVisible();
-  await expect(popup.getByRole("timer")).toHaveText(/^(30:00|29:\d\d)$/);
+  await expect(popup.getByText("₹1,747", { exact: true })).toBeVisible();
+  await expect(popup.getByText("₹2,027", { exact: true })).toBeVisible();
+  await expect(popup.getByRole("timer")).toHaveCount(0);
   await shot(page, "popup");
+  await popup.getByRole("button", { name: "Not now" }).click();
+  await page.reload();
+  await ready(page);
+  await page.clock.fastForward(150_000);
+  await page.waitForTimeout(500);
+  await expect(popup).toBeHidden();
 });

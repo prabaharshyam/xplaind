@@ -20,7 +20,7 @@ export const PLANS: Record<PlanId, Plan> = {
   // PAY-11 (2026-11-14): a small first purchase. PAY-19 (2026-12-05): withdrawn from sale, kept for existing passes.
   pass_week: { id: "pass_week", name: "7-day pass", months: 0, days: 7, paise: 9_900, cents: 500, note: "For an interview this week" },
   // PAY-20 (2026-12-21, owner): ₹399 for 30 days; 6 months ₹2,394 and 12 months ₹4,788, the 30-day price month
-  // by month, with 50% off both during the Christmas & New Year offer (offer.ts). Dollar prices unchanged.
+  // by month. What a buyer pays now is the standing offer on top of these (PAY-30, offer.ts). Dollar prices unchanged.
   pass_month: { id: "pass_month", name: "Kickstart pass, 30 days", months: 1, days: 30, paise: 39_900, cents: 1_200, note: "Try Pro for a month" },
   // GL-1: "placement" read as India-only. PAY-20 (2026-12-21, owner): not "Job-hunt" either, because learners also come to
   // upskill, move up or just learn AI; Kickstart, Level Up and Mastery read as growth for all of them.
