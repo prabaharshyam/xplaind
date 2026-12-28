@@ -1592,3 +1592,11 @@ The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team met
 ## 2026-12-28: robots.txt turns away three more SEO crawlers (CO-7)
 
 The owner asked whether Fast Origin Transfer can be reduced. From 21 to 27 Dec (UTC) xplaind read about 9.4 GB from the page cache. SE Ranking's crawler read 0.65 GB and Semrush's 0.28 GB; Majestic's MJ12bot made 19,539 requests and took 3.3 GB of Fast Data Transfer (its page-cache share is not reported by name). All three only feed paid SEO tools, so they join AhrefsBot in robots.txt. The saving is small, about 10% of cache reads. meta-webindexer (0.77 GB) stays allowed because it feeds Meta's AI answers. The larger daily line was Deployment Storage, about US$0.95 on 26 Dec against US$0.14 for Fast Origin Transfer; most of the 73 stored deployments came from the 37 production deploys on 21 to 25 Dec, so fewer production deploys is the main lever for both.
+
+## 2026-12-26: Failed AI calls are logged with their reason (CO-8)
+
+The owner finished an interview with Zarina and the report failed with "The AI service could not answer that". The usage table showed all 11 AI calls that day failed with no tokens used, on both models; the last call that worked was on 6 December. The SDK, models and request shape have not changed since then, so the cause is on the Anthropic account (credit, billing or the key), not the report. The exact reason was not known, because the code did not log it. The interview seemed fine because Zarina falls back to question-bank follow-ups when the model fails. `runAi` now logs the status, request id and message.
+
+## 2026-12-26: Zarina picks up the candidate's words on about half her follow-ups (VI-41)
+
+The owner missed her acknowledging an answer and asking from there. The prompt had banned any acknowledgement after the instant "Okay". Now code, not the model, decides which follow-ups open with a short neutral pick-up, because each model call cannot see how often it already did so. Those lines may run to 45 words instead of 35. Not judging the answer stays a hard rule. On 26 Dec the outage in CO-8 also meant every follow-up came from the question bank, which cannot react to an answer.
