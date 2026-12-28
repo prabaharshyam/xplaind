@@ -38,6 +38,15 @@ const nextConfig: NextConfig = {
       // SE-20 (2026-12-28, site audit): addresses people and other sites guess for our pages reach the real one.
       { source: "/roadmaps", destination: "/paths", permanent: true },
       { source: "/roadmaps/:slug", destination: "/roadmap/:slug", permanent: true },
+      // SL-1 (2026-12-28, site audit): the job names people search with, on the pages that already answer them.
+      { source: "/switch-to-ai", destination: "/switch", permanent: true },
+      { source: "/switch-to-ai/production-support", destination: "/switch/application-support", permanent: true },
+      { source: "/switch-to-ai/software-testing", destination: "/switch/testing", permanent: true },
+      { source: "/switch-to-ai/cloud-operations", destination: "/switch/infrastructure", permanent: true },
+      { source: "/switch-to-ai/non-it", destination: "/switch/other-jobs", permanent: true },
+      { source: "/switch-to-ai/:field", destination: "/switch/:field", permanent: true },
+      { source: "/interview-questions", destination: "/interview", permanent: true },
+      { source: "/interview-questions/:role", destination: "/interview/for/:role", permanent: true },
       { source: "/ai/coach", destination: "/ai/tutor", permanent: true },
       { source: "/ai/roadmap", destination: "/paths", permanent: true },
       // VC-4 (2026-12-25): Anthropic folded its two MCP courses into one, so the old link opens the new course.

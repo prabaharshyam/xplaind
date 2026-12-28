@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { textLink } from "@/components/ui";
@@ -7,11 +8,11 @@ import { TERMS_LINE } from "@/lib/product-facts";
 import { proOpen } from "@/lib/billing/config";
 import { NbLabel } from "@/components/notebook";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/how-we-rank" },
+export const metadata: Metadata = pageMeta({
   title: "How we rank",
   description: "How Xplaind picks the best course for each topic, checks every link and price, earns money from Pro passes and book links, and keeps both out of the ranking.",
-};
+  path: "/how-we-rank",
+});
 
 // ED-3. Keep it true to the code: ranking ignores affiliate fields and Pro passes (ED-2).
 export default function HowWeRankPage() {

@@ -63,7 +63,7 @@ const STORED: [string, string, string][] = [
   ],
   [
     "Public profile and certificates (accounts only, your choice)",
-    "If you turn on a public profile: the handle, name and headline you choose. If you claim a certificate: the name on it, the role and the date. Anyone with the link can see these pages; search engines are asked not to list them.",
+    "If you turn on a public profile: the handle, name and headline you choose, the projects you submit with their links and the score of any repository check you passed, and the score card of each mock interview you share. If you claim a certificate: the name on it, the role and the date. Anyone with the link can see these pages; search engines are asked not to list them.",
     "Until you turn the profile off or delete your account. A certificate stays verifiable until you delete your account.",
   ],
   [

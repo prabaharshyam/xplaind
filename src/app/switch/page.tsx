@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
@@ -9,12 +10,12 @@ import { CODING_LABEL } from "@/lib/paths";
 import { SWITCH_HOURS } from "@/lib/switch";
 import { THEMES, type IconName } from "@/lib/themes";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Learn AI online and move into AI from any job: a path for your role",
   description:
     "Working in IT, in another job, or still in college? See which AI roles fit you, what you already know, what to learn, and how long it takes alongside your job or studies. No coding background needed to start.",
-  alternates: { canonical: "/switch" },
-};
+  path: "/switch",
+});
 
 /** One plain picture per field (SW-5). Fields without one get the compass. */
 const FIELD_ICON: Record<string, IconName> = {

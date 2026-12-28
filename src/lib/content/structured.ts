@@ -1,9 +1,14 @@
 // SE-5: schema.org structured data, so search engines and AI answer engines understand
 // what a page teaches, at what level, who reviewed it and how it fits a roadmap. Node only.
-import { getGlossary, getLevel, getPath, type ExplainerVideo } from "./index";
+import { getGlossary, getLevel, getPath, translationLangs, type ExplainerVideo } from "./index";
 import { isHumanName } from "./review";
-import type { Goal, Stop } from "./schema";
+import { type Goal, LESSON_LANGS, type Stop } from "./schema";
+import type { LevelId } from "@/lib/levels";
 import { siteUrl } from "@/lib/site";
+import { BRAND_PROFILES } from "@/lib/business";
+import { OFFER } from "@/lib/billing/offer";
+import { productFacts } from "@/lib/product-facts";
+import { isFreeLesson, isOpenLesson } from "@/lib/lesson-access";
 
 const ORG = { "@type": "Organization", "@id": `${siteUrl()}/#org`, name: "Xplaind", url: siteUrl() };
 
@@ -37,6 +42,7 @@ export function siteGraph(): Record<string, unknown> {
         image: `${base}/brand/xplaind-logo.png`,
         description:
           "Xplaind is a place to learn AI online, for learners everywhere. It helps people move into AI from any job, or from college: it shows which AI roles fit them and gives a step-by-step roadmap for each AI job, a lesson in simple English for every topic, the best course for it, guided projects and AI interview practice.",
+        ...(BRAND_PROFILES.length ? { sameAs: BRAND_PROFILES } : {}),
         founder: { "@type": "Person", name: "Shyam Prabahar", sameAs: ["https://www.linkedin.com/in/shyam-prabahar/"] },
         // GL-1: learners everywhere, so no single country is named as the area served.
         knowsAbout: [
@@ -103,6 +109,7 @@ export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | 
         inLanguage: "en-IN",
         dateModified: stop.reviewed_on,
         publisher: ORG,
+        ...(isOpenLesson(stop.id) ? { isAccessibleForFree: true } : {}),
         ...(pro ? { isAccessibleForFree: false, hasPart: { "@type": "WebPageElement", isAccessibleForFree: false, cssSelector: ".xp-paywall" } } : {}),
         ...(reviewer ? { reviewedBy: reviewer, lastReviewed: stop.reviewed_on } : {}),
         isPartOf: paths.map((p) => ({ "@type": "Course", name: `${p.name} roadmap`, url: `${siteUrl()}/roadmap/${p.id}` })),
@@ -131,20 +138,54 @@ export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | 
   };
 }
 
-export function roadmapGraph(pathId: string, lessons: { id: string; title: string }[]): Record<string, unknown> {
+export function roadmapGraph(pathId: string, lessons: { id: string; title: string; level: LevelId }[], faq: { q: string; a: string }[] = []): Record<string, unknown> {
   const p = getPath(pathId)!;
   const url = `${siteUrl()}/roadmap/${p.id}`;
+  // SE-21: only languages some of its lessons really are in.
+  const languages = ["en", ...new Set(lessons.flatMap((l) => translationLangs(l.id)).flatMap((id) => LESSON_LANGS.find((x) => x.id === id)?.htmlLang ?? []))];
   return {
     "@context": "https://schema.org",
-    "@type": "Course",
-    "@id": `${url}#course`,
-    name: `${p.name} roadmap`,
-    description: `${p.tagline} ${p.description}`.slice(0, 500),
-    url,
-    provider: ORG,
-    inLanguage: "en-IN",
-    educationalLevel: "Beginner to professional",
-    audience: { "@type": "EducationalAudience", educationalRole: "student", audienceType: p.who_for },
-    hasPart: lessons.map((l, i) => ({ "@type": "LearningResource", position: i + 1, name: l.title, url: `${siteUrl()}/stop/${l.id}` })),
+    "@graph": [
+      {
+        "@type": "Course",
+        "@id": `${url}#course`,
+        name: `${p.name} roadmap`,
+        description: `${p.tagline} ${p.description}`.slice(0, 500),
+        url,
+        provider: ORG,
+        inLanguage: languages,
+        educationalLevel: "Beginner to professional",
+        audience: { "@type": "EducationalAudience", educationalRole: "student", audienceType: p.who_for },
+        // Google's own word for a course whose basics are free and whose deeper lessons are paid.
+        offers: { "@type": "Offer", category: "Partially Free", url: `${siteUrl()}/pricing` },
+        hasPart: lessons.map((l, i) => ({ "@type": "LearningResource", position: i + 1, name: l.title, url: `${siteUrl()}/stop/${l.id}`, isAccessibleForFree: isFreeLesson(l) })),
+      },
+      ...(faq.length ? [{ "@type": "FAQPage", "@id": `${url}#faq`, mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }] : []),
+    ],
+  };
+}
+
+/**
+ * SE-21: the passes with their exact rupee prices. The introductory price is its own offer with the day it ends, so the
+ * data stays true after that day without a new build.
+ */
+export function pricingGraph(): Record<string, unknown> {
+  const url = `${siteUrl()}/pricing`;
+  const rupees = (paise: number) => (paise / 100).toFixed(2);
+  const base = { "@type": "Offer", priceCurrency: "INR", availability: "https://schema.org/InStock", url, seller: ORG };
+  return {
+    "@context": "https://schema.org",
+    "@graph": productFacts().prices.map((p) => ({
+      "@type": "Product",
+      "@id": `${url}#${p.id}`,
+      name: `Xplaind Pro, ${p.name} (${p.length})`,
+      description: `Every intermediate to expert AI lesson, full AI mock interviews, resume reviews and the AI tutor for ${p.length}. One payment, no auto-renewal.`,
+      brand: { "@type": "Brand", name: "Xplaind" },
+      image: `${siteUrl()}/brand/xplaind-logo.png`,
+      offers: [
+        { ...base, price: rupees(p.paise) },
+        ...(p.introPaise === null ? [] : [{ ...base, name: OFFER.name, price: rupees(p.introPaise), priceValidUntil: new Date(OFFER.endsAt).toISOString().slice(0, 10) }]),
+      ],
+    })),
   };
 }

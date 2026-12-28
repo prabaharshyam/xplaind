@@ -11,6 +11,7 @@ import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
 import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops, roleCapstones } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
+import { roadmapFaq } from "@/lib/content/roadmap-faq";
 import { pathView } from "@/lib/content/paths";
 import { proCatalog } from "@/lib/content/pro-lessons";
 import { proOpen } from "@/lib/billing/config";
@@ -26,6 +27,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
   const view = pathView(path);
   const model = roadmapModel(path);
   const lessons = view.stages.flatMap((st) => st.lessons);
+  const faq = roadmapFaq(view);
   const sections = model.sections.length;
   const pythonFirst = view.coding === "yes" && !lessons.some((l) => l.id === "python-basics");
   // PS-2: each stage offers one of its own interview questions to answer out loud.
@@ -38,7 +40,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
   }
   return (
     <main className="mx-auto max-w-page px-4 pt-6 pb-16 md:px-6 md:pt-10">
-      <JsonLd data={roadmapGraph(path.id, lessons.map((l) => ({ id: l.id, title: l.title })))} />
+      <JsonLd data={roadmapGraph(path.id, lessons, faq)} />
       <RememberRoadmap pathId={path.id} />
       <RoadmapView
         model={model}
@@ -106,6 +108,19 @@ export function RoadmapPage({ path }: { path: Goal }) {
       <ExpertTrack path={path} />
       <RelatedPaths path={path} />
       {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
+      <section aria-labelledby="roadmap-faq-h" className="mt-12">
+        <h2 id="roadmap-faq-h" className="text-lg font-semibold">
+          Questions before you start
+        </h2>
+        <dl className="mt-3 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          {faq.map((f) => (
+            <div key={f.q} className="grid gap-1 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-8">
+              <dt className="font-medium">{f.q}</dt>
+              <dd className="leading-7 text-zinc-700 dark:text-zinc-300">{f.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
       <ProveIt pathId={path.id} />
     </main>
   );

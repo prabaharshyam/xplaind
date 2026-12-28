@@ -3,7 +3,7 @@
 // Prices come from billing/plans.ts, dates from billing/offer.ts, counts from content/. Server only (it reads content).
 import { FIRST_PASS_LINE, OFFER, offerCovers, passMinor } from "@/lib/billing/offer";
 import { ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, money } from "@/lib/billing/plans";
-import { getContent, getPaths, getProjects, getStops } from "@/lib/content";
+import { getContent, getPaths, getProjects, getStops, translationLangs } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { isFreeLesson } from "@/lib/lesson-access";
 import { siteUrl } from "@/lib/site";
@@ -20,11 +20,22 @@ export const LANGUAGES = [
   { name: "Hinglish", code: "hi-Latn" },
 ] as const;
 
+/** PO-1: what Xplaind does next to the big course sites, in one breath. On the home page, About and /compare. */
+export const POSITION =
+  "We don't compete with DeepLearning.AI or Hugging Face. We tell you which exact module to take, in what order, check that the project you built is good enough to show an employer, and mock-interview you out loud.";
+
 /** What a free account may try of the AI helpers, in one phrase. */
 export const FREE_TRIES = `${TIER_LIMITS.free.tutor} AI tutor questions a day, ${word(TIER_LIMITS.free.resume)} resume reviews, one 2-question AI mock interview and two tries of each other AI tool`;
 export const FREE_LINE = "The basics lessons, every roadmap, the videos, the practice cards and the project guides are free with an account.";
 export const PRO_LINE = "A Pro pass opens every intermediate to expert lesson, on every role, with full mock interviews, resume reviews, the AI tutor and a certificate.";
 export const TERMS_LINE = "A pass is one payment with no auto-renewal and a full refund within 7 days.";
+
+/** Every pass and its price in one line, with the introductory price and the date it ends. True after that date too. */
+export function passLine(): string {
+  return productFacts()
+    .prices.map((p) => `${p.price} for ${p.length}${p.introPrice ? ` (${p.introPrice} through ${OFFER.endsLabel})` : ""}`)
+    .join(", ");
+}
 
 export function productFacts() {
   const stops = getStops();
@@ -36,6 +47,8 @@ export function productFacts() {
       lessons: stops.length,
       freeLessons: free,
       proLessons: stops.length - free,
+      /** Lessons that can be read in every language in LANGUAGES. */
+      translatedLessons: stops.filter((s) => translationLangs(s.id).length === LANGUAGES.length - 1).length,
       roles: getPaths().length,
       questions: getInterviewViews().length,
       projects: getProjects().length,

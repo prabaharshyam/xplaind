@@ -9,6 +9,8 @@ import { DualPrice } from "@/components/billing/dual-price";
 import { LowestPerDay, OfferStrip, PlanPrice } from "@/components/billing/holiday-offer";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
+import { JsonLd } from "@/components/json-ld";
+import { pricingGraph } from "@/lib/content/structured";
 import { pageMeta } from "@/lib/seo";
 import { CurrentPlanBanner, OwnedTag } from "@/components/billing/my-pass";
 import { FREE_TRIES } from "@/lib/product-facts";
@@ -134,6 +136,7 @@ export default function PricingPage() {
   const stories = outcomes.slice(0, 3);
   return (
     <main>
+      <JsonLd data={pricingGraph()} />
       <FunnelPing event="pricing_view" />
       {usdPricesOn() && <CurrencySync />}
       {/* Hero: the promise and the lowest daily price. PAY-21: short, so the passes start on the first screen. */}

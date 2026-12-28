@@ -7,6 +7,7 @@ import { PageHero } from "@/components/page-hero";
 import { primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { getPaths, getStops } from "@/lib/content";
 import { proOpen } from "@/lib/billing/config";
+import { POSITION } from "@/lib/product-facts";
 import { pageMeta } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
@@ -124,6 +125,19 @@ export default function AboutPage() {
             ) : (
               "Every lesson is open. AI tools have a daily allowance."
             )}
+          </p>
+        </section>
+
+        {/* PO-1: where Xplaind fits beside the big course sites. */}
+        <section aria-labelledby="fit-h" className="mt-14">
+          <h2 id="fit-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+            Where we fit
+          </h2>
+          <p className="mt-4 text-lg leading-8">{POSITION}</p>
+          <p className="mt-3">
+            <Link href="/compare" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+              How we compare with roadmap.sh, DeepLearning.AI and bootcamps
+            </Link>
           </p>
         </section>
 

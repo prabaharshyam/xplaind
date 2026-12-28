@@ -4,7 +4,7 @@ import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
-import { FREE_LINE, FREE_TRIES, PRO_LINE, TERMS_LINE } from "@/lib/product-facts";
+import { FREE_LINE, FREE_TRIES, PRO_LINE, TERMS_LINE, POSITION } from "@/lib/product-facts";
 import { LESSON_LANGS } from "@/lib/content/schema";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { HomeOffer } from "@/components/billing/home-offer";
@@ -102,7 +102,7 @@ const FAQ = [
   {
     q: "Do I need an account?",
     a: accountsEnabled()
-      ? `For the full basics lessons, yes, a free one. Anyone can read the quick answer and why it matters on every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account includes ${FREE_TRIES}. Accounts are for learners aged 18 and over.`
+      ? `For the full basics lessons, yes, a free one. Three full lessons, a sample interview report and a sample resume review are open to everyone. Anyone can read the quick answer and why it matters on every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account includes ${FREE_TRIES}. Accounts are for learners aged 18 and over.`
       : "Not to start. You can read every lesson, follow any roadmap and practice with the cards and interview questions without signing up, and your progress is saved in your browser. An account keeps your progress in sync across your phone and laptop, and unlocks the mock interview, the PDF roadmaps and the library of research papers and books. Accounts are for learners aged 18 and over.",
   },
 ];
@@ -194,6 +194,13 @@ export default function Home() {
                   </Fragment>
                 ))}
                 . Mock interviews in English.
+              </p>
+              {/* PO-1 (site audit, 2026-12-28): what Xplaind is next to the big course sites, said once, under the owner's line (HD-9). */}
+              <p data-hero-fade className="mt-4 max-w-xl border-l-2 border-brand-700 pl-4 text-sm leading-6 text-zinc-800 dark:border-brand-300 dark:text-zinc-200">
+                {POSITION}{" "}
+                <Link href="/compare" className="font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700 dark:text-brand-300 dark:decoration-brand-700">
+                  See how we compare
+                </Link>
               </p>
               {/* Owner, 2026-12-21: every label sits on two lines ("short / lessons", "ai roles of / 2027", "interview / questions"),
                   so the three numbers line up at every width. */}
