@@ -12,5 +12,7 @@ export async function POST(request: NextRequest) {
   const parsed = parseNewPassword(await request.formData());
   if (!parsed.ok) return done("short");
   const { error } = await client.auth.updateUser({ password: parsed.password });
+  // SC-8: a new password signs out every other device, so someone who got in with the old one is out.
+  if (!error) await client.auth.signOut({ scope: "others" });
   return done(error ? "failed" : "saved");
 }

@@ -1,7 +1,7 @@
 // VI-8: starts an AI voice interview. Checks access once (spends nothing), then returns every line the
 // interviewer will say that is known in advance (each question with its lead-in, the short reactions and
 // the closing line), each with a signed URL for its voice, so the browser can fetch them ahead of time.
-import { json, problem } from "@/lib/account/http";
+import { json, problem, rateLimit } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { hearToken } from "@/lib/ai/stt";
 import { lineUrl, ttsSettings } from "@/lib/ai/tts";
@@ -16,6 +16,9 @@ const StartRequest = z.strictObject({ questionIds: z.array(z.string().min(1).max
 export async function POST(request: Request) {
   const access = await voiceAccess();
   if (access instanceof Response) return access;
+  // SC-8: each start hands out voice and listening tokens, so starts are limited for Pro learners as well.
+  const limited = await rateLimit(access.admin, `voice-start:${access.who.id}`, 600, 20);
+  if (limited) return limited;
   const req = await body(request, StartRequest, 30_000);
   if (req instanceof Response) return req;
   // VI-11: questions come from the bank or, for a job description, from the sealed plan.
