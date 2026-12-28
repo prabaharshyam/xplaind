@@ -34,6 +34,10 @@ export async function rateLimit(admin: SupabaseClient, key: string, windowSecond
     : null;
 }
 
+/** A short one-way hash for a rate-limit key, so the value itself is never stored. */
+export const shortHash = (value: string): string =>
+  createHash("sha256").update(`${value}:${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`).digest("hex").slice(0, 24);
+
 /**
  * A short hash of the caller's address for rate-limit keys. The address itself is
  * never stored, and the hash changes daily, so it cannot track anyone over time.
@@ -46,7 +50,7 @@ export function ipKey(request: Request): string {
 export function visitorKey(headers: Pick<Headers, "get">): string {
   const ip = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
   const day = new Date().toISOString().slice(0, 10);
-  return createHash("sha256").update(`${day}:${ip}:${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`).digest("hex").slice(0, 24);
+  return shortHash(`${day}:${ip}`);
 }
 
 /** Only same-site paths, so a sign-in link cannot redirect anywhere else. */

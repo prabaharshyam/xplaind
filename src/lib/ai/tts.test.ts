@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_VOICE, LINE_TTL_MS, MAX_TTS_CHARS, SARVAM_STREAM_URL, lineUrl, signLine, speakable, streamSpeech, ttsBody, ttsSettings, verifyLine } from "./tts";
+import { DEFAULT_VOICE, LINE_TTL_MS, MAX_TTS_CHARS, SARVAM_STREAM_URL, lineUrl, signLine, speakable, streamSpeech, tokenKey, ttsBody, ttsSettings, verifyLine } from "./tts";
 import { ACK_LINES, CLOSING_LINE, pauseToSend, questionLine } from "./voice-interview";
 
 describe("the interviewer's voice (VI-6)", () => {
@@ -81,5 +81,15 @@ describe("what the interviewer says, and when it answers (VI-7, VI-8)", () => {
     expect(pauseToSend("I would use chunking because")).toBe(7000);
     expect(pauseToSend("so the idea is, um")).toBe(7000);
     expect(pauseToSend("first we embed the text,")).toBe(7000);
+  });
+});
+
+describe("the rate-limit key of a signed token (SC-8)", () => {
+  it("stays the same when text is added after the signature, which would still verify", () => {
+    const token = signLine("What is RAG?", "secret");
+    const padded = `${token}.anything`;
+    expect(verifyLine(padded, "secret")).toBe("What is RAG?");
+    expect(tokenKey(padded)).toBe(tokenKey(token));
+    expect(tokenKey(signLine("Another line", "secret"))).not.toBe(tokenKey(token));
   });
 });

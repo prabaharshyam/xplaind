@@ -1592,3 +1592,15 @@ The last 18 expert videos (the rest of batch 22, batches 23 and 24: red-team met
 ## 2026-12-28: robots.txt turns away three more SEO crawlers (CO-7)
 
 The owner asked whether Fast Origin Transfer can be reduced. From 21 to 27 Dec (UTC) xplaind read about 9.4 GB from the page cache. SE Ranking's crawler read 0.65 GB and Semrush's 0.28 GB; Majestic's MJ12bot made 19,539 requests and took 3.3 GB of Fast Data Transfer (its page-cache share is not reported by name). All three only feed paid SEO tools, so they join AhrefsBot in robots.txt. The saving is small, about 10% of cache reads. meta-webindexer (0.77 GB) stays allowed because it feeds Meta's AI answers. The larger daily line was Deployment Storage, about US$0.95 on 26 Dec against US$0.14 for Fast Origin Transfer; most of the 73 stored deployments came from the 37 production deploys on 21 to 25 Dec, so fewer production deploys is the main lever for both.
+
+## 2026-12-28: Security audit and hardening (SC-8)
+
+The owner asked for popular security skills, an audit and fixes, without disturbing the live site or its content. The audit covered sign-in, API routes, payments, AI and voice routes, database access, browser code, dependencies and CI. It found no way to read or change another learner's data and no secret in the repository's source or the homepage bundles. What changed:
+
+- **A narrow content security policy, on purpose.** It covers framing, base tags and plugins. Script sources are not listed: Google sign-in, Razorpay, Cashfree, Pyodide, YouTube and our inline boot scripts would each need testing first, and a mistake would break paying or signing in.
+- **Voice limits are set well above real use:** 40 plays of one line an hour, 600 answer pieces per interview an hour, 20 starts per learner in 10 minutes. The key is made from the signed part of the token only, because text added after the signature still verifies. Each play and piece now costs one small database call.
+- **The sign-in check uses `Sec-Fetch-Site`** and lets through browsers that do not send it. `/auth/google` keeps its own check, because Google posts there itself.
+- **The per-account password limit is a trade-off:** someone who knows a learner's email could use up its 30 tries and hold up their password sign-in for up to 10 minutes. The email link and Google still work.
+- **`npm audit fix` changed only the lock file.** In production that is dompurify and one nested semver; the rest are development tools.
+- **Seven skills added** to `.claude/skills`, each with its licence, copied from these commits: getsentry/skills 6bc9c0e (`sentry-security-review`, renamed because Claude Code has its own `security-review`, and `gha-security-review`), supabase/agent-skills c9be0e9 (`supabase`, `supabase-postgres-best-practices`), trailofbits/skills c8b8821 (`differential-review`, `variant-analysis`, CC BY-SA 4.0) and agamm/claude-code-owasp 1ae29cb (`owasp-security`).
+- **Known and left:** lesson progress and check scores are reported by the learner's browser, so a certificate rests on honesty.

@@ -9,6 +9,7 @@ import { GOOGLE_CODE_COOKIE, GOOGLE_TOKEN_URL, googleCodeConfig, readCodeCookie 
 import { siteUrl } from "@/lib/site";
 import { finishSignIn } from "@/lib/account/finish";
 import { arrival, safeNext } from "@/lib/account/http";
+import { fromAnotherSite } from "@/lib/account/same-site";
 import { accountsEnabled } from "@/lib/supabase/config";
 import { adminClient, userClient } from "@/lib/supabase/server";
 
@@ -26,6 +27,8 @@ export async function POST(request: NextRequest) {
   const back = (error: string) => done(NextResponse.redirect(new URL(`/signin?${new URLSearchParams({ error, next })}`, request.url), 303));
   if (!accountsEnabled()) return back("off");
   if (!parsed.ok) return back(parsed.error);
+  // SC-8: only Google's own redirect may post here from another site; its nonce comes from our cookie, never the form.
+  if (!fromGoogle && fromAnotherSite(request.headers)) return back("provider");
 
   const client = await userClient();
   const admin = adminClient();

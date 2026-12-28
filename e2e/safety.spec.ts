@@ -29,3 +29,23 @@ test("the funnel counter refuses unknown events before writing anything (SC-3)",
   for (let i = 0; i < 4; i++) codes.push((await request.post("/api/funnel", { data: { event: "nonsense" } })).status());
   expect(codes.every((c) => c === 400)).toBe(true); // unknown events are refused before anything is written
 });
+
+test("every kind of response carries the security headers, and /go keeps its own (SC-8)", async ({ request }) => {
+  for (const path of ["/", "/pricing", "/interview/simulator", "/search-index.json", "/api/billing/currency", "/no-such-page"]) {
+    const h = (await request.get(path)).headers();
+    expect(h["content-security-policy"], path).toContain("frame-ancestors 'self'");
+    expect(h["x-frame-options"], path).toBe("SAMEORIGIN");
+    expect(h["x-content-type-options"], path).toBe("nosniff");
+    expect(h["permissions-policy"], path).toContain("microphone=(self)");
+    expect(h["x-powered-by"], path).toBeUndefined();
+  }
+  const go = await request.get("/go/cs50p", { maxRedirects: 0 });
+  expect(go.status()).toBe(302);
+  expect(go.headers()["referrer-policy"]).toBe("origin");
+});
+
+test("another website cannot submit the sign-in forms (SC-8)", async ({ request }) => {
+  const post = (site: string) => request.post("/auth/password", { headers: { "sec-fetch-site": site }, form: { mode: "signin", email: "a@example.com", password: "password1" }, maxRedirects: 0 });
+  expect((await post("cross-site")).status()).toBe(403);
+  expect((await post("same-origin")).status()).toBe(303);
+});

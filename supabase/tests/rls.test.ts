@@ -140,6 +140,16 @@ describe("constraints", () => {
   });
 });
 
+describe("length limits on what learners write themselves (SC-8)", () => {
+  const long = "x".repeat(501);
+  it("refuses very long ids and links, even written straight to the database", async () => {
+    await fails(asUser(db.client, A, () => q("insert into stop_progress (user_id, stop_id, status) values ($1, $2, 'in_progress')", [A, long])));
+    await fails(asUser(db.client, A, () => q("update stop_progress set project_url = $2 where user_id = $1", [A, `https://a.in/${long}`])));
+    await fails(asUser(db.client, A, () => q("insert into practice_ratings (user_id, question_id, rating) values ($1, $2, 1)", [A, long])));
+    await fails(asUser(db.client, A, () => q("update profiles set goal_id = $2 where id = $1", [A, long])));
+  });
+});
+
 describe("roadmap downloads (RD-2)", () => {
   it("visitors and learners cannot write a download row, even their own", async () => {
     const row = "('genai-engineer', 'X', 'x@example.com', 'student', 'Yes')";

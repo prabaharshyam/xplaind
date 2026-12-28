@@ -2,7 +2,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { parsePasswordForm, signUpHitExistingAccount } from "@/lib/account/auth-forms";
 import { finishSignIn } from "@/lib/account/finish";
-import { arrival, ipKey, rateLimit, safeNext } from "@/lib/account/http";
+import { arrival, ipKey, rateLimit, safeNext, shortHash } from "@/lib/account/http";
 import { accountsEnabled } from "@/lib/supabase/config";
 import { adminClient, userClient } from "@/lib/supabase/server";
 
@@ -22,6 +22,8 @@ export async function POST(request: NextRequest) {
 
   const { email, password, mode } = parsed.data;
   if (mode === "signin") {
+    // SC-8: and per account, so guesses spread over many addresses are slowed too. The email is kept only as a hash.
+    if (await rateLimit(admin, `password-account:${shortHash(email.toLowerCase())}`, 600, 30)) return back({ error: "busy", mode });
     const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) return back({ error: "wrong", mode });
   } else {
