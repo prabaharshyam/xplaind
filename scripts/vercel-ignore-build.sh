@@ -15,6 +15,11 @@ case "$VERCEL_GIT_COMMIT_REF" in
     echo "Skipped: video batch branch $VERCEL_GIT_COMMIT_REF (main builds on merge)."
     exit 0
     ;;
+  # CO-8 (28 Dec 2026): Dependabot only changes package versions, and GitHub Actions tests those free.
+  dependabot/*)
+    echo "Skipped: Dependabot branch $VERCEL_GIT_COMMIT_REF (GitHub Actions tests it; main builds on merge)."
+    exit 0
+    ;;
 esac
 # - Owner request 11 Dec 2026: a content batch PR (280 commits of explainer scripts) built a full preview per push,
 #   about 100 paid builds a day. A preview is only built when code changed since this branch's last deployment;

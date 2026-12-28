@@ -1604,3 +1604,7 @@ The owner asked for popular security skills, an audit and fixes, without disturb
 - **`npm audit fix` changed only the lock file.** In production that is dompurify and one nested semver; the rest are development tools.
 - **Seven skills added** to `.claude/skills`, each with its licence, copied from these commits: getsentry/skills 6bc9c0e (`sentry-security-review`, renamed because Claude Code has its own `security-review`, and `gha-security-review`), supabase/agent-skills c9be0e9 (`supabase`, `supabase-postgres-best-practices`), trailofbits/skills c8b8821 (`differential-review`, `variant-analysis`, CC BY-SA 4.0) and agamm/claude-code-owasp 1ae29cb (`owasp-security`).
 - **Known and left:** lesson progress and check scores are reported by the learner's browser, so a certificate rests on honesty.
+
+## 2026-12-28: Dependabot pull requests get no Vercel preview (CO-8)
+
+The owner is turning on Dependabot security updates. Each of its pull requests would have started a paid preview build that nobody reviews, so `dependabot/*` branches are skipped. GitHub Actions still runs every check on them, and merging one builds production as usual.
