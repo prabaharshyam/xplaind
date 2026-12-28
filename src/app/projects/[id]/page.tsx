@@ -6,8 +6,11 @@ import { notFound } from "next/navigation";
 import { PageHero } from "@/components/page-hero";
 import { Panel } from "@/components/app";
 import { Icon } from "@/components/art/icons";
-import { primaryButton, textLink } from "@/components/ui";
-import { getProject, getProjects, getStop, stagesWithGuide } from "@/lib/content";
+import { primaryButton, secondaryButtonSm, textLink } from "@/components/ui";
+import { acceptanceFor, getProject, getProjects, getStop, stagesWithGuide } from "@/lib/content";
+import { aiEnabled } from "@/lib/ai/settings";
+import { isWritten, newRepoUrl } from "@/lib/projects/starter";
+import { RepoCheck } from "./repo-check";
 import { roadmapHref } from "@/lib/paths";
 import { DIFFICULTY_LABEL, DIFFICULTY_TAG } from "../shared";
 import { ProjectGuide } from "./project-guide";
@@ -29,6 +32,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   if (!p) notFound();
   const lessons = p.lessons.map((id) => getStop(id)!);
   const on = stagesWithGuide(p.id);
+  const acceptance = acceptanceFor(p.id);
   const theme = lessons[lessons.length - 1]?.theme ?? "code";
 
   return (
@@ -103,9 +107,41 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
               </ul>
             </Panel>
 
+            {/* CP-1, CP-2: a flagship capstone says what production-ready means, and starts from a repository that runs. */}
+            {acceptance.length > 0 && (
+              <Panel title="Production-ready means">
+                <ul className="flex flex-col gap-2 leading-7">
+                  {acceptance.map((a) => (
+                    <li key={a} className="flex gap-2.5">
+                      <Icon name="tick" size={16} strokeWidth={2.5} className="mt-1.5 shrink-0 text-brand-700 dark:text-brand-300" />
+                      <span className="min-w-0">{a}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                  <h3 className="font-semibold">Start from our kit</h3>
+                  <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                    {isWritten(p.id) ? "The document with its sections, this checklist and practice questions." : "Working code with a test, an eval, CI and Docker, plus this checklist. You write the project."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <a href={`/projects/${p.id}/starter`} download className={secondaryButtonSm}>
+                      Download the starter kit
+                    </a>
+                    <a href={newRepoUrl(p)} target="_blank" rel="noopener noreferrer" className={secondaryButtonSm}>
+                      Create my GitHub repository <span aria-hidden="true">↗</span>
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </div>
+                </div>
+              </Panel>
+            )}
+
             {/* CG-1: the brief, what you need and what you deliver are open; the steps need a free account. */}
             <ContentGate reason="project" title="Sign up free to see every step" text={`The ${p.steps.length} steps and the rubric to check yourself against.`}>
-              <ProjectGuide id={p.id} steps={p.steps} rubric={p.rubric} />
+              <div className="flex flex-col gap-8">
+                <ProjectGuide id={p.id} steps={p.steps} rubric={p.rubric} />
+                {!isWritten(p.id) && <RepoCheck projectId={p.id} aiOn={aiEnabled()} />}
+              </div>
             </ContentGate>
             {p.design_review && (
               <Panel title="Defend it in a design review">

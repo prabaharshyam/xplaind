@@ -59,9 +59,9 @@ test.describe("interview questions (IQ-1, IQ-3)", () => {
           q.question,
         );
         for (const h of [
-          "Short answer",
+          "From understanding it to saying it",
           "Deeper answer",
-          "Follow-ups to expect",
+          "More follow-ups to expect",
           "Common mistakes",
           "Learn it",
         ]) {

@@ -119,7 +119,7 @@ export const KIND_LABEL: Record<AiKind, string> = {
   voice_plan: "AI interviews set up from a job description",
   voice_start: "Free AI interview starts",
   voice_trial: "Free AI interview (2 questions, with a report)",
-  practice: "AI feedback on drills, labs, papers and builds",
+  practice: "AI feedback on drills, labs, papers and project repositories",
 };
 
 /**

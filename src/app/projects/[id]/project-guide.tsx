@@ -167,7 +167,7 @@ function Submit({ record, onSubmit, onReopen }: { record: ProjectProgress | unde
           <h2 id="submit-h" className="scroll-mt-24 text-lg font-semibold tracking-tight">
             Submit your project
           </h2>
-          <p className="text-card leading-6 text-zinc-600 dark:text-zinc-400">Share where it lives. It counts on every roadmap that has this project.</p>
+          <p className="text-card leading-6 text-zinc-600 dark:text-zinc-400">Share where it lives. It counts on every roadmap that has this project, and shows on your public profile if you turned that on.</p>
         </div>
       </div>
       {done ? (

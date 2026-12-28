@@ -8,6 +8,8 @@ import { muted, textLink } from "@/components/ui";
 import { pad } from "@/components/notebook";
 import { Icon } from "@/components/art/icons";
 import { PartDoneBar } from "@/components/lesson-parts";
+import { BridgeCard } from "@/components/bridge-card";
+import { lessonBridge } from "@/lib/content";
 import { BookCard } from "@/components/book-card";
 import { Flashcards } from "@/components/flashcards";
 import { aiEnabled } from "@/lib/ai/settings";
@@ -102,53 +104,20 @@ const OptionalChip = () => (
  * full-lesson.tsx renders this for it, after checking the learner's pass on the server.
  */
 export function LessonBody({ id, lang }: { id: string; lang: PageLang }) {
-  const { english, tr, stop, L, sectionKey, terms, explainer, interview, learn, courses, books, check, sections, fold, watchNote, moreNames } = lessonData(id, lang);
+  const { english, stop, L, sectionKey, terms, explainer, interview, learn, courses, books, check, sections, fold, watchNote, moreNames } = lessonData(id, lang);
 
-  const explainEl = (
-    <>
-          {/* LS-4: interviewers say "explain X", so every lesson ends with how to say it out loud. Interviews are
-              in English, so this stays in English on translated pages too. */}
-          {english.explain_in_interview && (() => {
-            const en = english.explain_in_interview;
-            // LT-1: a translated page explains it in its language, and keeps the English to say in the interview.
-            const here = tr?.explain_in_interview ?? en;
-            const translated = here !== en;
-            return (
-              <section id="explain" aria-labelledby="explain-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
-                <h2 id="explain-h" className="flex items-center gap-3 text-xl font-semibold">
-                  <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    <Icon name="mic" size={18} />
-                  </span>
-                  How to explain this in an interview
-                  <OptionalChip />
-                </h2>
-                <p className={`mt-2 text-sm ${muted}`}>
-                  Asked to &ldquo;explain {english.title.replace(/[.?]$/, "")}&rdquo;, say it in about 30 to 45 seconds:
-                </p>
-                <blockquote className="mt-3 border-l-4 border-brand-600 pl-4 text-lg leading-8 text-zinc-900 dark:text-zinc-100" lang={translated ? undefined : "en"}>
-                  {here.answer}
-                </blockquote>
-                <div className="mt-5 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-950" lang={translated ? undefined : "en"}>
-                  <p className="text-sm font-semibold">Likely follow-up: {here.follow_up}</p>
-                  <p className="mt-1 leading-7">{here.follow_up_answer}</p>
-                </div>
-                {translated && (
-                  <details className="mt-4 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800" lang="en">
-                    <summary className="cursor-pointer font-semibold">In English, as you would say it in the interview</summary>
-                    <p className="mt-2 leading-7">{en.answer}</p>
-                    <p className="mt-3 text-sm font-semibold">Likely follow-up: {en.follow_up}</p>
-                    <p className="mt-1 leading-7">{en.follow_up_answer}</p>
-                  </details>
-                )}
-                <p className="mt-4 text-sm">
-                  <Link href="/interview/simulator" className={textLink}>
-                    Say this answer out loud and get it scored
-                  </Link>
-                </p>
-              </section>
-            );
-          })()}
-    </>
+  // BC-1 (LS-4 before it): understand it, say it in English, the follow-up trap. On every lesson that has an interview answer.
+  const explainEl = english.explain_in_interview && (
+    <BridgeCard
+      id="explain"
+      className="mt-10"
+      lang={lang}
+      understand={lessonBridge(english.id, true)}
+      say={english.explain_in_interview.answer}
+      trap={english.explain_in_interview.follow_up}
+      trapAnswer={english.explain_in_interview.follow_up_answer}
+      practiceHref={interview[0] ? `/interview/simulator?question=${interview[0].id}` : "/interview/simulator"}
+    />
   );
 
   const xploreEl = (
@@ -426,9 +395,9 @@ export function LessonBody({ id, lang }: { id: string; lang: PageLang }) {
                   phones see folded. */}
               {tryItEl}
               {writeCodeEl}
+              {explainEl}
               {checkEl}
               <PhoneFold id="more" label="More for this lesson" note={`Optional: ${moreNames.join(" · ")}`} className="mt-8">
-                {explainEl}
                 {xploreEl}
                 {flashEl}
                 {termsEl}

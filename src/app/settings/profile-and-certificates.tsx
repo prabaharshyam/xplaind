@@ -79,7 +79,7 @@ export function ProfileAndCertificates() {
           Public profile
         </h2>
         <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-          A page you can share with recruiters: your roadmap progress, interview readiness, projects you built and certificates. It stays private until you turn it on, and search engines do not list it.
+          A page you can share with recruiters. It shows the projects you submit with their links and any repository check you passed, the mock interviews you share, your roadmap progress, interview readiness and certificates. It stays private until you turn it on, and search engines do not list it.
         </p>
         <form onSubmit={save} className="flex flex-col gap-3">
           <label htmlFor={ids.name} className="flex flex-col gap-1">
