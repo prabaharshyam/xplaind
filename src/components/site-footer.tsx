@@ -58,6 +58,8 @@ export const FOOTER_SMALL: FooterLink[] = [
   { href: "/refunds", label: "Refunds" },
   { href: "/how-we-rank", label: "How we rank" },
   { href: "/disclosure", label: "Affiliate disclosure" },
+  { href: "/compare", label: "How we compare" },
+  { href: "/changelog", label: "What's new" },
   { href: "/explore", label: "All pages" },
 ];
 

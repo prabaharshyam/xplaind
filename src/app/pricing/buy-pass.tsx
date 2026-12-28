@@ -90,7 +90,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
   const currency = useCurrency();
   const plan = PLANS[planId];
-  // PAY-30: the standing offer. The server prices the order from the same numbers, and refuses one whose price has changed.
+  // PAY-31: the standing offer. The server prices the order from the same numbers, and refuses one whose price has changed.
   const offerOff = offerPercentFor(planId, currency);
   const base = priceMinor(plan, currency);
   const full = passMinor(planId, currency, offerOff);
@@ -248,7 +248,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           checkOffer();
         }}>
         {/* PAY-21: the price sits just above, so the button names the pass, as "Get Level Up pass"; screen readers hear the price too. */}
-        {owns ? `Add ${plan.days} days for ${price}` : offerOff ? `Claim ${offerOff}% off` : `Get ${label.split(",")[0]}`}
+        {owns ? `Add ${plan.days} days for ${price}` : `Get ${label.split(",")[0]}`}
         <span className="sr-only">{owns || offerOff ? `: ${label}, ${price}` : `, ${price}`}</span>
       </button>
       <dialog

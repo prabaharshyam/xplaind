@@ -20,7 +20,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `test-results/shots/${name}-${page.viewportSize()!.width}.png` });
 };
 const as = (page: Page, pass?: Pass) => signIn(page, pass, BASE);
-/** The holiday pop-up has its own test; elsewhere this is not a first visit. */
+/** The introductory price pop-up has its own test; elsewhere this is not a first visit. */
 const settled = (page: Page) => page.addInitScript(() => localStorage.setItem("xp-offer-seen", "1"));
 
 test.describe("a Pro lesson (PAY-23)", () => {
@@ -164,7 +164,7 @@ test.describe("Pro across the site (PAY-23, PAY-24)", () => {
   });
 });
 
-test("the offer pop-up waits two minutes from landing, across pages, shows once and has no timer (PAY-25, PAY-30)", async ({ page }) => {
+test("the offer pop-up waits two minutes from landing, across pages, shows once and has no timer (PAY-25, PAY-31)", async ({ page }) => {
   await page.clock.install();
   await page.goto("/");
   await ready(page);

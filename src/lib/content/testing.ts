@@ -247,6 +247,7 @@ export function validBundle(): Bundle {
     testimonials: [],
     videoViews: null,
     sampleReport: null,
+    site: { capstones: null, comparisons: null, resumeSample: null, changelog: null },
     patterns: [],
     designs: [],
     translations: [],

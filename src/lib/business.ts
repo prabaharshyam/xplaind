@@ -1,5 +1,11 @@
 // BIZ-1: who runs Xplaind and how to reach them, in one place for the footer, Contact, policies and
 // receipts. Payment gateways (Cashfree) check these against the merchant application.
+/**
+ * Xplaind's own public profiles, for search engines (schema.org sameAs). Add a full address only once the page exists and
+ * is ours: the YouTube channel, the LinkedIn page and the GitHub organisation.
+ */
+export const BRAND_PROFILES: string[] = [];
+
 export const BUSINESS = {
   brand: "Xplaind",
   legalName: "ZEREH Ventures",

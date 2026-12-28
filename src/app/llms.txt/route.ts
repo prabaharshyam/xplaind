@@ -4,15 +4,28 @@ import { getBlogPosts, getDesigns, getPaths, getPatterns, getProjects, getStops 
 import { THEMES } from "@/lib/themes";
 import { getInterviewViews } from "@/lib/content/interview";
 import { siteUrl } from "@/lib/site";
+import { FREE_LINE, FREE_TRIES, LANGUAGES, POSITION, PRO_LINE, TERMS_LINE, productFacts } from "@/lib/product-facts";
+import { getComparisons } from "@/lib/content";
 
 export function GET(): Response {
   const base = siteUrl();
   const paths = getPaths();
   const questions = getInterviewViews();
+  const facts = productFacts();
   const lines = [
     "# Xplaind",
     "",
     "> Learn AI online, step by step, and move into an AI career from any job or from college. For working professionals (IT services, testing, support, operations, development, and other jobs) and students. Pages at /switch/<field> answer \"I am from this field and don't know Python; can I move into AI, what should I learn?\" Step-by-step AI career roadmaps for AI roles, built to help India learn AI faster. Every topic has a lesson in simple English with a quick answer, video lessons, a check, projects and interview practice. No ads and no paid placement: courses are ranked on how well they teach.",
+    "",
+    "## Facts",
+    `- Official site: ${base} (xplaind.in is the old address and redirects here). Not connected to xplaind.com.`,
+    `- What it is: ${POSITION}`,
+    `- Size: ${facts.counts.roles} AI role roadmaps, ${facts.counts.lessons} lessons (${facts.counts.freeLessons} free, ${facts.counts.proLessons} Pro), ${facts.counts.questions} interview questions, ${facts.counts.projects} guided projects`,
+    `- Lesson languages: ${LANGUAGES.map((l) => l.name).join(", ")}. Every lesson is in English, and ${facts.counts.translatedLessons} are in all five. Mock interviews are in English.`,
+    `- Free: ${FREE_LINE} A free account also has ${FREE_TRIES}.`,
+    `- Pro: ${PRO_LINE}`,
+    ...facts.prices.map((p) => `- Pro price in India, ${p.name}: ${p.price} for ${p.length}${p.fullPrice ? ` (full price ${p.fullPrice})` : ""}`),
+    `- Terms: ${TERMS_LINE}`,
     "",
     `Every lesson's answer in full: ${base}/llms-full.txt`,
     "",
@@ -71,6 +84,9 @@ export function GET(): Response {
     "",
     "## About",
     `- [About Xplaind](${base}/about): who builds it and why`,
+    ...getComparisons().map((c) => `- [Xplaind vs ${c.other}](${base}/compare/${c.id}): ${c.verdict}`),
+    `- [Open samples](${base}/samples): three full lessons, an interview report and a resume review, with no account`,
+    `- [Changelog](${base}/changelog): what changed and when links were last checked`,
     `- [How we rank courses](${base}/how-we-rank): ranking without paid placement`,
     `- [Pricing](${base}/pricing): the basics lessons, every roadmap, videos, practice and projects are free with an account; a Pro pass opens every intermediate to expert lesson and raises the AI tool limits`,
     "",

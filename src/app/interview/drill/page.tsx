@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { getPaths } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { DrillToday } from "./drill-today";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Daily interview drill: one question a day, out loud",
   description: "One AI interview question a day, picked from what you find hard, answered out loud and scored in about 10 minutes. Keep your streak.",
-  alternates: { canonical: "/interview/drill" },
-};
+  path: "/interview/drill",
+});
 
 /** DR-1: today's drill. */
 export default function DrillPage() {

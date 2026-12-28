@@ -21,7 +21,7 @@ import { levelWords } from "@/lib/levels";
 import { studyTime } from "@/lib/text";
 import { clip } from "@/lib/seo";
 import { proOpen } from "@/lib/billing/config";
-import { isFreeLesson } from "@/lib/lesson-access";
+import { isFreeLesson, isOpenLesson } from "@/lib/lesson-access";
 import { ProTag } from "@/components/pro-tag";
 import { CARD, LessonBody } from "./lesson-body";
 import { lessonData, type PageLang } from "./lesson-data";
@@ -151,6 +151,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
                 )
               }
             />
+          ) : isOpenLesson(stop.id) ? (
+            // OL-1: a sample lesson, open to everyone.
+            <LessonBody id={stop.id} lang={lang} />
           ) : (
             // CG-1: the quick answer and why it matters are open to everyone; the rest of a free lesson needs a free account.
             <ContentGate reason="lesson" title="Read the rest with a free account" text={`The rest of this lesson: ${sections.length || 1} ${sections.length === 1 ? "part" : "parts"}, video lessons, the best course, practice and a quick check. Your account also opens every roadmap and one 2-question mock interview with a full report.`}>
@@ -232,9 +235,13 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
               ) : (
                 <LessonAsk questions={stop.flashcards.slice(0, 2).map((c) => c.q)} className={RAIL_CARD} />
               ))}
-            <ContentGate reason="lesson" title="" text="" fallback={null}>
+            {isOpenLesson(stop.id) ? (
               <LearnPanel stopId={stop.id} items={learn} headingId="learn-side" />
-            </ContentGate>
+            ) : (
+              <ContentGate reason="lesson" title="" text="" fallback={null}>
+                <LearnPanel stopId={stop.id} items={learn} headingId="learn-side" />
+              </ContentGate>
+            )}
           </StickyFit>
         </aside>
       </div>

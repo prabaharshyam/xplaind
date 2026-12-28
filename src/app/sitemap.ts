@@ -1,6 +1,6 @@
 import { XPLORABLES } from "@/lib/xplorables/catalog";
 import type { MetadataRoute } from "next";
-import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops, getSwitches, getDrills, getLabs, getGuidedPapers, getMissions } from "@/lib/content";
+import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops, getComparisons, getSwitches, getDrills, getLabs, getGuidedPapers, getMissions } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { INTERVIEW_TOPIC_IDS } from "@/lib/interview-topics";
 import { LEVEL_IDS } from "@/lib/levels";
@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/site";
 import { THEMES } from "@/lib/themes";
 
 /** The last day the site's own pages (home, menus, tools) changed. Bump it with page changes. */
-export const PAGES_UPDATED_ON = "2026-11-09";
+export const PAGES_UPDATED_ON = "2026-12-28";
 
 // IQ-3: every public page, including each interview question. /result and /go are
 // left out: one is personal, the other only redirects.
@@ -26,6 +26,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/pricing",
     "/colleges",
     "/stories",
+    "/samples",
+    "/changelog",
+    "/compare",
+    ...getComparisons().map((c) => `/compare/${c.id}`),
     "/paths",
     ...THEMES.map((t) => `/topics/${t.id}`), // /topics itself redirects to the Library (LY-2)
     // SW-1: moving into AI from a current field.

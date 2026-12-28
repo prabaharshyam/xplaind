@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const jar = await cookies();
   // GL-2: the currency comes from the visitor's country on the server, never from the browser.
   const currency = await requestCurrency();
-  // PAY-30: the standing offer. `offer` is the percentage the page showed; a page opened before the price changed (PAY-22
+  // PAY-31: the standing offer. `offer` is the percentage the page showed; a page opened before the price changed (PAY-22
   // sent true for half price) hears so before any order exists.
   const offerOff = offerPercentFor(plan.id, currency);
   const shown = parsed.data.offer;

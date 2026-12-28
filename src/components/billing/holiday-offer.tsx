@@ -1,4 +1,4 @@
-// PAY-30 (2026-12-28, owner): the standing 2027 offer on the page: the strip and prices on /pricing. The same for every
+// PAY-31 (2026-12-28, owner): the standing 2027 offer on the page: the strip and prices on /pricing. The same for every
 // buyer in India, so it is plain HTML with nothing to ask the server and nothing that ends; the numbers are in offer.ts.
 import { DualPrice } from "@/components/billing/dual-price";
 import { OFFER, offerPaise, offerPercentFor } from "@/lib/billing/offer";

@@ -9,8 +9,11 @@ import { DualPrice } from "@/components/billing/dual-price";
 import { LowestPerDay, OfferStrip, PlanPrice } from "@/components/billing/holiday-offer";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
+import { JsonLd } from "@/components/json-ld";
+import { pricingGraph } from "@/lib/content/structured";
 import { pageMeta } from "@/lib/seo";
 import { CurrentPlanBanner, OwnedTag } from "@/components/billing/my-pass";
+import { FREE_TRIES } from "@/lib/product-facts";
 import { proCatalog } from "@/lib/content/pro-lessons";
 import { BuyPass } from "./buy-pass";
 import { ProLessons } from "./pro-lessons";
@@ -86,7 +89,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when my free tries run out?",
-    a: "Your free account includes three resume reviews, one AI mock interview with Zarina (2 questions), 5 AI tutor questions a day, and two tries of each other AI helper. After that, the helper asks you to get Pro. The basics lessons, roadmaps, videos, practice and project guides never need Pro.",
+    a: `Your free account includes ${FREE_TRIES}. After that, the helper asks you to get Pro. The basics lessons, roadmaps, videos, practice and project guides never need Pro.`,
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
@@ -133,6 +136,7 @@ export default function PricingPage() {
   const stories = outcomes.slice(0, 3);
   return (
     <main>
+      <JsonLd data={pricingGraph()} />
       <FunnelPing event="pricing_view" />
       {usdPricesOn() && <CurrencySync />}
       {/* Hero: the promise and the lowest daily price. PAY-21: short, so the passes start on the first screen. */}
@@ -186,7 +190,7 @@ export default function PricingPage() {
                   <h3 className="mt-4 text-2xl font-semibold tracking-tight text-balance">{p.name}</h3>
                   <p className="mt-1 text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 </div>
-                {/* PAY-30: the price, with the standing offer. */}
+                {/* PAY-31: the price, with the standing offer. */}
                 <div className="mt-6">
                   <PlanPrice planId={id} />
                 </div>

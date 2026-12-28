@@ -4,6 +4,7 @@ import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
+import { FREE_LINE, FREE_TRIES, PRO_LINE, TERMS_LINE, POSITION } from "@/lib/product-facts";
 import { LESSON_LANGS } from "@/lib/content/schema";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { HomeOffer } from "@/components/billing/home-offer";
@@ -64,7 +65,7 @@ const FAQ = [
     ? [
         {
           q: "What is free, and what needs Pro?",
-          a: "The basics lessons, every roadmap, the videos, the practice cards and the project guides are free with an account. A Pro pass opens every intermediate to expert lesson, on every role, with full mock interviews, resume reviews, the AI tutor and a certificate. A pass is one payment for 30 days, 6 months or 12 months, and nothing renews by itself. The Pricing page lists every lesson in Pro.",
+          a: `${FREE_LINE} ${PRO_LINE} ${TERMS_LINE} The Pricing page lists every lesson in Pro.`,
         },
       ]
     : []),
@@ -79,7 +80,7 @@ const FAQ = [
   {
     q: "What will I be able to do at the end?",
     a: `Each roadmap ends with what the job asks for: you can build and explain the projects a hiring manager looks for, answer the interview questions for your role out loud, and show a resume that passes the filters. Along the way, every topic has a short lesson, a quick check and the course or video that teaches it best, so you always know your next step.${
-      proOpen() ? " The basics lessons are free. The intermediate to expert lessons and the AI tools (tutor, interview feedback, resume review and the rest) come with a Pro pass; a free account includes 5 AI tutor questions a day, three resume reviews, one 2-question AI mock interview and two tries of each other AI tool." : ""
+      proOpen() ? ` The basics lessons are free. The intermediate to expert lessons and the AI tools (tutor, interview feedback, resume review and the rest) come with a Pro pass; a free account includes ${FREE_TRIES}.` : ""
     } Some outside courses we recommend charge for a certificate or the course itself; we always show the price and the date we checked it.`,
   },
   {
@@ -101,7 +102,7 @@ const FAQ = [
   {
     q: "Do I need an account?",
     a: accountsEnabled()
-      ? "For the full basics lessons, yes, a free one. Anyone can read the quick answer and why it matters on every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account includes 5 AI tutor questions a day, three resume reviews, one 2-question AI mock interview and two tries of each other AI tool. Accounts are for learners aged 18 and over."
+      ? `For the full basics lessons, yes, a free one. Three full lessons, a sample interview report and a sample resume review are open to everyone. Anyone can read the quick answer and why it matters on every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account includes ${FREE_TRIES}. Accounts are for learners aged 18 and over.`
       : "Not to start. You can read every lesson, follow any roadmap and practice with the cards and interview questions without signing up, and your progress is saved in your browser. An account keeps your progress in sync across your phone and laptop, and unlocks the mock interview, the PDF roadmaps and the library of research papers and books. Accounts are for learners aged 18 and over.",
   },
 ];
@@ -194,6 +195,13 @@ export default function Home() {
                 ))}
                 . Mock interviews in English.
               </p>
+              {/* PO-1 (site audit, 2026-12-28): what Xplaind is next to the big course sites, said once, under the owner's line (HD-9). */}
+              <p data-hero-fade className="mt-4 max-w-xl border-l-2 border-brand-700 pl-4 text-sm leading-6 text-zinc-800 dark:border-brand-300 dark:text-zinc-200">
+                {POSITION}{" "}
+                <Link href="/compare" className="font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700 dark:text-brand-300 dark:decoration-brand-700">
+                  See how we compare
+                </Link>
+              </p>
               {/* Owner, 2026-12-21: every label sits on two lines ("short / lessons", "ai roles of / 2027", "interview / questions"),
                   so the three numbers line up at every width. */}
               <dl data-hero-fade className="mt-8 grid max-w-xl grid-cols-3 border-t border-zinc-950 pt-4 dark:border-white">
@@ -204,7 +212,7 @@ export default function Home() {
                 ].map((m, i) => (
                   <div key={m.label} className={`flex flex-col-reverse ${i ? "border-l border-zinc-200 pl-4 dark:border-zinc-800" : ""}`}>
                     <dt className="mt-1 max-w-[11ch] font-mono text-xs text-zinc-600 dark:text-zinc-400">{m.label}</dt>
-                    <dd data-count className="font-mono text-2xl font-medium text-zinc-950 tabular-nums md:text-3xl dark:text-white">
+                    <dd className="font-mono text-2xl font-medium text-zinc-950 tabular-nums md:text-3xl dark:text-white">
                       {m.value}
                     </dd>
                   </div>
@@ -218,7 +226,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PAY-22, PAY-30 (owner): the standing offer, straight after the hero, while passes are on sale. */}
+      {/* PAY-22, PAY-31 (owner): the standing offer, straight after the hero, while passes are on sale. */}
       {proOpen() && <HomeOffer />}
 
       {/* HD-8 (owner, 2026-12-21): V1.0's 3D road, redrawn as a notebook page. Scrolling through the band walks the road
@@ -306,7 +314,7 @@ export default function Home() {
           {stats.map((m, i) => (
             <div key={m.label} className={`flex flex-col-reverse justify-end py-5 md:py-7 ${i % 2 ? "border-l border-zinc-200 pl-4 dark:border-zinc-800" : ""} ${i > 1 ? "border-t border-zinc-200 md:border-t-0 dark:border-zinc-800" : ""} ${i === 2 ? "md:border-l md:pl-6" : ""} ${i % 2 ? "md:pl-6" : ""}`}>
               <dt className="mt-3 font-mono text-xs leading-5 text-zinc-600 md:text-sm dark:text-zinc-400">{m.label}</dt>
-              <dd data-count className="font-mono text-4xl leading-none font-medium text-zinc-950 tabular-nums md:text-6xl dark:text-white">
+              <dd className="font-mono text-4xl leading-none font-medium text-zinc-950 tabular-nums md:text-6xl dark:text-white">
                 {m.value}
               </dd>
             </div>

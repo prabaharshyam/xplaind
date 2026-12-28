@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (!profile) return problem(403, "Please finish setting up your account, and confirm you are 18 or older, before buying a pass.");
 
   const plan = PLANS[parsed.data.planId];
-  // PAY-30: the standing offer (Cashfree sells in rupees only).
+  // PAY-31: the standing offer (Cashfree sells in rupees only).
   const offerOff = offerPercentFor(plan.id, "INR");
   const amount = passMinor(plan.id, "INR", offerOff);
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));

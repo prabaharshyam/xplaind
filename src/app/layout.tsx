@@ -134,7 +134,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SignUpDialog />
         <Toaster />
         <UpgradePrompt />
-        {/* PAY-20, PAY-30: the standing offer, once, for a first-time visitor, while passes are on sale. It reads the path, so its own boundary. */}
+        {/* PAY-20, PAY-31: the standing offer, once, for a first-time visitor, while passes are on sale. It reads the path, so its own boundary. */}
         <Suspense fallback={null}>
           {proOpen() && <OfferPopup />}
         </Suspense>
