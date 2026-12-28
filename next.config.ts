@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
       ...["/login", "/log-in", "/sign-in"].map((source) => ({ source, destination: "/signin?mode=signin", permanent: false })),
       // IP-6 (2026-11-27): the answers by role moved into the Questions page.
       { source: "/interview/answers", destination: "/interview", permanent: true },
+      // SE-20 (2026-12-28, site audit): addresses people and other sites guess for our pages reach the real one.
+      { source: "/roadmaps", destination: "/paths", permanent: true },
+      { source: "/roadmaps/:slug", destination: "/roadmap/:slug", permanent: true },
       { source: "/ai/coach", destination: "/ai/tutor", permanent: true },
       { source: "/ai/roadmap", destination: "/paths", permanent: true },
       // VC-4 (2026-12-25): Anthropic folded its two MCP courses into one, so the old link opens the new course.

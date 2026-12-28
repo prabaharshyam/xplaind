@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { textLink } from "@/components/ui";
+import { BUSINESS } from "@/lib/business";
+import { TERMS_LINE } from "@/lib/product-facts";
 import { proOpen } from "@/lib/billing/config";
 import { NbLabel } from "@/components/notebook";
 
@@ -81,8 +83,7 @@ export default function HowWeRankPage() {
           <div className="mt-2 space-y-3 leading-7 text-zinc-800 dark:text-zinc-200">
             <p>
               <strong className="font-semibold">Pro passes.</strong> The AI helpers, such as the AI tutor, mock interview feedback and resume review, cost us money every time they run. Every
-              account gets a daily AI allowance. A Pro pass, for 30 days, 6 months or 12 months, gives you much more each day{pro ? " and opens every intermediate to expert lesson; the basics lessons stay free" : ""}. It is one payment with no auto-renewal, and
-              it never changes a ranking.{" "}
+              account gets a daily AI allowance. A Pro pass, for 30 days, 6 months or 12 months, gives you much more each day{pro ? " and opens every intermediate to expert lesson; the basics lessons stay free" : ""}. {TERMS_LINE} It never changes a ranking.{" "}
               {pro ? (
                 <Link href="/pricing" className={textLink}>
                   See Pro passes and prices
@@ -98,7 +99,9 @@ export default function HowWeRankPage() {
             <p>
               <strong className="font-semibold">Link checks.</strong> Some sites block automated checks, so a blocked check is never shown to you as a broken link; a person looks instead.
             </p>
-            <p>A way to report a wrong or broken link from each card is coming before launch.</p>
+            <p>
+              Found a wrong or broken link? <a href={`mailto:${BUSINESS.email}?subject=${encodeURIComponent("A link to check")}`} className={textLink}>Tell us</a> and a person checks it.
+            </p>
           </div>
         </details>
       </section>

@@ -162,8 +162,6 @@ export default function PrivacyPage() {
           If you make an account, a sign-in cookie keeps you signed in. Your
           progress and settings without an account live in your browser&apos;s own storage, which only this site can read. If you open a
           friend&apos;s invite link, a cookie remembers their code for 30 days so your first pass gets the friend discount.
-          When you see a limited-time price, a cookie remembers when your 30 minutes started. It holds no name and is deleted a day after the
-          offer ends.
         </p>
         <p className={P}>
           To see whether the site works, we count a few steps each day: sign-ups, first lessons finished, AI trial turns used, visits to the

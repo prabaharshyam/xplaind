@@ -122,7 +122,7 @@ export default function AboutPage() {
                 opens the intermediate to expert lessons and gives more AI help each day.
               </>
             ) : (
-              "Nothing is locked. AI tools have a daily allowance."
+              "Every lesson is open. AI tools have a daily allowance."
             )}
           </p>
         </section>

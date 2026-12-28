@@ -1,8 +1,7 @@
 "use client";
-// PAY-20 (2026-12-21, owner): the Christmas & New Year 2027 offer in the browser. One shared state per page, read from
-// /api/billing/offer-window: the pop-up for a first-time visitor, the strip and prices on /pricing, and the buy
-// window all count down to the same end time, which the server signed. The server prices every order from that time,
-// so what these show is what is charged.
+// PAY-30 (2026-12-28): the introductory price in the browser: one price for everyone until one date, with no countdown.
+// One shared state per page, read from /api/billing/offer-window. The server prices every order by its own clock, so
+// what these show is what is charged, and an order whose price has changed is refused with the new price.
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -11,52 +10,34 @@ import { primaryButton } from "@/components/ui";
 import { useCurrency } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
 import { APP_HINT } from "@/lib/app-frame";
-import { FIRST_PASS_LINE, OFFER, countdown, offerCovers, offerPercentFor, passMinor } from "@/lib/billing/offer";
+import { FIRST_PASS, FIRST_PASS_LINE, OFFER, offerCovers, offerRunning, passMinor } from "@/lib/billing/offer";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { discountedPaise } from "@/lib/billing/promo";
 
-export type OfferState = { running: boolean; startedAt: number | null; endsAt: number | null; open: boolean; started?: boolean; firstPass?: boolean };
+/** `running`: the introductory price is on, for everyone. `firstPass`: it is over, and this learner has never bought (PAY-27). */
+export type OfferState = { running: boolean; firstPass: boolean };
 
 let state: OfferState | null = null;
 let pending: Promise<OfferState | null> | null = null;
 /** True once the server has answered, or failed to: with no offer then, there is none to wait for. */
 let settled = false;
 const listeners = new Set<() => void>();
-/** PAY-22: when this device's window ends, so the home page can count it down (or stay quiet) without asking the server. */
-export const ENDS_KEY = "xp-offer-ends";
-const publish = (s: OfferState | null) => {
-  state = s;
-  settled = true;
-  try {
-    if (s?.running && s.endsAt) localStorage.setItem(ENDS_KEY, String(s.endsAt));
-  } catch {}
-  listeners.forEach((l) => l());
-};
 
-function call(method: "GET" | "POST"): Promise<OfferState | null> {
-  return fetch("/api/billing/offer-window", { method, cache: "no-store" })
+function load(): Promise<OfferState | null> {
+  return fetch("/api/billing/offer-window", { cache: "no-store" })
     .then((r) => (r.ok ? (r.json() as Promise<OfferState>) : null))
     .catch(() => null)
     .then((s) => {
-      publish(s);
+      state = s;
+      settled = true;
+      listeners.forEach((l) => l());
       return s;
     });
 }
 
-/** Reads the visitor's window once per page; `start` also opens it, the first time the offer is shown. */
-export function loadOffer(start = false): Promise<OfferState | null> {
-  if (start) {
-    // Starting is idempotent on the server: an existing start time never moves.
-    if (state && (!state.running || state.startedAt !== null)) return Promise.resolve(state);
-    pending = call("POST");
-    return pending;
-  }
-  return (pending ??= call("GET"));
-}
-
 /** Asks the server again, after an order said the price the learner saw no longer holds. */
 export const refreshOffer = () => {
-  pending = call("GET");
+  pending = load();
   return pending;
 };
 
@@ -65,48 +46,29 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/**
- * The offer state and the time now, ticking each second while a window is open. `load` "start" opens the window
- * (only where the offer is shown), "read" asks once, "none" only listens, so ordinary pages call nothing.
- */
-export function useOffer(load: "start" | "read" | "none" = "none"): { offer: OfferState | null; now: number } {
+/** The offer as the server last gave it. `read` asks once per page; without it this only listens, so ordinary pages call nothing. */
+export function useOffer(read = false): OfferState | null {
   const offer = useSyncExternalStore(subscribe, () => state, () => null);
-  const [now, setNow] = useState(0);
   useEffect(() => {
-    if (load !== "none") void loadOffer(load === "start");
-  }, [load]);
-  useEffect(() => {
-    if (!offer?.endsAt) return;
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const t = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(t);
-    };
-  }, [offer?.endsAt]);
-  return { offer, now };
+    if (read) pending ??= load();
+  }, [read]);
+  return offer;
 }
 
-/** Milliseconds left on the visitor's 50% price; 0 once it has ended or before it started. */
-export const msLeft = (offer: OfferState | null, now: number) => (offer?.running && offer.endsAt && now ? Math.max(0, offer.endsAt - now) : 0);
-
-/** The percentage off this pass for this visitor right now (0 when no offer applies). `left` is 0 on the first-pass price (PAY-27). */
-export function useOfferPercent(planId: PlanId): { percent: number; left: number } {
-  const { offer, now } = useOffer();
+/** The percentage off this pass for this visitor (0 when no offer applies). `intro` is false on the first-pass price (PAY-27). */
+export function useOfferPercent(planId: PlanId): { percent: number; intro: boolean } {
+  const offer = useOffer();
   const currency = useCurrency();
-  const left = msLeft(offer, now);
-  // Until the clock has ticked once, a running window cannot be told from an ended one.
-  if (!offer || (offer.endsAt && !now)) return { percent: 0, left };
-  return { percent: offerPercentFor(planId, currency, left ? offer.startedAt : null, now, offer.firstPass === true), left };
+  if (!offer || !offerCovers(planId, currency)) return { percent: 0, intro: false };
+  if (offer.running) return { percent: OFFER.percentOff, intro: true };
+  return { percent: offer.firstPass ? (FIRST_PASS.percentOff[planId] ?? 0) : 0, intro: false };
 }
 
 /**
- * VC-2: true while this visitor's own price for the pass is still being asked for, so the page never shows a full price
- * and swaps it a second later. It gives up after three seconds, and without scripts the full price shows (AWAIT).
+ * VC-2: true while the price for the pass is still being asked for, so the page never shows a full price and swaps it a
+ * second later. It gives up after three seconds, and without scripts the full price shows (AWAIT).
  */
 function usePriceWaiting(planId: PlanId): boolean {
-  const { offer, now } = useOffer();
   const currency = useCurrency();
   const answered = useSyncExternalStore(subscribe, () => settled, () => false);
   const [late, setLate] = useState(false);
@@ -114,7 +76,7 @@ function usePriceWaiting(planId: PlanId): boolean {
     const t = setTimeout(() => setLate(true), 3000);
     return () => clearTimeout(t);
   }, []);
-  return offerCovers(planId, currency) && !late && (!answered || Boolean(offer?.endsAt && !now));
+  return offerCovers(planId, currency) && !late && !answered;
 }
 /** Keeps a waiting price's place without showing it. */
 const AWAIT = "invisible noscript:visible";
@@ -125,80 +87,40 @@ const perDayOf = (paise: number, days: number) => {
   return `₹${r < 10 ? (Math.round(r * 10) / 10).toString() : Math.round(r).toString()}`;
 };
 
-const endsClock = (endsAt: number) => new Date(endsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-/** When a price ended, with the day once it is no longer today: "at 3:40 PM", then "on 23 December at 3:40 PM". */
-const endedWhen = (endsAt: number, now: number) => {
-  const day = new Date(endsAt);
-  return day.toDateString() === new Date(now).toDateString() ? `at ${endsClock(endsAt)}` : `on ${day.toLocaleDateString(undefined, { day: "numeric", month: "long" })} at ${endsClock(endsAt)}`;
-};
-
 // ------------------------------------------------------------------------------------------------ pricing page --
+
+const at = (id: PlanId) => money(passMinor(id, "INR", OFFER.percentOff), "INR");
+/** PAY-30: the offer in one line, the same on the home page, the pricing page and the pop-up. */
+export const INTRO_LINE = `Introductory price: 6 months for ${at("pass_6month")}, 12 months for ${at("pass_year")}, through ${OFFER.endsLabel}`;
 
 /** The strip's one size while it loads and on the first-pass price, so the passes below stay where they are. */
 const STRIP = "mb-6 flex min-h-60 flex-col justify-center rounded-3xl bg-brass-300 p-5 text-brand-950 sm:min-h-36 md:px-7";
 
-/** Above the passes on /pricing: opens the visitor's window and says how long their holiday price lasts; after that, the first-pass price (PAY-27). */
+/** The three promises that go with every price here, in the same words. */
+const TRUST = "No auto-renewal. Full refund within 7 days. GST included.";
+
+/** Above the passes on /pricing: the introductory price and the date it ends; after that, the first-pass price (PAY-27). */
 export function OfferStrip() {
   const currency = useCurrency();
-  const { offer, now } = useOffer(currency === "INR" ? "start" : "none");
+  const offer = useOffer(currency === "INR");
   const answered = useSyncExternalStore(subscribe, () => settled, () => false);
   if (currency !== "INR") return null;
   // The strip's place is held while it loads, so the passes below do not jump when it arrives.
-  if (answered && !offer) return null;
-  if (!offer || (offer.endsAt && !now))
-    return (
-      <p className={`cur-inr noscript:hidden ${STRIP} text-2xl leading-8 font-semibold tracking-tight md:text-3xl`}>Checking your price…</p>
-    );
-  const left = msLeft(offer, now);
-  if (!left && offer.firstPass) {
+  if (!answered) return <p className={`cur-inr noscript:hidden ${STRIP} text-2xl leading-8 font-semibold tracking-tight md:text-3xl`}>Checking your price…</p>;
+  if (!offer) return null;
+  if (offer.running)
     return (
       <div className={STRIP}>
-        <p className="text-2xl leading-8 font-semibold tracking-tight text-balance md:text-3xl">{FIRST_PASS_LINE}</p>
-        <p className="mt-1 leading-6">
-          {offer.endsAt && `Your ${OFFER.percentOff}% price ended ${endedWhen(offer.endsAt, now)}. `}
-          This price is for your first Pro pass.
-        </p>
+        <p className="text-2xl leading-8 font-semibold tracking-tight text-balance md:text-3xl">{INTRO_LINE}</p>
+        <p className="mt-1 leading-6">The same price for everyone until that date. After it, a first pass is {FIRST_PASS_LINE}. {TRUST}</p>
       </div>
     );
-  }
-  if (!offer.endsAt) return null;
-  if (!left) {
-    return (
-      <p className="mb-6 rounded-2xl bg-zinc-50 px-4 py-3 text-sm leading-6 text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800">
-        Your 30-minute holiday price ended {endedWhen(offer.endsAt, now)}, so the passes below are at their full price.
-      </p>
-    );
-  }
-  const last = left < 5 * 60_000;
+  if (!offer.firstPass) return null;
   return (
-    <div className="mb-6 overflow-hidden rounded-3xl bg-brass-300 text-brand-950">
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between md:p-7">
-        <div className="flex flex-col gap-x-7 gap-y-2 md:flex-row md:items-center">
-          <p className="shrink-0 text-5xl leading-none font-semibold tracking-[-0.05em] md:text-7xl">{OFFER.percentOff}% off</p>
-          <div>
-            <p className="text-lg leading-7 font-semibold md:text-xl">{last ? "Last few minutes at half price" : "6 and 12 months of Pro, at half price"}</p>
-            <p className="mt-0.5 max-w-md leading-6">You get this price once. {offer.firstPass ? `When the timer ends, your first pass is ${FIRST_PASS_LINE}.` : "When the timer ends, the passes go back to full price."}</p>
-          </div>
-        </div>
-        <OfferTimer left={left} label="Your price ends in" endsAt={offer.endsAt} />
-      </div>
-      {/* The time left, drawn: the bar empties with the timer. */}
-      <div aria-hidden="true" className="h-1.5 bg-brass-400">
-        <div className="h-full origin-left bg-brand-900" style={{ transform: `scaleX(${Math.min(1, left / OFFER.windowMs)})` }} />
-      </div>
+    <div className={STRIP}>
+      <p className="text-2xl leading-8 font-semibold tracking-tight text-balance md:text-3xl">{FIRST_PASS_LINE}</p>
+      <p className="mt-1 leading-6">This price is for your first Pro pass. {TRUST}</p>
     </div>
-  );
-}
-
-/** PAY-22: the minutes left as large digits, the same on the home page, the pricing page and the pop-up. */
-export function OfferTimer({ left, label, endsAt }: { left: number; label: string; endsAt?: number }) {
-  return (
-    <p className="flex shrink-0 flex-col">
-      <span className="text-sm font-medium">{label}</span>
-      <span role="timer" aria-label={endsAt ? `Your price ends at ${endsClock(endsAt)}` : undefined} className="text-4xl leading-none font-semibold tracking-tight tabular-nums md:text-5xl">
-        {countdown(left)}
-      </span>
-    </p>
   );
 }
 
@@ -213,7 +135,7 @@ export function LowestPerDay() {
 /** A pass's price block on /pricing, with the visitor's offer price when they have one. */
 export function PlanPrice({ planId }: { planId: PlanId }) {
   const p = PLANS[planId];
-  const { percent, left } = useOfferPercent(planId);
+  const { percent, intro } = useOfferPercent(planId);
   const half = passMinor(planId, "INR", percent);
   const waiting = usePriceWaiting(planId);
   return (
@@ -240,12 +162,8 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
       {waiting && <p aria-hidden="true" className="mt-3 h-8 noscript:hidden" />}
       {percent > 0 && (
         <p className="mt-3 inline-flex flex-wrap gap-x-1.5 rounded-2xl bg-brass-300 px-3 py-1.5 text-sm font-semibold text-brand-950">
-          <span>{percent}% off{left ? "" : " your first pass"}: save {money(p.paise - half, "INR")}.</span>
-          {left > 0 && (
-            <span>
-              Ends in <span className="tabular-nums">{countdown(left)}</span>
-            </span>
-          )}
+          <span>{percent}% off{intro ? "" : " your first pass"}: save {money(p.paise - half, "INR")}.</span>
+          {intro && <span>Until {OFFER.endsLabel}.</span>}
         </p>
       )}
     </>
@@ -283,8 +201,8 @@ const BENEFITS = [
 
 /**
  * Shown once to a first-time visitor (not signed in on this device, never shown before), two minutes after they
- * land (PAY-25), and never in a tab they are not looking at. Opening it starts their 30 minutes. Easy to leave: a close button, "Not now", Escape or a tap outside, and it
- * never comes back on this device.
+ * land (PAY-25), and never in a tab they are not looking at. PAY-30: it names the price and the date it ends, with no
+ * timer. Easy to leave: a close button, "Not now", Escape or a tap outside, and it never comes back on this device.
  */
 export function OfferPopup() {
   const path = usePathname();
@@ -293,11 +211,9 @@ export function OfferPopup() {
   const titleId = useId();
   const [shown, setShown] = useState(false);
   const [pick, setPick] = useState<PlanId>("pass_year");
-  const { offer, now } = useOffer();
-  const currency = useCurrency();
 
   useEffect(() => {
-    if (shown || quietOn(path) || Date.now() >= OFFER.endsAt) return;
+    if (shown || quietOn(path) || !offerRunning(Date.now())) return;
     const firstVisit = () => {
       try {
         return !localStorage.getItem(SEEN_KEY) && localStorage.getItem(APP_HINT) !== "1";
@@ -310,14 +226,13 @@ export function OfferPopup() {
     const show = () => {
       // Asked again: in two minutes a visitor may have signed in or been to the prices.
       if (stop || !firstVisit()) return;
-      // The visitor's 30 minutes start when the pop-up shows, so it waits until they are looking at the page.
+      // It waits until they are looking at the page.
       if (document.hidden) return void document.addEventListener("visibilitychange", show, { once: true });
-      void loadOffer(true).then((s) => {
+      void (pending ??= load()).then((s) => {
         try {
           localStorage.setItem(SEEN_KEY, "1");
         } catch {}
-        // Only a visitor whose window starts now: a returning visitor keeps the window they already had.
-        if (!s?.running || !s.started || quietOn(window.location.pathname)) return;
+        if (stop || !s?.running || quietOn(window.location.pathname)) return;
         setShown(true);
         dialog.current?.showModal();
       });
@@ -338,8 +253,6 @@ export function OfferPopup() {
   }, []);
 
   const close = () => dialog.current?.close();
-  const left = msLeft(offer, now);
-  const live = left > 0 && currency === "INR";
   const plan = PLANS[pick];
   const half = discountedPaise(plan.paise, OFFER.percentOff);
 
@@ -369,14 +282,11 @@ export function OfferPopup() {
             </div>
             <div className="mt-4 flex items-end justify-between gap-5">
               <h2 id={titleId} className="max-w-[15rem] text-lg leading-6 sm:text-xl font-semibold tracking-tight text-balance">
-                Your first-visit price on 6 or 12 months of Pro
+                Introductory price on 6 or 12 months of Pro, through {OFFER.endsLabel}
               </h2>
-              {live && <OfferTimer left={left} label="Ends in" endsAt={offer?.endsAt ?? undefined} />}
             </div>
           </div>
 
-          {live ? (
-            <>
               <fieldset>
                 <legend className="sr-only">Choose a pass</legend>
                 <div className="grid grid-cols-2 gap-3">
@@ -409,12 +319,6 @@ export function OfferPopup() {
                   })}
                 </div>
               </fieldset>
-            </>
-          ) : (
-            <p className="rounded-2xl bg-white px-4 py-3 text-sm leading-6 text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800">
-              Your 30-minute price has ended. Your first pass is still {FIRST_PASS_LINE}.
-            </p>
-          )}
 
           <ul className="flex flex-col gap-2 text-sm leading-6 [@media(max-height:820px)]:gap-1">
             {BENEFITS.map((b) => (
@@ -431,10 +335,10 @@ export function OfferPopup() {
               className={`${primaryButton} w-full justify-center text-base`}
               onClick={() => {
                 close();
-                router.push(live ? `/pricing?buy=${pick}` : "/pricing");
+                router.push(`/pricing?buy=${pick}`);
               }}
             >
-              {live ? `Claim ${plan.months} months for ${money(half, "INR")}` : "See Pro passes"}
+              {`Get ${plan.months} months for ${money(half, "INR")}`}
             </button>
             <button type="button" onClick={close} className="min-h-11 rounded-full text-sm font-medium text-zinc-700 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/10">
               Not now
@@ -442,7 +346,7 @@ export function OfferPopup() {
           </div>
 
           <p className="text-center text-xs leading-5 text-zinc-600 dark:text-zinc-400">
-            You get this price once. No auto-renewal. Full refund within 7 days. Prices include GST. Offer ends {OFFER.endsLabel}.{" "}
+            {TRUST}{" "}
             <Link href="/pricing" onClick={close} className="underline underline-offset-2">
               All passes
             </Link>

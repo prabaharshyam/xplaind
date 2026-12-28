@@ -22,7 +22,7 @@ export function siteGraph(): Record<string, unknown> {
         "@id": `${base}/#website`,
         url: `${base}/`,
         name: "Xplaind",
-        alternateName: ["Xplaind.in", "Xplaind AI"],
+        alternateName: ["Xplaind AI", "Xplaind.in"],
         description: "Learn AI online, step by step: an AI career path from any job or from college, with roadmaps, lessons in simple English, projects and AI interview practice. Built in India.",
         inLanguage: "en-IN",
         publisher: { "@id": `${base}/#org` },
