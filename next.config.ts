@@ -1,6 +1,22 @@
 import type { NextConfig } from "next";
 
+/**
+ * SC-8: security headers on every response. The policy is narrow on purpose: it stops other sites framing ours
+ * (clickjacking), injected <base> tags and plugins, and does not list script sources, because Google sign-in, Razorpay,
+ * Cashfree, Pyodide, YouTube and our own inline boot scripts must keep working. The microphone stays on for the AI interviewer.
+ */
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // PAY-5: the menu shows Pricing only when Pro passes are switched on. Only this yes/no reaches the browser.
   env: { NEXT_PUBLIC_PRO_OPEN: ["sandbox", "production"].includes((process.env.PAYMENTS_MODE ?? "").trim().toLowerCase()) ? "1" : "" },
   // APP-0: the signed-in test build lives in its own folder (npm run build:app), so it never replaces the normal build.

@@ -4,7 +4,7 @@
 // fixed lead-ins, the model's follow-ups), so the browser cannot use this to voice any text it likes.
 // The learner's voice never goes here (VI-2). Without SARVAM_API_KEY the browser's own voice is used.
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 export const DEFAULT_VOICE = "zarina_en_conversation";
 export const TTS_MODEL = "bulbul:v4-flash";
@@ -78,6 +78,12 @@ export function verifyLine(token: string, secret: string, now = Date.now()): str
     return null;
   }
 }
+
+/**
+ * SC-8: the rate-limit key for a signed token. Only the signed part is used: anything added after it would still verify,
+ * so a key made from the whole token could be changed at will.
+ */
+export const tokenKey = (token: string): string => createHash("sha256").update(token.split(".")[0]).digest("hex").slice(0, 24);
 
 /** The URL the browser plays a line from, or null when the voice service is off (the browser speaks). */
 export function lineUrl(text: string, settings: TtsSettings | null = ttsSettings()): string | null {

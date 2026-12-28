@@ -1628,3 +1628,19 @@ The browser test "after seeing the passes from a lesson, the payment page leads 
 - **The session cookie counts as "signed in on this device".** Before, the first page after signing in had no hint, which was the worst case. The cookie is only looked for, never decoded, and it decides only what shows; the server still decides what opens.
 - **Turned down: leaving the card up during the check.** It is a smaller change, but a learner with a pass on a new device would be asked to buy one first, which PAY-23 rules out.
 - **The flaky test is unchanged.** A second test holds the check back and records each time the card appears or goes, so it fails every time on the old code, not one run in three.
+
+## 2026-12-28: Security audit and hardening (SC-8)
+
+The owner asked for popular security skills, an audit and fixes, without disturbing the live site or its content. The audit covered sign-in, API routes, payments, AI and voice routes, database access, browser code, dependencies and CI. It found no way to read or change another learner's data and no secret in the repository's source or the homepage bundles. What changed:
+
+- **A narrow content security policy, on purpose.** It covers framing, base tags and plugins. Script sources are not listed: Google sign-in, Razorpay, Cashfree, Pyodide, YouTube and our inline boot scripts would each need testing first, and a mistake would break paying or signing in.
+- **Voice limits are set well above real use:** 40 plays of one line an hour, 600 answer pieces per interview an hour, 20 starts per learner in 10 minutes. The key is made from the signed part of the token only, because text added after the signature still verifies. Each play and piece now costs one small database call.
+- **The sign-in check uses `Sec-Fetch-Site`** and lets through browsers that do not send it. `/auth/google` keeps its own check, because Google posts there itself.
+- **The per-account password limit is a trade-off:** someone who knows a learner's email could use up its 30 tries and hold up their password sign-in for up to 10 minutes. The email link and Google still work.
+- **`npm audit fix` changed only the lock file.** In production that is dompurify and one nested semver; the rest are development tools.
+- **Seven skills added** to `.claude/skills`, each with its licence, copied from these commits: getsentry/skills 6bc9c0e (`sentry-security-review`, renamed because Claude Code has its own `security-review`, and `gha-security-review`), supabase/agent-skills c9be0e9 (`supabase`, `supabase-postgres-best-practices`), trailofbits/skills c8b8821 (`differential-review`, `variant-analysis`, CC BY-SA 4.0) and agamm/claude-code-owasp 1ae29cb (`owasp-security`).
+- **Known and left:** lesson progress and check scores are reported by the learner's browser, so a certificate rests on honesty.
+
+## 2026-12-28: Dependabot pull requests get no Vercel preview (CO-9)
+
+The owner is turning on Dependabot security updates. Each of its pull requests would have started a paid preview build that nobody reviews, so `dependabot/*` branches are skipped. GitHub Actions still runs every check on them, and merging one builds production as usual.

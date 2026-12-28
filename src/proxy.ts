@@ -3,9 +3,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { publicSupabase } from "@/lib/signups";
+import { isCrossSiteAuthPost } from "@/lib/account/same-site";
 import { MAX_MS, SEEN_COOKIE, sessionExpiry, signedInAtFromClaims, toMs } from "@/lib/account/session-timeout";
 
 export async function proxy(request: NextRequest) {
+  // SC-8: before anything else, so it holds whatever the account settings are.
+  if (isCrossSiteAuthPost(request.method, request.nextUrl.pathname, request.headers)) return new NextResponse("Not allowed.", { status: 403 });
   let response = NextResponse.next({ request });
   const config = publicSupabase(); // null while sign-ups are on hold (SU-4)
   if (!config) return response;
