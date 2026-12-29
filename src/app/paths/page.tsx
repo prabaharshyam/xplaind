@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   ...pageMeta({
     title: "Learn AI Online: 11 AI Career Roadmaps, Step by Step (2027)",
     description:
-      "11 AI career roadmaps, from first lesson to job-ready: AI engineer, generative AI, agentic AI, ML, MLOps, FDE, AI product manager, automation, governance, security and AI architect.",
+      "11 AI career roadmaps, step by step: AI engineer, generative AI, agentic AI, ML, MLOps, AI product manager, automation, governance, security and more.",
     path: "/paths",
   }),
 };

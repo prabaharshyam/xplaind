@@ -5,7 +5,7 @@ import { PapersBody, papersData } from "./papers-body";
 export const metadata = pageMeta({
   title: "AI research papers and free AI books (PDF)",
   description:
-    "The papers that built modern AI, from Attention Is All You Need to DeepSeek-R1, and free AI books shared by their authors, each with a line in simple English on why to read it.",
+    "The papers that built modern AI, from Attention Is All You Need to DeepSeek-R1, and free AI books from their authors, each with one line on why it matters.",
   path: "/papers",
 });
 

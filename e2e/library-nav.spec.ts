@@ -90,7 +90,7 @@ test("IP-6: the Interview page is one app screen with tabs for questions, patter
 
 test("the Practice page has no AI glossary block", async ({ page }) => {
   await page.goto("/practice");
-  await expect(page.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Practise until you can say the answer out loud" })).toBeVisible();
   await expect(page.locator("main").getByText("AI glossary")).toHaveCount(0);
 });
 

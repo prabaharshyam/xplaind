@@ -9,8 +9,8 @@ import { proOpen } from "@/lib/billing/config";
 import { NbLabel } from "@/components/notebook";
 
 export const metadata: Metadata = pageMeta({
-  title: "How we rank",
-  description: "How Xplaind picks the best course for each topic, checks every link and price, earns money from Pro passes and book links, and keeps both out of the ranking.",
+  title: "How We Rank AI Courses: No Paid Placement",
+  description: "How Xplaind picks the best course for each topic, checks links and prices, earns its money, and keeps that money out of the ranking.",
   path: "/how-we-rank",
 });
 

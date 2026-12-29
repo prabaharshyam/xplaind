@@ -71,7 +71,7 @@ test("a PDF opens in a browser without the newest JavaScript, as on an iPhone (M
 
 test("a PDF is read in the browser and its chapters can be chosen before any AI call (MB-1)", async ({ page }) => {
   await page.goto("/ai/book");
-  await expect(page.getByRole("heading", { level: 1, name: "Study from my notes & books" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Turn your notes into tests and flashcards" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: "biology.pdf", mimeType: "application/pdf", buffer: bookPdf() });
   await expect(page.getByRole("heading", { level: 2, name: "Biology for Class 11" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/3 pages · 3 sections/)).toBeVisible();
@@ -178,9 +178,11 @@ test("after reading a file, the learner can choose flashcards instead of a test 
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("Zarina's band on the home page is the path to the paid step; Study from my notes stays in the menu (MB-6, PS-1, HD-6)", async ({ page }) => {
+test("Zarina's band on the home page is the path to the paid step; Study from my notes has its own section and stays in the menu (MB-6, PS-1, HD-6, CR-1)", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#interview").getByRole("link", { name: "Try 2 questions" })).toHaveAttribute("href", "/interview/simulator");
+  const notes = page.getByRole("region", { name: "Stop rereading your notes. Test yourself." });
+  await expect(notes.getByRole("link", { name: "Study from my notes" })).toHaveAttribute("href", "/ai/book");
   await expect(page.locator('header a[href="/ai/book"], nav a[href="/ai/book"]').first()).toBeAttached();
 });
 
@@ -452,6 +454,17 @@ test("each answer can be marked sure or not sure, and the report says what that 
   await expect(panel).toContainText("Where does photosynthesis happen?");
   await expect(panel).toContainText("1 right but not sure");
   await expect(page.getByRole("heading", { name: "Keep the 2 you missed or were not sure of coming back" })).toBeVisible();
+  expect(await overflow(page)).toBe(false);
+  expect((await wcag(page)).violations).toEqual([]);
+});
+
+test("the notes page says what the tool does and what leaves the device, for people and search engines (CR-1)", async ({ page, request }) => {
+  const html = await (await request.get("/ai/book")).text();
+  for (const s of ["From file to first test in three steps", "How do I turn a PDF into flashcards?", "The file itself stays on your device."]) expect(html).toContain(s);
+  await page.goto("/ai/book");
+  await expect(page.getByText("Never uploaded")).toHaveCount(0); // passages do go to the AI
+  await page.getByText("Is my file uploaded?").click();
+  await expect(page.getByText(/only the passages it needs are sent to the AI/)).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 });

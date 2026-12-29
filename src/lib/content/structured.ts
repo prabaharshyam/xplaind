@@ -27,8 +27,9 @@ export function siteGraph(): Record<string, unknown> {
         url: `${base}/`,
         name: "Xplaind",
         alternateName: ["Xplaind AI", "Xplaind.in"],
-        description: "Learn AI online, step by step: an AI career path from any job or from college, with roadmaps, lessons in simple English, projects and AI interview practice. Built in India.",
-        inLanguage: "en-IN",
+        description: "Learn AI online, step by step: an AI career path from any job or from college, with roadmaps, lessons in simple English, projects and AI interview practice, for learners everywhere.",
+        // GL-1: the site is for learners everywhere, so its language names no country.
+        inLanguage: "en",
         publisher: { "@id": `${base}/#org` },
       },
       {
@@ -105,7 +106,7 @@ export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | 
         educationalLevel: level ? `${stop.level} ${level.name}` : stop.level,
         teaches: stop.key_terms.map((t) => terms.get(t) ?? t),
         timeRequired: `PT${stop.hours}H`,
-        inLanguage: "en-IN",
+        inLanguage: "en",
         dateModified: stop.reviewed_on,
         publisher: ORG,
         ...(isOpenLesson(stop.id) ? { isAccessibleForFree: true } : {}),

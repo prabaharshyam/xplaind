@@ -9,8 +9,8 @@ import { getInterviewViews } from "@/lib/content/interview";
 import { PrepStudio } from "./prep-studio";
 
 export const metadata: Metadata = pageMeta({
-  title: "Interview prep plan: the questions to cover each day",
-  description: "Set your interview date and AI role. Get the interview questions to cover each day until then, mock interviews, a readiness score and a day-before checklist.",
+  title: ["AI Interview Prep Plan: What to Cover Each Day", "AI Interview Prep Plan"],
+  description: "Set your interview date and AI role. Get the questions to cover each day until then, mock interviews, a readiness score and a day-before checklist.",
   path: "/interview/prep",
 });
 
@@ -35,7 +35,7 @@ export default function InterviewPrepPage() {
     <main>
       {/* PREP-9: an app screen, so a plain title in place of the big hero. UX-28: an app header, title and one action. */}
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pt-8 md:px-6 md:pt-10">
-        <h1 className="text-2xl font-semibold tracking-[-0.03em] md:text-3xl">Interview prep</h1>
+        <h1 className="text-2xl font-semibold tracking-[-0.03em] md:text-3xl">Your interview prep, day by day</h1>
         <Link href="/interview/reports" className={secondaryButtonSm}>
           <Icon name="book" size={15} />
           My interviews

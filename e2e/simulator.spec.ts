@@ -226,3 +226,17 @@ test("the owner metrics page is not found for anyone not on the owner list (MX-1
   await page.goto("/owner/metrics");
   await expect(page.getByRole("heading", { level: 1, name: "Metrics" })).toHaveCount(0);
 });
+
+test("the mock interview page is in the HTML, with its title and guide, and the guide leaves once an interview starts (CR-1)", async ({ page, request }) => {
+  // Before CR-1 the server sent only "Loading the mock interview", so search engines saw an empty page.
+  const html = (await (await request.get("/interview/simulator")).text()).replace(/<script[\s\S]*?<\/script>/g, "");
+  expect(html).toMatch(/<h1[^>]*>An AI mock interview that gets you ready for the real one<\/h1>/);
+  expect(html).toContain("What is an AI mock interview?");
+  await page.goto("/interview/simulator");
+  const guide = page.getByRole("region", { name: "Knowing the answer is not the same as saying it" });
+  await expect(guide).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await page.getByRole("button", { name: /Type my answers instead|Start, typing my answers/ }).click();
+  await expect(page.getByText(/Question 1 of/)).toBeVisible();
+  await expect(guide).toHaveCount(0);
+});

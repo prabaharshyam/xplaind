@@ -26,6 +26,8 @@ export const POSITION =
 
 /** What a free account may try of the AI helpers, in one phrase. */
 export const FREE_TRIES = `${TIER_LIMITS.free.tutor} AI tutor questions a day, ${word(TIER_LIMITS.free.resume)} resume reviews, one 2-question AI mock interview and two tries of each other AI tool`;
+/** CR-1: what a free account may try of "Study from my notes & books". */
+export const NOTES_TRIES = `${word(TIER_LIMITS.free.book)} sets made from your files (a test, flashcards or notes) and ${word(TIER_LIMITS.free.notes)} questions about them`;
 export const FREE_LINE = "The basics lessons, every roadmap, the videos, the practice cards and the project guides are free with an account.";
 export const PRO_LINE = "A Pro pass opens every intermediate to expert lesson, on every role, with full mock interviews, resume reviews, the AI tutor and a certificate.";
 export const TERMS_LINE = "A pass is one payment with no auto-renewal and a full refund within 7 days.";

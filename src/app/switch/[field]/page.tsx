@@ -20,7 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/switch/[field]">): Promise<Metadata> {
   const w = getSwitch((await params).field);
   if (!w) return {};
-  return pageMeta({ title: w.question, description: w.answer, path: `/switch/${w.id}` });
+  return pageMeta({ title: w.seo_title, description: w.answer, path: `/switch/${w.id}` });
 }
 
 const H2 = "text-2xl font-semibold tracking-tight text-zinc-950 md:text-3xl dark:text-white";

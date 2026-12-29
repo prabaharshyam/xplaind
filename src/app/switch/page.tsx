@@ -11,9 +11,9 @@ import { SWITCH_HOURS } from "@/lib/switch";
 import { THEMES, type IconName } from "@/lib/themes";
 
 export const metadata: Metadata = pageMeta({
-  title: "Learn AI online and move into AI from any job: a path for your role",
+  title: ["Switch to AI From Any Job: See the Roles That Fit You", "Switch to AI From Any Job"],
   description:
-    "Working in IT, in another job, or still in college? See which AI roles fit you, what you already know, what to learn, and how long it takes alongside your job or studies. No coding background needed to start.",
+    "Pick the work you do today and see which AI roles fit you, what you already know, what to learn first and how long it takes alongside your job or studies.",
   path: "/switch",
 });
 

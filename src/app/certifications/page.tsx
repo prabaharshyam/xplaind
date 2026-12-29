@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
   title: ["AI Certifications 2027: Exam Fees & Prep Courses", "AI Certifications: Fees & Prep"],
   description:
-    "AI certifications from Anthropic (Claude), AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, the exam fee with its check date, and free courses to prepare.",
+    "AI certifications from Anthropic, AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, the exam fee and its check date, and how to prepare.",
   path: "/certifications",
 });
 

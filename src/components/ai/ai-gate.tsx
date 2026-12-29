@@ -28,12 +28,15 @@ export function AiGate({
   access,
   kind,
   label = "AI turns",
+  pitch,
   children,
 }: {
   access: AiAccess;
   next?: string;
   kind?: AiKind;
   label?: string;
+  /** CR-1: what this tool gives a new visitor, in place of the general line about all the AI tools. */
+  pitch?: { title: string; text: string };
   children: ReactNode;
 }) {
   if (access === "on")
@@ -47,12 +50,11 @@ export function AiGate({
     return (
       <div className="rounded-2xl bg-brand-50 p-5 dark:bg-brand-950/60">
         <p className="flex items-center gap-2 font-semibold">
-          <Icon name="lock" size={18} /> Sign in or sign up to use the AI tools
+          <Icon name="lock" size={18} /> {pitch?.title ?? "Sign in or sign up to use the AI tools"}
         </p>
         <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">
-          The AI tutor, interview feedback, resume review and the other AI tools
-          are part of Pro. A free account includes 5 AI tutor questions a day, three
-          resume reviews and one 2-question AI mock interview.
+          {pitch?.text ??
+            "The AI tutor, interview feedback, resume review and the other AI tools are part of Pro. A free account includes 5 AI tutor questions a day, three resume reviews and one 2-question AI mock interview."}
         </p>
         <AuthChoice reason="ai" className="mt-3" />
         <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">

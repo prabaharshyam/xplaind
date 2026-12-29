@@ -13,7 +13,7 @@ import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
   title: ["About Xplaind: an AI Learning Platform for Everyone", "About Xplaind"],
-  description: "Xplaind is an AI learning platform for learners everywhere, founded by Shyam Prabahar: why it exists, what it believes and how its roadmaps and lessons are made.",
+  description: "Who builds Xplaind and why: an AI learning platform for learners everywhere, founded by Shyam Prabahar, with roadmaps and lessons in simple English.",
   path: "/about",
 });
 
@@ -195,7 +195,7 @@ export default function AboutPage() {
                 </p>
                 <p>Then I thought: why not build one place that does this for everyone?</p>
                 <p>
-                  That&apos;s Xplaind: a clear path, in the right order, in simple English. Most of it is free to learn.
+                  That&apos;s Xplaind: a clear path, in the right order, in simple English. The basics are free to learn.
                 </p>
                 <p>You don&apos;t need an expensive school, perfect English or lakhs of rupees. I didn&apos;t.</p>
                 <p className="text-xl font-semibold text-brand-800 dark:text-brand-300">Let&apos;s learn AI together.</p>

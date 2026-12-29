@@ -26,7 +26,8 @@ export function ZarinaBand() {
             An AI mock interview that gets you ready for the real one
           </h2>
           <p className="mt-4 max-w-xl text-base leading-7 text-brand-100 md:text-lg md:leading-8">
-            Zarina asks, follows up and scores your answers. Then you get a detailed report: a hiring verdict, a score for each skill and a 4-week plan.
+            {/* CR-1: the problem first, from 768 px; phones keep the page short. */}
+            <span className="max-md:hidden">Knowing an answer and saying it out loud are different skills. </span>Zarina asks, follows up and scores your answers. Then you get a detailed report: a hiring verdict, a score for each skill and a 4-week plan.
           </p>
           <div aria-hidden="true" className="mt-7 flex items-center gap-4 rounded-3xl bg-white/5 p-4 ring-1 ring-white/10 md:p-5">
             <ZarinaOrb size="md" state="speaking" />

@@ -19,7 +19,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
   title: ["AI Tools for Learning AI: Tutor, Resume Review and More", "AI Tools for Learning AI"],
   description:
-    "AI tools that help you learn AI and get hired: an AI tutor that knows your progress, AI resume review, interview feedback, and tests and flashcards from your notes.",
+    "AI helpers for learning AI: a tutor that knows your progress, tests and flashcards from your own notes, mock interviews and a resume review.",
   path: "/ai",
 });
 

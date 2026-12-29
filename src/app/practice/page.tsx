@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
   title: ["AI Interview Questions Practice: Flashcards & Quizzes", "AI Interview Practice: Flashcards"],
   description:
-    "Practise AI interview questions until you can answer out loud: flashcards and quizzes on LLMs, RAG, agents, ML and system design. Answer out loud, then check the model answer.",
+    "Practise AI interview questions with flashcards and quizzes on LLMs, RAG, agents, ML and system design. Answer out loud, then check the model answer.",
   path: "/practice",
 });
 
@@ -25,8 +25,8 @@ export default function PracticePage() {
           UX-28 row 5 (2026-12-16): an app header in place of the website band, on the shared app canvas. */}
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
         <AppPageHeader label="practice"
-          title="Practice"
-          subtitle="Flashcards for interview questions: answer out loud, check yourself and rate it. Questions you miss come back first."
+          title="Practise until you can say the answer out loud"
+          subtitle="Reading an answer is easy; saying it is the hard part. Say yours, check it, rate it. Questions you miss come back first."
           actions={
             <Link href="/interview" className={secondaryButtonSm}>
               Browse all questions
