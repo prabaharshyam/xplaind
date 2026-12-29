@@ -261,3 +261,11 @@ test("the field chooser shows the roles and first month for the work you pick (S
   await page.keyboard.press("ArrowDown");
   await expect(panel.getByRole("link", { name: "See my full plan" })).toHaveAttribute("href", /\/switch\/(?!testing)/);
 });
+
+test("the comparison line sits in 'What is inside, today', not in the hero (HD-12)", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-hero]").getByText(/We don't compete with/)).toHaveCount(0);
+  const section = page.getByRole("region", { name: "What is inside, today" });
+  await expect(section.getByText(/We don't compete with DeepLearning\.AI or Hugging Face/)).toBeVisible();
+  await expect(section.getByRole("link", { name: "See how we compare" })).toHaveAttribute("href", "/compare");
+});

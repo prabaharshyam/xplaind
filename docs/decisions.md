@@ -1665,3 +1665,10 @@ The owner asked for videos from popular channels with good engagement and releva
 - **Books per lesson, not only per topic.** Books followed the lesson's topic, which left agents and client lessons with none and gave most others the same two. A lesson can now name its own; the older lessons keep the topic rule.
 - **New books also appear for older lessons and topic pages** where their topic had few books: agents, automation, client work, evaluation, governance, product and security. Topics whose best two books were already strong keep them.
 - **Titles, authors and years were checked** on publisher, bookshop or library pages. Books due in 2027 were left out.
+
+## 2026-12-29: The comparison line leaves the hero (HD-12)
+
+The owner asked for "We don't compete with DeepLearning.AI or Hugging Face..." to go somewhere other than the top of the home page, and named no place.
+
+- **It sits in "What is inside, today",** after "No paid rankings, no ads", where a visitor is already weighing whether to trust the site. In the FAQ it would be behind "More questions".
+- **The words and the link to /compare are unchanged.**
