@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { GENAI_PATH_ID, getContent, getExplainerVideo, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathStages, pathsWithLesson } from "@/lib/content";
 import type { LessonLang } from "@/lib/content/schema";
 import { type IconName, themeOf } from "@/lib/themes";
-import { booksForTheme } from "@/lib/roadmap/books-order";
+import { booksForLesson } from "@/lib/roadmap/books-order";
 import { roadmapHref } from "@/lib/paths";
 import { resourceCard } from "@/lib/content/cards";
 import { getInterviewViews } from "@/lib/content/interview";
@@ -83,8 +83,8 @@ export function lessonData(id: string, lang: PageLang) {
   const isVideo = (c: (typeof cards)[number]) => Boolean(c.embed) || /video/i.test(c.kindLabel);
   const learn = [...stop.videos.map(resourceCard), ...cards, ...more].filter(isVideo).sort((a, b) => Number(a.kindLabel === "Video course") - Number(b.kindLabel === "Video course"));
   const courses = [...cards, ...more].filter((c) => !isVideo(c));
-  // BK-4: up to two books for the lesson's topic, best first (ED-2: never by commission).
-  const books = booksForTheme(getContent().books.map((b) => b.data), stop.theme, 2);
+  // BK-4, BK-5: up to two books, the lesson's own picks or its topic's best (ED-2: never by commission).
+  const books = booksForLesson(getContent().books.map((b) => b.data), stop, 2);
   const checks = new Map(getContent().checks.map(({ data: q }) => [q.id, q]));
   const check =
     stop.check.type === "project"

@@ -93,6 +93,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   const resourceById = new Map(bundle.resources.map((r) => [r.data.id, r]));
   const stopById = new Map(bundle.stops.map((s) => [s.data.id, s]));
   const checkById = new Map(bundle.checks.map((c) => [c.data.id, c]));
+  const bookIds = new Set(bundle.books.map((b) => b.data.id));
 
   // ---- resources ----------------------------------------------------------
   const urlOwner = new Map<string, string>();
@@ -127,6 +128,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
       const r = resourceById.get(id);
       if (r && (r.data.type !== "video" || !/youtu/.test(r.data.url))) error(file, `videos lists "${id}", which is not a YouTube video`, "RM-4");
     }
+    if (new Set(s.books).size !== s.books.length) error(file, "books must all be different", "BK-5");
+    for (const id of s.books) if (!bookIds.has(id)) error(file, `book "${id}" does not exist`, "BK-5");
     for (const id of refs) {
       referenced.add(id);
       if (!resourceById.has(id)) error(file, `resource "${id}" does not exist`, "RM-2");

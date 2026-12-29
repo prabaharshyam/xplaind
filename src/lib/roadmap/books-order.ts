@@ -15,3 +15,9 @@ export function sortBooks<T extends Orderable>(books: readonly T[]): T[] {
 export function booksForTheme<T extends Orderable>(books: readonly T[], theme: string, max: number): T[] {
   return sortBooks(books.filter((b) => b.themes.includes(theme))).slice(0, max);
 }
+
+/** BK-5: the lesson's own picks, in the order its file lists them; a lesson without picks gets its topic's best books. */
+export function booksForLesson<T extends Orderable>(books: readonly T[], lesson: { theme: string; books: readonly string[] }, max: number): T[] {
+  const picks = lesson.books.flatMap((id) => books.find((b) => b.id === id) ?? []);
+  return picks.length ? picks.slice(0, max) : booksForTheme(books, lesson.theme, max);
+}

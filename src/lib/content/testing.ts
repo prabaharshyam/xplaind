@@ -60,6 +60,7 @@ export const stop = (o: Partial<Stop> = {}): Stop => ({
   alternates: [],
   more: [],
   videos: [],
+  books: [],
   check: { type: "mcq", question_ids: ["chk-1", "chk-2", "chk-3"] },
   format: "brief",
   flashcards: [],

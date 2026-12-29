@@ -1655,3 +1655,13 @@ The owner set 27% off 6 months and ₹2,027 for 12 months "until I change", and 
 - **No timer and no end date in the words,** because there is none. The prices are plain HTML, so the page asks the server nothing and no price changes while it loads.
 - **₹1,747.** 27% off ₹2,394 is ₹1,747.62; the pass costs whole rupees, rounded down so the saving is never less than the page says. ₹2,027 is 57.7% off ₹4,788, shown as 57%.
 - **To change it:** `OFFER.percentOff` and `ROUND_PAISE` in `src/lib/billing/offer.ts`.
+
+## 2026-12-29: Videos and books on the expert lessons (EX-15, BK-5)
+
+The owner asked for videos from popular channels with good engagement and relevant books on the 182 expert lessons, like the older ones have.
+
+- **Topic first, popularity second.** A famous video on a neighbouring topic teaches less than a smaller one on the exact topic. About twenty niche lessons (for example switchback experiments, air-gapped releases, attack trees) have a video with a few thousand views or fewer, because nothing popular covers them.
+- **View counts were read from YouTube's public pages on 29 December** and used only to choose. They are not in the files: `content/video-views.yaml` is written by its script.
+- **Books per lesson, not only per topic.** Books followed the lesson's topic, which left agents and client lessons with none and gave most others the same two. A lesson can now name its own; the older lessons keep the topic rule.
+- **New books also appear for older lessons and topic pages** where their topic had few books: agents, automation, client work, evaluation, governance, product and security. Topics whose best two books were already strong keep them.
+- **Titles, authors and years were checked** on publisher, bookshop or library pages. Books due in 2027 were left out.

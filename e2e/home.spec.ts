@@ -100,12 +100,12 @@ test("the course directory lists every course and filters them", async ({ page }
   await page.goto("/resources");
   await expect(page.getByRole("heading", { level: 1, name: "AI courses, hand-picked" })).toBeVisible();
   const items = page.getByRole("main").getByRole("article");
-  await expect(page.getByText(/^Showing 24 of \d{3}$/)).toBeVisible();
+  await expect(page.getByText(/^Showing 24 of \d{3,4}$/)).toBeVisible();
   expect(await items.count()).toBe(24);
   await page.getByRole("button", { name: "Show more courses" }).click();
   expect(await items.count()).toBe(48);
   await page.getByRole("button", { name: /Agents/, pressed: false }).click();
-  await expect(page.getByText(/^Showing \d+ of \d+ \(\d{3} in all\)$/)).toBeVisible();
+  await expect(page.getByText(/^Showing \d+ of \d+ \(\d{3,4} in all\)$/)).toBeVisible();
   await page.getByRole("button", { name: /All topics/ }).click();
   await page.getByLabel("Only courses with a certificate or badge").check();
   await expect(items.first().getByText("Certificate", { exact: true })).toBeVisible();
