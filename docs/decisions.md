@@ -1695,3 +1695,14 @@ The owner asked for the percentage off, highlighted, on both cards in the home o
 ## 2026-12-29: The resume page headline (CR-1)
 
 The owner took the content audit's suggestion: "Get your resume shortlisted for AI jobs" (PS-5) became "Find what to fix in your resume before you apply". The old line promised a result nobody can promise; the new one says what the review does. Only the headline changed.
+
+## 2026-12-29: A 3-day beta tester pass (PAY-34)
+
+The owner is asking for beta testers on X and wants to send them a coupon for 3 days of Pro.
+
+- **Its own pass, not a shorter 30-day pass.** The settings page, the receipt and the owner's metrics name the pass, so "Kickstart pass, 30 days" would have been wrong for a 3-day pass.
+- **Typed where every other code is typed,** in the 30-day pass's window (`/pricing?buy=pass_month`), so there is no new page to build or find.
+- **Refused while a pass is running.** The beta pass would replace the name and the AI allowance of a pass someone paid for.
+- **No "Renew my pass" card.** A 3-day pass is in its last three days from the start, and a free one cannot be renewed (PAY-26).
+- **Not a purchase.** It is left out of the "Passes bought" count, so the funnel still shows real sales.
+- **No limit on how many people use it.** Switch the code off when the test ends: `update public.promo_codes set active = false where code = '...'`.

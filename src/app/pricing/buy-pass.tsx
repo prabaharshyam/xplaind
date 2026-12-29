@@ -62,7 +62,7 @@ const field =
  * RZ-1: with Razorpay, asks only for consent (Razorpay's own window asks for the phone), opens the
  * Standard Checkout window, and hands its result to our server to verify before showing success.
  */
-type Promo = { code: string; percentOff: number; amount: number };
+type Promo = { code: string; percentOff: number; amount: number; planId: PlanId };
 
 /** PAY-9: promo codes work on the 30-day pass, through Razorpay. */
 const takesPromo = (planId: PlanId, provider: Provider) => provider === "razorpay" && planId === "pass_month";
@@ -92,13 +92,15 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   const plan = PLANS[planId];
   // PAY-32: the standing offer. The server prices the order from the same numbers, and refuses one whose price has changed.
   const offerOff = offerPercentFor(planId, currency);
+  // PAY-34: a beta code starts the 3-day beta pass, so the window names that pass and shows no price or saving.
+  const beta = promo?.planId === "pass_beta" ? PLANS.pass_beta : null;
   const base = priceMinor(plan, currency);
   const full = passMinor(planId, currency, offerOff);
   const price = money(full, currency);
   const friendPrice = friendOff && !offerOff ? money(Math.round((full * (100 - friendOff)) / 100), currency) : null;
   const toPay = promo ? (promo.amount === 0 ? "Free" : money(promo.amount, currency)) : (friendPrice ?? price);
   // PAY-12: the saving, shown as its own line in the summary.
-  const savedPaise = offerOff ? base - full : promo ? full - promo.amount : friendOff ? full - Math.round((full * (100 - friendOff)) / 100) : 0;
+  const savedPaise = beta ? 0 : offerOff ? base - full : promo ? full - promo.amount : friendOff ? full - Math.round((full * (100 - friendOff)) / 100) : 0;
   const checkOffer = () => {
     if (provider !== "razorpay") return;
     void fetch("/api/billing/offer")
@@ -130,7 +132,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
       setPromo(null);
       return setPromoError(body?.error ?? "Could not check the code. Please try again.");
     }
-    setPromo({ code: body.code, percentOff: body.percentOff, amount: body.amount });
+    setPromo({ code: body.code, percentOff: body.percentOff, amount: body.amount, planId: body.planId });
   };
 
   // A modal <dialog> left open makes the whole page inert. The router keeps this page mounted but
@@ -267,7 +269,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
             <div>
               <p className="text-sm font-medium text-brand-800 dark:text-brand-300">Xplaind Pro</p>
               <h2 id={titleId} className="mt-0.5 text-xl font-semibold tracking-tight">
-                {label}
+                {beta?.name ?? label}
               </h2>
             </div>
             <button
@@ -283,7 +285,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
 
           <ul className="flex flex-col gap-2 text-sm leading-6">
             {[
-              `${plan.days} days of Pro, from the moment you pay`,
+              beta ? `${beta.days} days of Pro, starting now` : `${plan.days} days of Pro, from the moment you pay`,
               "Every intermediate to expert lesson",
               "AI mock interviews with Zarina",
               "AI tutor, reviews and resume match",
@@ -313,7 +315,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
               <span className="text-3xl font-semibold tracking-tight tabular-nums">{toPay === "Free" ? money(0, currency) : toPay}</span>
             </p>
             <p className="text-right text-sm text-zinc-600 dark:text-zinc-400">
-              {[savedPaise > 0 ? null : `${perDayIn(plan, currency)} a day`, currency === "INR" ? "GST included" : "in US dollars"].filter(Boolean).join(" · ")}
+              {beta ? "Nothing to pay, and it ends by itself" : [savedPaise > 0 ? null : `${perDayIn(plan, currency)} a day`, currency === "INR" ? "GST included" : "in US dollars"].filter(Boolean).join(" · ")}
             </p>
           </div>
 
@@ -411,11 +413,11 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
               {!busy && <Icon name="lock" size={16} />}
               {busy ? (promo?.amount === 0 ? "Starting your pass…" : "Opening secure payment…") : promo?.amount === 0 ? "Start my free pass" : `Pay ${toPay}`}
             </button>
-            <p className="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+            {!beta && <p className="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">
               Full refund within 7 days · No auto-renewal
               <br />
               {currency === "INR" ? "UPI, cards and net banking" : "Cards from any country"}, secured by {provider === "razorpay" ? "Razorpay" : "Cashfree"}
-            </p>
+            </p>}
           </div>
         </form>
       </dialog>

@@ -2,7 +2,7 @@
 // page, the AI guard and tests share one set of numbers. Prices are in paise (₹1 = 100 paise).
 import type { AiKind } from "@/lib/ai/limits";
 
-export const PLAN_IDS = ["pass_week", "pass_month", "pass_6month", "pass_year"] as const;
+export const PLAN_IDS = ["pass_beta", "pass_week", "pass_month", "pass_6month", "pass_year"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 /** PAY-19 (2026-12-05, owner): the ₹99 7-day pass is no longer sold. Its id stays for passes already bought,
  *  their receipts, and the 7 days a referrer earns (RF-1). Only these can be ordered. */
@@ -17,6 +17,8 @@ export const isCurrency = (v: unknown): v is Currency => v === "INR" || v === "U
 export type Plan = { id: PlanId; name: string; months: number; days: number; paise: number; cents: number; note: string; popular?: boolean };
 
 export const PLANS: Record<PlanId, Plan> = {
+  // PAY-34 (2026-12-29, owner): 3 days of Pro for beta testers. Never sold and has no price; only a promo code starts it.
+  pass_beta: { id: "pass_beta", name: "Beta tester pass, 3 days", months: 0, days: 3, paise: 0, cents: 0, note: "For beta testers" },
   // PAY-11 (2026-11-14): a small first purchase. PAY-19 (2026-12-05): withdrawn from sale, kept for existing passes.
   pass_week: { id: "pass_week", name: "7-day pass", months: 0, days: 7, paise: 9_900, cents: 500, note: "For an interview this week" },
   // PAY-20 (2026-12-21, owner): ₹399 for 30 days; 6 months ₹2,394 and 12 months ₹4,788, the 30-day price month

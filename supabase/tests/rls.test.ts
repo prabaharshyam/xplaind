@@ -465,6 +465,26 @@ describe("Promo codes (PAY-9)", () => {
     expect((await fails(asUser(db.client, null, () => q("select * from promo_redemptions")))).code).toBe(PERMISSION_DENIED);
   });
 
+  it("PAY-34: a beta pass is free, lasts 3 days, works once and is not counted as a purchase", async () => {
+    const B = "00000000-0000-4000-8000-0000000000b9";
+    const beta = (id: string, paise: number, code: string | null) =>
+      q("insert into payments (order_id, user_id, plan_id, amount_paise, environment, promo_code, discount_percent) values ($1, $2, 'pass_beta', $3, 'sandbox', $4, 100)", [id, B, paise, code]);
+    await q("insert into auth.users (id, email) values ($1, 'b9@example.com')", [B]);
+    await q("insert into promo_codes (code, percent_off, plan_ids) values ('testbeta', 100, array['pass_beta'])");
+    expect((await fails(beta("xp_b_paid01", 100, "testbeta"))).code).toBe("23514");
+    expect((await fails(beta("xp_b_nocode", 0, null))).code).toBe("23514");
+    const bought = async () => (await q("select coalesce(sum(count), 0)::int as n from funnel_daily where event = 'purchase'")).rows[0].n;
+    const before = await bought();
+    await beta("xp_b_beta01", 0, "testbeta");
+    expect(await grant("xp_b_beta01")).toBe("granted");
+    const pass = async () => (await q("select plan_id, valid_until from entitlements where user_id = $1", [B])).rows[0];
+    expect(await pass()).toEqual({ plan_id: "pass_beta", valid_until: new Date("2026-11-16T04:30:00.000Z") });
+    await beta("xp_b_beta02", 0, "testbeta");
+    expect(await grant("xp_b_beta02")).toBe("used");
+    expect((await pass()).valid_until.toISOString()).toBe("2026-11-16T04:30:00.000Z");
+    expect(await bought()).toBe(before);
+  });
+
   it("removes redemptions with the account", async () => {
     await q("delete from auth.users where id = $1", [F]);
     expect((await q("select count(*)::int as n from promo_redemptions where user_id = $1", [F])).rows[0].n).toBe(0);

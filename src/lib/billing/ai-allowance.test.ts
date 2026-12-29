@@ -22,7 +22,9 @@ describe("the Pro AI allowance keeps every pass profitable (PAY-13)", () => {
   });
 
   it("never lets a full pass's AI cost more than the pass earns", () => {
-    for (const p of Object.values(PLANS)) {
+    // PAY-34: the free beta pass earns nothing on purpose; its cost is capped at the floor.
+    expect(aiAllowanceInr(PLANS.pass_beta.paise, "pass_beta")).toBe(AI_ALLOWANCE_FLOOR_INR);
+    for (const p of Object.values(PLANS).filter((p) => p.id !== "pass_beta")) {
       const months = Math.max(1, p.days / 30);
       expect(aiAllowanceInr(p.paise, p.id) * months, p.id).toBeLessThanOrEqual(netRupees(p.paise));
     }

@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, ON_SALE_PLAN_IDS, money, newOrderId } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, type PlanId, money, newOrderId } from "@/lib/billing/plans";
 import { requestCurrency } from "@/lib/billing/currency";
 import { cookies } from "next/headers";
 import { checkPromo } from "@/lib/billing/promo";
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     return problem(409, `The price of this pass is now ${money(passMinor(plan.id, currency, offerOff), currency)}. Please reload the page and check it before you buy.`);
   }
   // PAY-9: a promo code, checked on the server; the discounted amount is priced here, never by the browser.
-  let promo: { code: string; percentOff: number } | null = null;
+  let promo: { code: string; percentOff: number; planId: PlanId } | null = null;
   if (!offerOff && parsed.data.promo?.trim()) {
     const check = await checkPromo(session.admin, parsed.data.promo, plan.id, session.user.id);
     if (!check.ok) return problem(400, check.reason);
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   const { error } = await session.admin.from("payments").insert({
     order_id: orderId,
     user_id: session.user.id,
-    plan_id: plan.id,
+    plan_id: promo?.planId ?? plan.id, // PAY-34: a beta code starts the beta pass
     amount_paise: amount,
     currency,
     environment: config.mode,
