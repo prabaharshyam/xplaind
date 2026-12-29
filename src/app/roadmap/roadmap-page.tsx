@@ -7,6 +7,7 @@ import { roadmapGraph } from "@/lib/content/structured";
 import { PathActions } from "@/components/roadmap/path-actions";
 import { headerLink } from "@/components/roadmap/styles";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
+import { TryJob } from "@/components/roadmap/try-job";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
 import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops, roleCapstones } from "@/lib/content";
@@ -47,6 +48,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
         expert={expertChecklist(path)}
         lessons={lessons}
         stageQuestions={stageQuestions}
+        aside={path.try && <TryJob role={path.id} job={path.try} lesson={getStops().find((s) => s.id === path.try!.lesson)?.title} />}
         split={proOpen() ? proCatalog().roles.find((r) => r.id === path.id) : undefined}
         head={
           <>

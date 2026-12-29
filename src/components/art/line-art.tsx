@@ -1,4 +1,4 @@
-// Minimal line graphics for the covers on the Roadmaps, Topics and Projects pages. A scene is
+// Minimal line graphics for the covers on the Topics and Projects pages (roles have their own, role-scenes.tsx). A scene is
 // one big glyph in the middle with a few smaller ones around it, joined by dotted lines, all
 // drawn with the same thin stroke. Every glyph is a hand-drawn set of strokes in a 48 x 48 box.
 // Decorative: the card always says in words what it is, so everything here is aria-hidden.
@@ -251,21 +251,6 @@ export const THEME_SCENES: Record<string, Scene> = {
   "ai-tools": ["sparkle", "play", "mic", "pencil", "bubble"],
 };
 
-/** One scene per role roadmap. */
-export const ROLE_SCENES: Record<string, Scene> = {
-  "ai-engineer": ["code", "nodes", "db", "rocket", "terminal"],
-  "genai-engineer": ["bubble", "sparkle", "search", "doc", "chip"],
-  "forward-deployed-engineer": ["briefcase", "people", "code", "rocket", "doc"],
-  "ai-product-manager": ["target", "people", "bars", "pencil", "checklist"],
-  "agentic-ai-expert": ["bot", "loop", "flow", "lock", "search"],
-  "ai-automation-specialist": ["gear", "flow", "loop", "doc", "bot"],
-  "ai-governance-specialist": ["scales", "shield", "checklist", "doc", "people"],
-  "ml-engineer": ["nodes", "trend", "bars", "chip", "grid"],
-  "mlops-engineer": ["rocket", "loop", "cloud", "server", "gear"],
-  "ai-system-architect": ["layers", "pencil", "people", "scales", "db"],
-  "ai-security-engineer": ["shield", "lock", "bot", "search", "terminal"],
-};
-
 /** One scene per guided project. */
 export const PROJECT_SCENES: Record<string, Scene> = {
   "agent-deployed-production": ["bot", "rocket", "shield", "loop", "server"],
@@ -299,7 +284,7 @@ export const PROJECT_SCENES: Record<string, Scene> = {
 
 /** The scene for a card: its own (role or project) if it has one, else its topic's. */
 export function sceneFor(seed: string, theme: string): Scene {
-  return ROLE_SCENES[seed] ?? PROJECT_SCENES[seed] ?? THEME_SCENES[theme] ?? THEME_SCENES["ai-basics"];
+  return PROJECT_SCENES[seed] ?? THEME_SCENES[theme] ?? THEME_SCENES["ai-basics"];
 }
 
 /** The drawing, on a 300 x 110 canvas that scales to fit. Colour comes from the surrounding text colour. */

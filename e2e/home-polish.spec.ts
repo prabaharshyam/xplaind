@@ -37,7 +37,7 @@ test("the weekly plan left the home deck and stays one tap from All pages (BR-4,
 test("roadmap, topic and project cards carry a line graphic, not just a small icon (BR-4)", async ({ page }) => {
   const scene = 'svg[viewBox="0 0 300 110"]';
   await page.goto("/paths");
-  await expect(page.locator(scene)).toHaveCount(11);
+  await expect(page.locator("main li [data-scene] svg")).toHaveCount(11); // HD-13: a role's is a drawing of its work
   await page.goto("/library/topics");
   // The By topic view appears once the page has read its address, so wait for a card before counting.
   await expect(page.getByRole("link", { name: /^Agents/ }).first()).toBeVisible();

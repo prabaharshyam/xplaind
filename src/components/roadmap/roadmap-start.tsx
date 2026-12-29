@@ -21,7 +21,7 @@ export function RoadmapStart({ lessons, ids, children }: { lessons: { id: string
   const next = lessons.find((l) => progress.stops[l.id]?.status !== "done") ?? lessons[0];
   const counts = stateCounts(ids, progress.stops);
   return (
-    <div className="flex flex-col gap-2 md:items-end">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <ProgressRing value={counts.percent} max={100} label="Your progress on this roadmap" />
         <Link href={`/stop/${next.id}`} className={`${primaryButton} max-sm:flex-1 max-sm:px-4`}>
@@ -29,7 +29,7 @@ export function RoadmapStart({ lessons, ids, children }: { lessons: { id: string
         </Link>
         {children}
       </div>
-      <p className="text-sm text-zinc-600 md:max-w-xs md:text-right dark:text-zinc-400">
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
         {started ? "Next up" : "Lesson 1"}: <span className="font-medium text-zinc-900 dark:text-zinc-100">{next.title}</span>
       </p>
     </div>

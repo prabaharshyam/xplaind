@@ -719,6 +719,17 @@ export const PathStage = z.strictObject({
 });
 export type PathStage = z.infer<typeof PathStage>;
 
+/** HD-14: one decision from the role's working day, shown on its page. The right answer finishes the role's drawing. */
+export const JobTry = z
+  .strictObject({
+    question: Text.max(170),
+    options: z.array(z.strictObject({ label: Text.max(70), reply: Text.max(170), right: z.boolean().default(false) })).length(3),
+    /** The lesson on this path that teaches it. */
+    lesson: Slug,
+  })
+  .refine((t) => t.options.filter((o) => o.right).length === 1, "exactly one option must be right");
+export type JobTry = z.infer<typeof JobTry>;
+
 /**
  * A path (the PRD calls it a goal): an ordered route through the shared lesson
  * library. placement "ladder" means the level test can skip lessons below the
@@ -741,6 +752,8 @@ export const Goal = z.strictObject({
   placement: z.enum(["ladder", "none"]),
   /** SA-1: the path this one follows on from. Each links to the other; nobody is stopped from starting here. */
   after: Slug.optional(),
+  /** HD-14: "Try the job" on the role's page. */
+  try: JobTry.optional(),
   stages: z.array(PathStage).min(1),
   /** IQ-8: the role's Top 25 interview questions, in the order to study them. */
   top_interview: z.array(Slug).default([]),

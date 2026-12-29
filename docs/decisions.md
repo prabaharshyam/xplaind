@@ -1684,3 +1684,14 @@ The owner asked for the whole site's copy to be audited, rewritten and put in pl
 - **One line in the founder's letter changed:** "Most of it is free to learn" became "The basics are free to learn", because 74 of 420 lessons are free. The letter is his, so he should read it.
 - **Long lesson and question titles are still cut at 60 characters** (SE-8). Cutting them at the colon would drop the words people search for.
 - **FAQ data stays but earns no rich result:** Google stopped showing those in May 2026. The visible questions are for people and AI answers.
+
+## 2026-12-29: Role drawings and Try the job (HD-13, HD-14)
+
+The owner found the covers on /paths boring and the right side of a role's page empty, and asked for "something interesting".
+
+- **Draw the work, not the topic.** The old covers were five small icons each, so all eleven looked alike and said nothing about the job. Each new one shows a moment from that job, readable without the title.
+- **One drawing, two uses.** On /paths it is finished. On the role's page it starts unfinished and the visitor finishes it by making the call. That fills the empty side with a taste of the job rather than decoration.
+- **More colour than the topic hues.** BR-10 muted the topic art so it sits quietly beside the teal; the muted tints were the boring part. Role drawings now have a full colour each, with the notebook's ink lines and white plates holding them together. The teal is still the only colour for buttons and links.
+- **Drawn in code.** No picture files, no new package and nothing to host.
+- **The main button moved** from the right of the title to under it, so the card can use the whole right side. It is still on the first screen.
+- **Phones keep the /paths cards without pictures** (UX-10, UX-12). The question does show on phones, after the header text, because it is content.

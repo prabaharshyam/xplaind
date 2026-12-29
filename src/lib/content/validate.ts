@@ -399,6 +399,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (g.layout === "levels" && stageIds.join() !== LEVEL_IDS.join()) {
       error(file, `a path laid out by level needs stages ${LEVEL_IDS.join(", ")} in that order`, "RM-1");
     }
+    if (g.try && !g.stages.some((st) => st.lessons.includes(g.try!.lesson))) error(file, `try: lesson "${g.try.lesson}" is not on this path`, "HD-14");
     for (const st of g.stages) {
       if (g.layout === "stages" && (!st.title || !st.summary)) error(file, `stage "${st.id}" needs a title and a summary`);
       if (g.layout === "stages" && LEVEL_IDS.includes(st.id as LevelId)) error(file, `stage "${st.id}" is a level id; use a name`);
