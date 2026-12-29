@@ -10,7 +10,7 @@ import type { Tone } from "@/lib/tones";
 
 export const metadata: Metadata = pageMeta({
   title: ["Xplorables: interactive AI explainers you can play with", "Xplorables"],
-  description: "Free interactive explainers for AI: watch text turn into tokens, tune temperature, search by meaning, step through an agent, check if a model fits your GPU. Runs in your browser.",
+  description: "See how AI works by moving it: watch text turn into tokens, tune temperature, search by meaning and step through an agent, all in your browser.",
   path: "/xplorables",
 });
 

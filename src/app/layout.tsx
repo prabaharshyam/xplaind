@@ -79,7 +79,7 @@ export const metadata: Metadata = {
   description:
     "Xplaind is an AI learning platform for learners everywhere: step-by-step AI career roadmaps, lessons in simple English, hand-picked courses, projects and interview practice.",
   applicationName: "Xplaind",
-  openGraph: { siteName: "Xplaind", locale: "en_IN", type: "website" },
+  openGraph: { siteName: "Xplaind", locale: "en_US", type: "website" },
   twitter: { card: "summary_large_image" },
   category: "education",
   // SE-8: Search Console and Bing Webmaster Tools ownership tags, set in Vercel once the owner has the codes.

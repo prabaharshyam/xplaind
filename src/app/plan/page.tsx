@@ -11,7 +11,7 @@ import { PlanStudio } from "./plan-studio";
 
 export const metadata: Metadata = pageMeta({
   title: "Stay on track: your weekly AI study plan",
-  description: "Stay on track with AI: this week's lessons on your role roadmap, sized to your hours, a practice session, a Monday calendar reminder and an optional weekly progress email.",
+  description: "A weekly AI study plan sized to the hours you have: your next lessons, a practice session, a Monday calendar reminder and an optional progress email.",
   path: "/plan",
 });
 

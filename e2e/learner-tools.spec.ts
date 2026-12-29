@@ -115,7 +115,7 @@ test("the resume review explains when AI is off, and its API refuses (RV-1)", as
 
 test("the Practice page is about practice, with no AI glossary block (PR-9, removed 2026-11-16)", async ({ page }) => {
   await page.goto("/practice");
-  await expect(page.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Practise until you can say the answer out loud" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "AI glossary" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "AI glossary" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open the AI glossary →" })).toHaveCount(0);

@@ -1672,3 +1672,15 @@ The owner asked for "We don't compete with DeepLearning.AI or Hugging Face..." t
 
 - **It sits in "What is inside, today",** after "No paid rankings, no ads", where a visitor is already weighing whether to trust the site. In the FAQ it would be behind "More questions".
 - **The words and the link to /compare are unchanged.**
+
+## 2026-12-29: The content audit (CR-1, CR-2)
+
+The owner asked for the whole site's copy to be audited, rewritten and put in place, with special attention to Study from my notes.
+
+- **The notes tool is back on the home page.** It left with PS-1 (29 Nov). This request asks for it by name, so it has one short section, without a number or a figure, so 01 to 06 stay as they are.
+- **The tool keeps its name** (MB-6) above the new title, and in the menus.
+- **"Never uploaded" went** because it was not true: the file stays on the device, but the passages a request needs go to the AI.
+- **The owner's own lines were left alone:** the headline and the line under it (HD-9), the mock interview heading (HD-11), the comparison line (HD-12), the resume page's title (PS-5) and the offer straight after the hero (PAY-22). The audit recommends moving the offer and changing the resume title; both are the owner's call.
+- **One line in the founder's letter changed:** "Most of it is free to learn" became "The basics are free to learn", because 74 of 420 lessons are free. The letter is his, so he should read it.
+- **Long lesson and question titles are still cut at 60 characters** (SE-8). Cutting them at the colon would drop the words people search for.
+- **FAQ data stays but earns no rich result:** Google stopped showing those in May 2026. The visible questions are for people and AI answers.

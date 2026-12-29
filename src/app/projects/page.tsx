@@ -9,7 +9,7 @@ import { byDifficulty } from "./shared";
 
 export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
-  title: ["AI Projects for Beginners: Build a Portfolio That Gets Hired", "AI Projects for Beginners: Guided"],
+  title: ["AI Projects for Beginners: Build a Portfolio, Step by Step", "AI Projects for Beginners: Guided"],
   description:
     "AI projects from beginner to advanced: a RAG chatbot, an AI agent, an automation and more, step by step with hints and a rubric for your portfolio.",
   path: "/projects",
@@ -39,8 +39,8 @@ export default function ProjectsPage() {
         seed="projects"
         icon="trophy"
         eyebrow="Build your portfolio"
-        title="Guided projects"
-        lead="Projects you can talk about with confidence in an interview, for every AI role. Follow the steps, check yourself against the rubric, and share the link."
+        title="Build AI projects you can explain in an interview"
+        lead="Watching a course gives you nothing to show. Pick a guided project for your role, follow the steps, check your work against the rubric and share the link."
       />
       <div className="mx-auto max-w-page px-4 pt-6 pb-10 md:px-6">
         <ProjectList projects={projects} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />

@@ -9,6 +9,8 @@ import { getInterviewView, getInterviewViews } from "@/lib/content/interview";
 import { interviewTopicLabel } from "@/lib/interview-topics";
 import { levelText } from "@/lib/levels";
 import { NbLabel } from "@/components/notebook";
+import { JsonLd } from "@/components/json-ld";
+import { breadcrumbGraph } from "@/lib/breadcrumbs";
 
 export function generateStaticParams() {
   return getInterviewViews().map((q) => ({ id: q.id }));
@@ -26,6 +28,7 @@ export default async function InterviewQuestionPage({ params }: PageProps<"/inte
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 [overflow-wrap:anywhere]">
+      <JsonLd data={breadcrumbGraph([{ href: "/interview", label: "Interview questions" }], q.question)} />
       <nav aria-label="Breadcrumb" className="text-sm">
         <Link href="/interview" className={textLink}>
           Interview questions

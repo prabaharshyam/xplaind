@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ReadingProgress } from "@/components/reading-progress";
 import { ContentGate } from "@/components/account/content-gate";
 import { textLink, muted } from "@/components/ui";
-import { translationLangs } from "@/lib/content";
+import { getStop, translationLangs } from "@/lib/content";
 import { LESSON_LANGS } from "@/lib/content/schema";
 import { LessonLanguages } from "./lesson-languages";
 import { LessonNav } from "./lesson-nav";
@@ -11,6 +11,7 @@ import { LessonPartsLine } from "@/components/lesson-parts";
 import { LearnPanel } from "./learn-panel";
 import { LessonVisit } from "@/components/continue-card";
 import { JsonLd } from "@/components/json-ld";
+import { breadcrumbGraph } from "@/lib/breadcrumbs";
 import { lessonGraph } from "@/lib/content/structured";
 import { roadmapHref } from "@/lib/paths";
 import { LessonAsk } from "./lesson-ask";
@@ -57,7 +58,12 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
       {/* MO-2: a reading-progress bar under the top bar. */}
       <ReadingProgress />
       <LessonVisit stopId={stop.id} />
-      {lang === "en" && <JsonLd data={lessonGraph(stop, paths, explainerVideo, pro)} />}
+      {lang === "en" ? (
+        <JsonLd data={lessonGraph(stop, paths, explainerVideo, pro)} />
+      ) : (
+        // CR-2: a translation sits under its English lesson.
+        <JsonLd data={breadcrumbGraph([{ href: "/paths", label: "Roadmaps" }, { href: `/stop/${stop.id}`, label: getStop(id)?.title ?? stop.title }], stop.title)} />
+      )}
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
       <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px] min-[1440px]:max-w-[88rem] min-[1440px]:grid-cols-[16rem_minmax(0,1fr)_288px]">
         <div className="focus-hide min-w-0">

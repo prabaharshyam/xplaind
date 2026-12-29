@@ -26,7 +26,7 @@ import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/com
 export const metadata: Metadata = pageMeta({
   title: "Xplaind Pro: AI Lessons, Mock Interviews, Resume Reviews",
   description:
-    "The basics lessons are free. A pass opens every intermediate to expert AI lesson, with full AI mock interviews, a scored report and your resume matched to each job post. No auto-renewal, 7-day refund.",
+    "A pass opens every intermediate to expert AI lesson, full AI mock interviews with a scored report, and resume reviews. No auto-renewal, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });

@@ -11,9 +11,9 @@ import { REGION_SCRIPT, RegionSwitch } from "./region-switch";
 
 export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description. GL-1: the US, the UK and India.
-  title: ["AI Engineer Salary 2026: AI Jobs and Salaries in the US, UK and India", "AI Jobs and Salaries"],
+  title: ["AI Engineer Salary 2026: AI Jobs and Salaries in the US, UK and India", "AI Job Salaries by Role: US, UK and India"],
   description:
-    `What ${getPaths().length} AI roles pay by experience in the United States, the United Kingdom and India, from entry level up, plus the skills AI job posts ask for and live AI jobs.`,
+    `What ${getPaths().length} AI roles pay by experience in the US, the UK and India, the skills AI job posts ask for, and live openings. Salary figures show the date we checked them.`,
   path: "/jobs",
 });
 

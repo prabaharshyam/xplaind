@@ -12,8 +12,8 @@ import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
 export const metadata: Metadata = pageMeta({
-  title: "The 4-week Proof Sprint: ship one AI project and talk it through",
-  description: "Start today: build one AI project from your own field in four weeks, measure it, talk it through in an AI mock interview and get a proof page for your resume and LinkedIn.",
+  title: ["Proof Sprint: Build One AI Project in Four Weeks", "Proof Sprint"],
+  description: "Build one AI project from your own field in four weeks, measure it, talk it through in an AI mock interview and share a proof page on your resume.",
   path: "/sprint",
 });
 

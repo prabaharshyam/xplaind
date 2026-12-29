@@ -9,6 +9,19 @@ export function clip(text: string, max = 155): string {
   return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:.\s]+$/, "")}…`;
 }
 
+/**
+ * CR-2: a search description that ends on a whole sentence where it can, so results read as finished answers
+ * instead of stopping mid-thought. Falls back to clip() when the first sentences are too short or too long.
+ */
+export function clipSentences(text: string, max = 155, min = 70): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  // A sentence ends at . ? ! or the Hindi danda, before a space and anything but a small letter ("e.g. rag" is no end).
+  const ends = [...t.slice(0, max + 1).matchAll(/(?<!\b(?:e\.g|i\.e|vs|etc))[.?!।](?= [^\p{Ll}])/gu)].map((m) => m.index + 1);
+  const end = ends.at(-1) ?? 0;
+  return end >= min ? t.slice(0, end) : clip(t, max);
+}
+
 const BRAND = " | Xplaind";
 
 /**
@@ -47,6 +60,11 @@ export function roadmapTitles(name: string, year: string): string[] {
   ];
 }
 
+/** CR-2: title variants for a translated lesson, longest first. Each names its language, so no two pages share a title. */
+export function translatedTitles(title: string, language: string): string[] {
+  return [`${title}: explained in ${language}`, `${title} in ${language}`, `${title} (${language})`, `${clip(title, 57 - language.length)} (${language})`];
+}
+
 /**
  * Title, description, canonical address and share-preview tags for a page. `title` is the
  * page's own name, or several from longest to shortest (see fitTitle); the layout adds
@@ -71,7 +89,7 @@ export function pageMeta({
   ownImage?: boolean;
 }): Metadata {
   const image = ownImage ? {} : { images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Xplaind" }] };
-  const desc = clip(description);
+  const desc = clipSentences(description);
   // Search results show about 60 characters of a title; keep the brand only when it fits.
   const fit = fitTitle(Array.isArray(title) ? title : [title]);
   const share = Array.isArray(title) ? title[0] : title;

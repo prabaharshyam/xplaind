@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { SIGNUP_EVENT, needAccount } from "@/lib/browser/account-sync";
 import { useHydrated } from "@/lib/browser/hooks";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { InAppNote } from "@/components/in-app-note";
 import { abortRecognition, joinText, useDictation, useSpeechSupported } from "@/components/interview/speech";
 import { useAiAccess } from "@/components/ai/ai-gate";
@@ -73,6 +73,7 @@ export function Simulator({
   projectTitles = {},
   reviewProjects = [],
   demoQuestion = null,
+  guide,
 }: {
   questions: Pickable[];
   /** AQ-2: the sample report's first question, passed only when NEXT_PUBLIC_SHOTS is "1", for the ?demo=call screenshot. */
@@ -83,6 +84,8 @@ export function Simulator({
   projectTitles?: Record<string, string>;
   /** SA-4: guided projects that end in a design review. */
   reviewProjects?: { id: string; title: string }[];
+  /** CR-1: the page's own explanation for a new visitor, under the setup only, never during a call or a report. */
+  guide?: ReactNode;
 }) {
   // VI-27: each question's lesson, for "Learn what you missed" in the report.
   const lessons = useMemo(() => Object.fromEntries(questions.map((q) => [q.id, { id: q.stop.id, title: q.stop.title }])), [questions]);
@@ -138,7 +141,9 @@ export function Simulator({
   // VI-12: the questions the AI interviewer will ask, picked as the setup changes and shown in the preview.
   // VI-34: the prerendered page starts from seed 1; the browser draws a random seed on arrival and after
   // each start, and questions asked before (this device, and the account's saved reports) come last.
-  const [arrival] = useState(randomSeed);
+  // CR-1: no random number on the server. With Cache Components, one there drops the whole page from the prerendered
+  // HTML, so search engines saw only "Loading the mock interview". `arrival` is read only after hydration.
+  const [arrival] = useState(() => (typeof window === "undefined" ? 1 : randomSeed()));
   const [drawSeed, setSeed] = useState<number | null>(null);
   const seed = drawSeed ?? (hydrated ? arrival : 1);
   const reshuffle = () => setSeed(randomSeed());
@@ -421,7 +426,7 @@ export function Simulator({
       <div data-no-motion className="mx-auto flex w-full max-w-[72rem] flex-col gap-8 px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-24">
         <AppPageHeader label="interview · mock interview"
           title="An AI mock interview that gets you ready for the real one"
-          subtitle="Pick your role and answer out loud to Zarina."
+          subtitle="Pick your role and answer out loud to Zarina, our AI interviewer."
           meta={
             <ul aria-label="What your report gives you" className="flex flex-wrap gap-x-4 gap-y-1">
               {["Hiring verdict", "Score per skill", "4-week fix plan"].map((t) => (
@@ -815,6 +820,7 @@ export function Simulator({
           <Stages stage={howStage} onStage={setHowStage} />
         </section>
       </div>
+      {guide}
 
       {/* AQ-1: phones keep the start one thumb away once the start column scrolls out of view. */}
       {bar && (

@@ -10,7 +10,7 @@ import { BatchEnquiryForm } from "./batch-enquiry-form";
 export const metadata: Metadata = pageMeta({
   title: ["Xplaind for Colleges: AI Placement Prep for Your Batch", "Xplaind for Colleges"],
   description:
-    "Give every student in a batch Xplaind Pro: AI roadmaps, mock interviews with a readiness score, resume match and verified certificates. One invoice with GST.",
+    "Xplaind Pro for a whole batch: AI roadmaps, mock interviews with a readiness score, resume match and verified certificates. One invoice with GST.",
   path: "/colleges",
 });
 

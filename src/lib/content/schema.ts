@@ -764,6 +764,8 @@ export const CareerSwitch = z.strictObject({
   titles: z.array(Text.max(60)).min(2).max(10),
   /** The question they ask, in their words. */
   question: Text.max(160),
+  /** CR-2: the page's title in search results, in the words people search with; shown in full (60 characters). */
+  seo_title: Text.max(60),
   /** The short, honest answer. */
   answer: Text.max(500),
   /** What they already know that carries over. */

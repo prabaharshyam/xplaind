@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/art/icons";
+import { JsonLd } from "@/components/json-ld";
 import { Figure, Mark } from "@/components/notebook";
 import { ParticleScene } from "@/components/three/particle-scene";
 import { type ParticleShape, THEME_SHAPE } from "@/components/three/particle-shapes";
+import { breadcrumbGraph } from "@/lib/breadcrumbs";
 import { type IconName, type ThemeId, particleColorsOf, themeOf } from "@/lib/themes";
 
 /**
@@ -51,6 +53,8 @@ export function PageHero({
   const at = mark ? title.indexOf(mark) : -1;
   return (
     <header className="page-hero nb-grid relative overflow-x-clip border-b border-zinc-200 dark:border-zinc-800">
+      {/* CR-2: the crumbs shown below, for search engines. */}
+      {crumbs.length > 0 && <JsonLd data={breadcrumbGraph(crumbs, title)} />}
       <div className="page-hero-frame mx-auto max-w-page md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x md:border-zinc-200 dark:md:border-zinc-800">
         <div aria-hidden="true" className="page-hero-margin hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25">
           <span className={`block pl-6 text-brand-800 dark:text-brand-300 ${full ? "pt-14" : "pt-10"}`}>

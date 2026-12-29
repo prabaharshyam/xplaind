@@ -9,8 +9,8 @@ import { pageMeta } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "Contact Xplaind",
-  description: "Contact Xplaind, a brand of ZEREH Ventures: email and phone for questions, payments, refunds and account help.",
+  title: "Contact Us: Lessons, Payments and Refunds",
+  description: "Questions about lessons, your account, a pass or a refund? Email or call Xplaind, a brand of ZEREH Ventures, and a person replies.",
   path: "/contact",
 });
 

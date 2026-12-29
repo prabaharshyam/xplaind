@@ -38,7 +38,7 @@ type View = { kind: "home" } | { kind: "set"; id: string } | { kind: "test"; id:
  * MB-13, MB-14: a file opened once stays on the device as a study set, with its tests, flashcards and questions in tabs.
  * Tests and cards are kept on the device; the file's text is cached there when the browser allows it.
  */
-export function BookStudio({ aiOn }: { aiOn: boolean }) {
+export function BookStudio({ aiOn, pitch }: { aiOn: boolean; pitch?: { title: string; text: string } }) {
   const access = useAiAccess(aiOn);
   const tests = useBookTests();
   const decks = useDecks();
@@ -74,7 +74,7 @@ export function BookStudio({ aiOn }: { aiOn: boolean }) {
   if (access === "signin")
     return (
       <div className="mx-auto max-w-3xl">
-        <AiGate access={access} next="/ai/book">
+        <AiGate access={access} next="/ai/book" pitch={pitch}>
           {null}
         </AiGate>
       </div>
@@ -242,7 +242,7 @@ function Home({ tests, decks, sets, onBook, onSet, onOpen, onDeck }: { tests: Bo
         {/* UX-22: what files work, and the privacy promise, as one line and chips. */}
         <p className="mx-auto mt-1 max-w-md leading-7 text-zinc-700 dark:text-zinc-300">PDF, Word, PowerPoint, .txt or .md, up to {MAX_FILE_MB} MB.</p>
         <ul className="mx-auto mt-2 flex max-w-md flex-wrap justify-center gap-2">
-          {["Read in your browser", "Kept on this device as a study set", "Never uploaded"].map((t) => (
+          {["Read in your browser", "Kept on this device as a study set", "Only the passages it needs go to the AI"].map((t) => (
             <li key={t} className="rounded-full bg-zinc-100 px-3 py-1 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
               {t}
             </li>

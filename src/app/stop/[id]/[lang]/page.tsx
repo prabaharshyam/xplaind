@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getContent, getStop, getTranslation, lessonAlternates } from "@/lib/content";
 import { LESSON_LANGS, type LessonLang } from "@/lib/content/schema";
-import { pageMeta } from "@/lib/seo";
+import { pageMeta, translatedTitles } from "@/lib/seo";
 import { LessonView } from "../lesson-view";
 
 const isLang = (v: string): v is LessonLang => LESSON_LANGS.some((l) => l.id === v);
@@ -17,7 +17,8 @@ export async function generateMetadata({ params }: PageProps<"/stop/[id]/[lang]"
   const stop = getStop(id);
   const tr = isLang(lang) ? getTranslation(id, lang) : undefined;
   if (!stop || !tr) return {};
-  const meta = pageMeta({ title: tr.title, description: tr.answer, path: `/stop/${id}/${lang}`, type: "article", modifiedTime: tr.translated_on });
+  const l = LESSON_LANGS.find((x) => x.id === lang)!;
+  const meta = pageMeta({ title: translatedTitles(tr.title, l.htmlLang.endsWith("-Latn") ? l.label : l.name), description: tr.answer, path: `/stop/${id}/${lang}`, type: "article", modifiedTime: tr.translated_on });
   meta.alternates = {
     ...meta.alternates,
     languages: lessonAlternates(id),
