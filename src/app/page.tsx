@@ -195,13 +195,6 @@ export default function Home() {
                 ))}
                 . Mock interviews in English.
               </p>
-              {/* PO-1 (site audit, 2026-12-28): what Xplaind is next to the big course sites, said once, under the owner's line (HD-9). */}
-              <p data-hero-fade className="mt-4 max-w-xl border-l-2 border-brand-700 pl-4 text-sm leading-6 text-zinc-800 dark:border-brand-300 dark:text-zinc-200">
-                {POSITION}{" "}
-                <Link href="/compare" className="font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700 dark:text-brand-300 dark:decoration-brand-700">
-                  See how we compare
-                </Link>
-              </p>
               {/* Owner, 2026-12-21: every label sits on two lines ("short / lessons", "ai roles of / 2027", "interview / questions"),
                   so the three numbers line up at every width. */}
               <dl data-hero-fade className="mt-8 grid max-w-xl grid-cols-3 border-t border-zinc-950 pt-4 dark:border-white">
@@ -310,6 +303,13 @@ export default function Home() {
           What is inside, today
         </h2>
         <p className="mt-4 max-w-xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">No paid rankings, no ads. Every course is picked on merit.</p>
+        {/* PO-1, HD-12 (owner, 2026-12-29): what Xplaind is next to the big course sites, said here and not in the hero. */}
+        <p className="mt-4 max-w-xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">
+          {POSITION}{" "}
+          <Link href="/compare" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+            See how we compare
+          </Link>
+        </p>
         <dl className="mt-8 grid grid-cols-2 border-t border-zinc-950 md:grid-cols-4 dark:border-white">
           {stats.map((m, i) => (
             <div key={m.label} className={`flex flex-col-reverse justify-end py-5 md:py-7 ${i % 2 ? "border-l border-zinc-200 pl-4 dark:border-zinc-800" : ""} ${i > 1 ? "border-t border-zinc-200 md:border-t-0 dark:border-zinc-800" : ""} ${i === 2 ? "md:border-l md:pl-6" : ""} ${i % 2 ? "md:pl-6" : ""}`}>
