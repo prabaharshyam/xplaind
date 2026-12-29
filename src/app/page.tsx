@@ -282,7 +282,7 @@ export default function Home() {
           </Link>
         </div>
         <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">
-          {"Random tutorials leave gaps. Each roadmap puts every topic in order. Not sure where to start?"}{" "}
+          {"Random tutorials leave gaps. A roadmap doesn't. Not sure where to start?"}{" "}
           {/* On a phone the link starts its own line, so it never breaks mid-phrase. */}
           <span className="block sm:inline">
             <Link href="/start" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
@@ -378,7 +378,7 @@ export default function Home() {
         </div>
         {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
         <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
-          The basics lessons are free. A pass adds the deeper lessons, mock interviews and resume reviews, with no auto-renewal.{" "}
+          The basics are free. A pass adds deeper lessons, mock interviews and resume reviews.{" "}
           <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
             See passes
           </Link>

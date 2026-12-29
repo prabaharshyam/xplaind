@@ -598,7 +598,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 - **A roadmap redesign keeps the layout (RM-17, 22 Dec).** The owner turned down three samples that changed it. Add to what is there, and show a sample before anything rolls out.
 - **A random number or the clock during prerender empties the page (CR-2, 29 Dec).** With Cache Components, `useState(() => Math.random())` in a client component makes Next leave the whole Suspense boundary to the browser, with no error: the HTML keeps only `loading.tsx`. Guard it with `typeof window === "undefined"`, and check `curl` output for the H1, not the browser.
-- **The home page has almost no height left on phones (CR-1).** It is at 10.48 of 10.5 screens at 360 px (home.spec). Anything new there needs something shorter elsewhere.
+- **The home page has almost no height left on phones (CR-1).** The limit is 10.5 screens at 360 px (home.spec) and it sits just under. Anything new there needs something shorter elsewhere. Text wraps a little wider on GitHub than in the sandbox: 10.48 here was 10.55 there and failed CI. Aim for 10.44 or less here.
 - **New rules at the end of `globals.css` can be missing in `next dev`.** Twice on 22 Dec the page rendered without them until the dev server was restarted with `.next/dev` removed. Check that before debugging the rule.
 
 - **Video bars and plots round the way you may not expect (VID-1, 26 Dec).** A `bar` with `format: count` rounds to a whole number, so give it the exact figure; a `percent` bar shows whole percents (36.8 shows as 37, so say "about thirty seven"); a `plot`'s `hot` takes index ranges, so `[[3,3]]` lights only the fourth bar and `[[0,3]]` lights four. Chips hold at most 32 characters and a `point` list at most nine items.

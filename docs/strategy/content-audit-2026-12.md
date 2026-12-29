@@ -33,7 +33,7 @@ The full teardown of nine competitors is in [competitor-teardown.md](competitor-
 | Notes tool, sign-up card | Spoke only of the tutor, resume and interview | A visitor never learned they could try this tool | Sign up, then open your first file, with what a free account includes |
 | Home | Notes tool not mentioned | A strong feature nobody could find | A short section: Stop rereading your notes. Test yourself. |
 | Home 01 | Start from where you are today | Says nothing about what you get | See which AI roles fit the work you do now |
-| Home 03 | A step-by-step roadmap for each of the 11 hottest AI roles of 2027 | Repeated the label above it | Random tutorials leave gaps. Each roadmap puts every topic in order. |
+| Home 03 | A step-by-step roadmap for each of the 11 hottest AI roles of 2027 | Repeated the label above it | Random tutorials leave gaps. A roadmap doesn't. |
 | Home, hero | Nothing about signing up | A doubt before the first tap | See your roles and first month without signing up. |
 | Home, questions | "What is Xplaind?" was sixth, folded away | First question of any new visitor and of AI answers | First. The five shown now go: what is it, can I do it, do I have time, what does it cost, will it work |
 | Projects | Guided projects | Generic | Build AI projects you can explain in an interview |
