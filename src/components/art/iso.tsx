@@ -202,6 +202,13 @@ export const Slide = ({ d = 0, from, time = 0.9, children }: { d?: number; from:
   const [x, y] = [at(from)[0] - OX, at(from)[1] - OY];
   return <g className="iso-slide" style={{ ...later(d), "--x": `${n(x)}px`, "--y": `${n(y)}px`, "--t": `${time}s` } as CSSProperties}>{children}</g>;
 };
+/** Something that walks to `to`, a step on the grid, and back while the job is open. */
+export const Pace = ({ d = 0, to, time = 1.1, children }: { d?: number; to: Pt; time?: number; children: ReactNode }) => {
+  const [x, y] = [at(to)[0] - OX, at(to)[1] - OY];
+  return <g className="iso-pace" style={{ ...later(d), "--x": `${n(x)}px`, "--y": `${n(y)}px`, "--t": `${time}s` } as CSSProperties}>{children}</g>;
+};
+/** Something that bobs while the job is open. */
+export const Bob = ({ d = 0, children }: { d?: number; children: ReactNode }) => <g className="iso-bob" style={later(d)}>{children}</g>;
 /** A solid that grows out of the floor: it slides up behind the front edges of its own foot. */
 export function Grow({ at: p, w, h, d = 0, children }: { at: Pt; w: number; h: number; d?: number; children: ReactNode }) {
   const id = useId();

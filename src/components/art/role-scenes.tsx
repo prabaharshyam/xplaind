@@ -5,7 +5,7 @@
 // All eleven share one floor, one light and the brand's colours. Sand is the person or the choice that matters; rose is trouble.
 // Decorative: the card and the question say everything in words, so the scene is aria-hidden.
 import type { ReactNode } from "react";
-import { at, Before, Block, Drop, Drum, Grow, INK, On, Packet, Person, Pop, Ripple, Shade, Slide, Stage, Tag, Win, Wire, Zone, type Material, type Pt } from "./iso";
+import { at, Before, Block, Bob, Drop, Drum, Grow, INK, later, On, Pace, Packet, Person, Pop, Ripple, Shade, Slide, Stage, Tag, Win, Wire, Zone, type Material, type Pt } from "./iso";
 
 const PAPER = "#fffdf8";
 const ROSE = "#e0777d";
@@ -125,7 +125,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
         const [cx, cy] = at([x + 0.2, -1.4, h]);
         return (
           <g key={word}>
-            <Before><Block at={p} w={1.9} h={h} as={i ? "white" : "sea"} /></Before>
+            <Before><Shade at={p} w={1.9} d={1.9} /><Bob d={i * 0.2}><Block at={p} w={1.9} h={h} as={i ? "white" : "sea"} shadow={false} /></Bob></Before>
             <Win><Shade at={p} w={1.9} d={1.9} /><Grow at={p} w={1.9} h={h} d={0.1 + i * 0.14}><Block at={p} w={1.9} h={h} as={i ? "white" : "teal"} shadow={false} /></Grow></Win>
             <Tag x={cx + [4, 40, 26][i]} y={cy - 34}>{`${word} ${pct}%`}</Tag>
           </g>
@@ -171,7 +171,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
       <Block at={[-0.6, 4.6, 0.9]} w={0.3} d={2.4} h={1.6} r={0.1} as="teal" shadow={false}>
         <On side="right" at={[-0.45, 4.6, 1.7]}><text textAnchor="middle" y="6" fontSize="16" fontWeight="600" fill={PAPER}>demo</text></On>
       </Block>
-      <Before><Person at={[0.7, 3.4, 0.9]} /></Before>
+      <Before><Pace to={[0, -1.7]}><Person at={[0.5, 3.6, 0.9]} /></Pace></Before>
       <Tag x={300} y={196}>one real job</Tag>
       <Win><Pop d={2.1}><Tag x={186} y={44} look="good">live</Tag></Pop></Win>
     </>
@@ -179,16 +179,18 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
   // Size is effort and coins are value. One idea gets the quarter.
   "ai-product-manager": (
     <>
-      <Block at={[-4.3, 0.2]} w={2.9} h={2.1} as="grey" />
+      <Shade at={[-4.3, 0.2]} w={2.9} d={2.9} />
+      <Bob><Block at={[-4.3, 0.2]} w={2.9} h={2.1} as="grey" shadow={false} /></Bob>
       {[0, 1, 2].map((i) => <Drum key={i} at={[-1.9, 0.9, i * 0.3]} w={1} h={0.3} as="sand" shadow={i === 0} />)}
       <Tag x={76} y={153}>share price</Tag>
       <Zone at={[-0.4, -4]} w={1.9} />
       {[0, 1, 2].map((i) => <Drum key={i} at={[1.6, -3.4, i * 0.3]} w={1} h={0.3} as="sand" shadow={i === 0} />)}
-      <Block at={[5, -3]} w={1.6} h={0.9} />
+      <Shade at={[5, -3]} w={1.6} d={1.6} />
+      <Bob d={0.35}><Block at={[5, -3]} w={1.6} h={0.9} shadow={false} /></Bob>
       <Tag x={336} y={206}>home bot</Tag>
       <Block at={[1.6, 3.4]} w={3.2} h={0.6} as="sea" />
       <Before>
-        <Block at={[-0.4, -4]} w={1.7} h={1.2} as="teal" />
+        <Bob d={0.18}><Block at={[-0.4, -4]} w={1.7} h={1.2} as="teal" shadow={false} /></Bob>
         <Zone at={[1.6, 3.4, 0.6]} w={2} />
         <Tag x={270} y={38}>tickets</Tag>
       </Before>
@@ -215,7 +217,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
       </Win>
       {[1, 5].map((y) => <Block key={y} at={[0, y]} w={2.5} h={0.35} as="sea" />)}
       <Wire to={[[0, 3.6], [0, 2.4]]} />
-      <Before><Agent at={[0, 1, 0.35]} /><Tag x={290} y={222} look="bad">no one checks</Tag></Before>
+      <Before><Pace to={[0, -2.9]} time={1.5}><Agent at={[0, 1, 0.35]} /></Pace><Tag x={290} y={222} look="bad">no one checks</Tag></Before>
       <Win>
         <Slide from={[0, 4]} time={0.9}><Agent at={[0, 1, 0.35]} /></Slide>
         <Slide d={1.3} from={[8, 0]} time={0.8}><Someone at={[4.1, -1.9]} /></Slide>
@@ -239,6 +241,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
       <Packet to={[[0, -1.7], [0, -3.6]]} time={1} on={MINT} />
       <Before>
         <Wire to={[[1.8, 0], [4.4, 0]]} look="bad" />
+        <Packet to={[[1.8, 0], [4.4, 0]]} on={ROSE} d={0.3} />
         <Tag x={310} y={210} look="bad">a guess</Tag>
       </Before>
       <Win>
@@ -264,11 +267,12 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
             </On>
           </Block>
           <Lamp at={[-1.6, y, 2.2]} on="#d5dad8" />
+          <Before><g className="iso-blink" style={later(i * 0.25)}><Lamp at={[-1.6, y, 2.2]} on={ROSE} /></g></Before>
           <Win><Pop d={0.45 + i * 0.4}><Lamp at={[-1.6, y, 2.2]} on="#3fae86" /></Pop></Win>
         </g>
       ))}
       <Before>
-        <Tool at={[0.6, 4.3, 0.3]} />
+        <Pace to={[0, -1]} time={0.8}><Tool at={[0.6, 4.3, 0.3]} /></Pace>
         <Tag x={250} y={222} look="bad">high risk</Tag>
       </Before>
       <Win>
@@ -283,7 +287,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
     <>
       <Block at={[0, 0]} w={9} d={9} h={0.35} r={0.6} />
       {FAR.map((p) => <Ball key={p.join()} at={[p[0], p[1], 0.35]} as="sea" />)}
-      <Before><Wall bad along={curve((t) => Math.sin(t * 13) * 0.75 + Math.sin(t * 5) * 0.3, 60)} /></Before>
+      <Before><Pace to={[0.4, 0.4]} time={0.7}><Wall bad along={curve((t) => Math.sin(t * 13) * 0.75 + Math.sin(t * 5) * 0.3, 60)} /></Pace></Before>
       <Win><Drop d={0.1}><Wall along={curve((t) => 0.55 - t * t * 0.9, 24)} /></Drop></Win>
       {NEAR.map((p) => <Ball key={p.join()} at={[p[0], p[1], 0.35]} as="sand" />)}
       <Before><Tag x={200} y={18} look="bad">learned by heart</Tag></Before>
@@ -371,6 +375,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
       <Packet to={[[-3.5, 0], [-1.7, 0]]} time={1.2} />
       <Tag x={126} y={210}>gateway</Tag>
       <Before>
+        <Packet to={[[0, -1.7], [0, -3.6]]} on={ROSE} time={1.2} />
         <Wire to={[[1.7, 0], [3.5, 0]]} look="idle" />
         <Block at={[5, 0]} w={2.4} h={1.5} />
         <Tag x={300} y={241}>model B</Tag>
@@ -411,14 +416,14 @@ function Tool({ at: [x, y, z = 0] }: { at: Pt }) {
 }
 
 /**
- * A role's scene. `done` is false on the role's page until the visitor makes the right call; `wrong` shakes it once. `live` keeps the packets
- * running, so it needs a pause button beside it.
+ * A role's scene. `done` is false on the role's page until the visitor makes the right call; `wrong` shakes it once. `live`
+ * lets it move, and it goes on moving, so it needs a pause button beside it.
  */
-export function RoleCover({ role, done = true, wrong = false, live = false, paused = false, className = "" }: { role: string; done?: boolean; wrong?: boolean; live?: boolean; paused?: boolean; className?: string }) {
+export function RoleCover({ role, done = true, wrong = false, live = false, className = "" }: { role: string; done?: boolean; wrong?: boolean; live?: boolean; className?: string }) {
   const scene = ROLE_SCENES[role];
   if (!scene) return null;
   return (
-    <div aria-hidden="true" data-scene="" data-done={done ? "" : undefined} data-wrong={wrong ? "" : undefined} data-live={live ? "" : undefined} data-paused={paused ? "" : undefined} className={`overflow-hidden ${className}`}>
+    <div aria-hidden="true" data-scene="" data-done={done ? "" : undefined} data-wrong={wrong ? "" : undefined} data-live={live ? "" : undefined} className={`overflow-hidden ${className}`}>
       <Stage>{scene}</Stage>
     </div>
   );

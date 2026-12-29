@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // HD-14: one decision from the job on every role's page. HD-13: the drawing beside it is finished by the right call.
 test("a wrong call gets a reason, the right one finishes the drawing and points to the lesson", async ({ page }) => {
@@ -20,18 +20,37 @@ test("a wrong call gets a reason, the right one finishes the drawing and points 
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test("the moving packets on a role's page can be paused", async ({ page }) => {
-  await page.goto("/roadmap/ai-engineer");
-  const job = page.getByRole("region", { name: "Try the job" });
-  const running = () => job.locator(".iso-run").first().evaluate((el) => getComputedStyle(el).animationPlayState);
-  expect(await running()).toBe("running");
-  await job.getByRole("button", { name: "Pause the animation" }).click();
-  expect(await running()).toBe("paused");
-  await expect(job.getByRole("button", { name: "Play the animation" })).toBeVisible();
-  // A scene with nothing running has nothing to pause.
+/** How many of the scenes' own animations are running now. */
+const moving = (page: Page) => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && (a as CSSAnimation).animationName?.startsWith("iso-")).length);
+
+test("every role's scene moves before anyone answers, and keeps moving after the right answer", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/paths");
+  const roles = await page.locator('main li a[href^="/roadmap/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+  expect(roles).toHaveLength(11);
+  for (const role of roles) {
+    await page.goto(role);
+    await expect.poll(() => moving(page), { message: role }).toBeGreaterThan(0);
+    await page.waitForTimeout(1500);
+    expect(await moving(page), role).toBeGreaterThan(0); // not one short move and then a still picture
+  }
+});
+
+test("the scene on a role's page can be paused and played", async ({ page }) => {
   await page.goto("/roadmap/ml-engineer");
-  await expect(page.getByRole("heading", { name: "Try the job" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Pause the animation" })).toBeHidden();
+  const job = page.getByRole("region", { name: "Try the job" });
+  await expect.poll(() => moving(page)).toBeGreaterThan(0);
+  await job.getByRole("button", { name: "Pause the animation" }).click();
+  await expect.poll(() => moving(page)).toBe(0);
+  await job.getByRole("button", { name: "Play the animation" }).click();
+  await expect.poll(() => moving(page)).toBeGreaterThan(0);
+});
+
+test("on a phone the scene comes before the role's long text", async ({ page }) => {
+  await page.goto("/roadmap/ai-engineer");
+  const scene = (await page.locator("[data-scene]").boundingBox())!;
+  const text = (await page.getByText(/Ends with an AI mock interview/).first().boundingBox())!;
+  expect(scene.y).toBeLessThan(text.y);
 });
 
 test("the right side of a role's page is filled on a wide screen", async ({ page }) => {
@@ -43,17 +62,32 @@ test("the right side of a role's page is filled on a wide screen", async ({ page
   expect(Math.abs(box.y - title.y)).toBeLessThan(80);
 });
 
-test("the role drawings finish themselves as they scroll in, and stand finished with reduced motion", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+test("on a phone the covers show, and each tells its story again and again while on screen", async ({ page }) => {
   await page.goto("/paths");
-  const last = page.locator("main li [data-scene]").last();
-  await expect(last).not.toHaveAttribute("data-done"); // waiting below the screen
-  await last.scrollIntoViewIfNeeded();
-  await expect(last).toHaveAttribute("data-done", "");
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
+  const scenes = page.locator("main li [data-scene]");
+  await expect(scenes).toHaveCount(11);
+  const one = scenes.nth(4);
+  await expect(one).not.toHaveAttribute("data-live"); // resting below the screen
+  await one.scrollIntoViewIfNeeded();
+  await expect(one).toBeVisible();
+  for (let round = 0; round < 2; round++) {
+    await expect(one).not.toHaveAttribute("data-done", { timeout: 9000 });
+    await expect(one).toHaveAttribute("data-done", "", { timeout: 4000 });
+  }
+  await page.getByRole("button", { name: "Pause animations" }).click();
+  await expect.poll(() => moving(page)).toBe(0);
   await expect(page.locator("main li [data-scene]:not([data-done])")).toHaveCount(0);
+});
+
+test("with reduced motion the covers stand finished until play is pressed", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/paths");
+  await page.locator("main li [data-scene]").first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  expect(await moving(page)).toBe(0);
+  await expect(page.locator("main li [data-scene]:not([data-done])")).toHaveCount(0);
+  await page.getByRole("button", { name: "Play animations" }).click();
+  await expect.poll(() => moving(page)).toBeGreaterThan(0);
 });
 
 test("someone unsure can choose by the work they do today", async ({ page }) => {

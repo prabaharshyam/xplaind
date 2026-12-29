@@ -39,6 +39,7 @@ export default function PathsPage() {
         lead={<p>Eleven roadmaps for the hottest AI roles of 2027, step by step. Every topic has a short lesson, the best course and a quick check.</p>}
       />
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
+        <RolePlay />
         {/* UX-28: role cards in the app's one card style: art kept but lower, the facts as one line, and progress
             once the learner has started the role. */}
         <ul data-no-motion="" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -50,8 +51,8 @@ export default function PathsPage() {
                   href={roadmapHref(p.id)}
                   className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 transition-[box-shadow,transform,background-color] duration-100 hover:ring-zinc-900/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] active:bg-zinc-50 motion-reduce:transition-none dark:bg-zinc-900 dark:active:bg-white/5 dark:ring-white/10 dark:hover:ring-white/25"
                 >
-                  {/* HD-13: a 3D scene of the role's work. UX-10 leaves it out on phones, where eleven of them pushed the list down. */}
-                  <RoleCover role={p.id} className="max-sm:hidden" />
+                  {/* HD-13: a 3D scene of the role's work, on phones too (owner, 2026-12-30, in place of UX-10 for this page). */}
+                  <RoleCover role={p.id} />
                   <div className="flex flex-1 flex-col p-5">
                     <div className="flex items-start justify-between gap-3">
                       <h2 className="text-lg leading-snug font-semibold group-hover:underline">{p.name}</h2>
@@ -88,7 +89,6 @@ export default function PathsPage() {
             </ul>
           </li>
         </ul>
-        <RolePlay />
       </div>
     </main>
   );

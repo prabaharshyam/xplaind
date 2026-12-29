@@ -212,7 +212,7 @@ export function RoadmapView({
   };
 
   // UX-28: one compact header: title and meta, then the progress ring and the main button (above the fold on a phone),
-  // then the longer text. HD-14: from 1024 px "Try the job" fills the right side; below that it follows the text.
+  // then the longer text. HD-14: from 1024 px "Try the job" fills the right side; on a phone it comes right after the button, so the first screens are not all text.
   const header = (
     <header className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto_1fr]">
       <div className="min-w-0">{head}</div>
@@ -224,8 +224,8 @@ export function RoadmapView({
           {!locked && <DownloadChecklist model={model} expert={expert} />}
         </RoadmapStart>
       </div>
-      {body && <div className="min-w-0">{body}</div>}
       {aside && <div className="min-w-0 max-lg:mt-2 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-1">{aside}</div>}
+      {body && <div className="min-w-0">{body}</div>}
     </header>
   );
 

@@ -1699,7 +1699,8 @@ The owner turned down the flat drawings ("i dont think this design goes well wit
 - **Isometric SVG, not WebGL.** The reference itself uses SVG. It is sharp at any size, needs no 3D library, works with JavaScript off and does not cost a cheap phone eleven canvases. Our kit (`iso.tsx`) is our own; no code or artwork was copied.
 - **One world, not eleven colours.** Same floor, light and materials in every scene; the objects tell the roles apart. This replaces "more colour than the topic hues" below.
 - **The teal block is always the AI,** sand is the person or the choice, rose is trouble, so a visitor learns the picture language after one card.
-- **Cards rest, the role page keeps moving.** Eleven endless loops would tire the eye; one with a pause button feels alive.
+- **Every scene keeps moving while it is on screen** (30 Dec). The first cut let the covers rest after three seconds, five role pages did not move until the visitor answered, and phones had no covers on /paths. The owner, on his phone, saw only text and still pictures. The page now has a pause button, and the browser tests fail if a scene stops.
+- **Phones show the covers on /paths** (30 Dec, owner). The list gets longer (UX-10 left them out for that reason), but without them the page was only text.
 
 ## 2026-12-29: Role drawings and Try the job (HD-13, HD-14)
 
