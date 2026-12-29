@@ -17,15 +17,15 @@ export function TryJob({ role, job, lesson }: { role: string; job: JobTry; lesso
   const answer = picked === null ? null : job.options[picked];
   return (
     <section aria-labelledby="try-job-h" className="nb-card overflow-hidden rounded-2xl bg-white max-lg:max-w-xl max-sm:mr-2 lg:mr-2 dark:bg-zinc-900">
-      <div className="relative">
+      <div className="iso-player relative">
         {/* The key replays the scene for every answer. */}
         <RoleCover key={picked} role={role} done={answer?.right ?? false} wrong={answer ? !answer.right : false} live paused={paused} />
-        {/* The packets keep moving, so they can be stopped (WCAG 2.2.2). */}
+        {/* The packets keep moving, so they can be stopped (WCAG 2.2.2). Shown only while a scene has some. */}
         <button
           type="button"
           onClick={() => setPaused(!paused)}
           aria-label={paused ? "Play the animation" : "Pause the animation"}
-          className="absolute bottom-0 left-0 grid size-11 place-items-center rounded-full text-zinc-700 hover:text-brand-700 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand-700 motion-reduce:hidden dark:text-zinc-300 dark:hover:text-brand-300"
+          className="iso-pause absolute bottom-0 left-0 size-11 place-items-center rounded-full text-zinc-700 hover:text-brand-700 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand-700 motion-reduce:hidden dark:text-zinc-300 dark:hover:text-brand-300"
         >
           <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 fill-current">{paused ? <path d="M4 2.5v11l9-5.5z" /> : <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />}</svg>
         </button>

@@ -28,6 +28,10 @@ test("the moving packets on a role's page can be paused", async ({ page }) => {
   await job.getByRole("button", { name: "Pause the animation" }).click();
   expect(await running()).toBe("paused");
   await expect(job.getByRole("button", { name: "Play the animation" })).toBeVisible();
+  // A scene with nothing running has nothing to pause.
+  await page.goto("/roadmap/ml-engineer");
+  await expect(page.getByRole("heading", { name: "Try the job" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause the animation" })).toBeHidden();
 });
 
 test("the right side of a role's page is filled on a wide screen", async ({ page }) => {

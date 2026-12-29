@@ -47,10 +47,10 @@ const tip = ([a, c, b]: [Pt, Pt, Pt]) => ({ in: mid(a, c), at: mid(mid(a, c), mi
 const ring = (c: [Pt, Pt, Pt][]) => c.map(([a, k, b], i) => `${i ? "L" : "M"}${s(a)}Q${s(k)} ${s(b)}`).join("") + "Z";
 
 /** A soft shadow on the floor under a solid. */
-const Shade = ({ at: p, w, d }: { at: Pt; w: number; d: number }) => {
+export const Shade = ({ at: p, w, d }: { at: Pt; w: number; d: number }) => {
   const [x, y] = at([p[0] + 0.25, p[1] + 0.25, p[2]]);
   const span = (w + d) * COS * U;
-  return <ellipse fill="url(#iso-shade)" cx={x} cy={n(y + 4)} rx={n(Math.min(span * 0.78, span / 2 + 32))} ry={n(Math.min(span * 0.45, span * 0.29 + 18))} />;
+  return <ellipse fill="var(--iso-shadow)" cx={x} cy={n(y + 4)} rx={n(Math.min(span * 0.78, span / 2 + 32))} ry={n(Math.min(span * 0.45, span * 0.29 + 18))} />;
 };
 
 /** A block with rounded edges, lit from the upper left. `at` is the middle of its foot. */
@@ -117,7 +117,7 @@ export function Person({ at: p, as = "sand", tall = 1 }: { at: Pt; as?: Material
   const [w, h] = [9 * tall, 25 * tall];
   return (
     <g>
-      <ellipse fill="url(#iso-shade)" cx={x + 3} cy={y + 1} rx={n(w * 2.2)} ry={n(w * 1.1)} />
+      <ellipse fill="var(--iso-shadow)" cx={x + 3} cy={y + 1} rx={n(w * 2.2)} ry={n(w * 1.1)} />
       <linearGradient id={id}>
         <stop offset="0" stopColor={left} />
         <stop offset=".35" stopColor={top} />
@@ -239,25 +239,26 @@ export const Before = ({ children }: { children: ReactNode }) => <g className="i
 
 /** The room every scene stands in: a mist floor with grid paper that fades out at the edges. */
 export function Stage({ children }: { children: ReactNode }) {
-  // The ids are the same in every scene on purpose: what they name is the same too.
+  // Ids of its own: a browser drops a paint whose definition sits in a hidden scene.
+  const id = useId();
   return (
-    <svg viewBox="0 0 400 260" className="iso block h-auto w-full font-mono">
+    <svg viewBox="0 0 400 260" className="iso block h-auto w-full font-mono" style={{ "--iso-shadow": `url(#${id}s)` } as CSSProperties}>
       <defs>
-        <pattern id="iso-grid" width={U} height={U} patternUnits="userSpaceOnUse" patternTransform={`matrix(${COS} .5 -${COS} .5 ${OX} ${OY})`}>
+        <pattern id={`${id}g`} width={U} height={U} patternUnits="userSpaceOnUse" patternTransform={`matrix(${COS} .5 -${COS} .5 ${OX} ${OY})`}>
           <path d={`M0 0H${U}M0 0V${U}`} className="iso-grid" />
         </pattern>
-        <radialGradient id="iso-fade" cx=".5" cy=".52" r=".56">
+        <radialGradient id={`${id}f`} cx=".5" cy=".52" r=".56">
           <stop offset=".35" className="iso-fade" stopOpacity="0" />
           <stop offset="1" className="iso-fade" />
         </radialGradient>
-        <radialGradient id="iso-shade">
+        <radialGradient id={`${id}s`}>
           <stop offset=".3" className="iso-shade" stopOpacity=".3" />
           <stop offset=".65" className="iso-shade" stopOpacity=".12" />
           <stop offset="1" className="iso-shade" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="400" height="260" fill="url(#iso-grid)" />
-      <rect width="400" height="260" fill="url(#iso-fade)" />
+      <rect width="400" height="260" fill={`url(#${id}g)`} />
+      <rect width="400" height="260" fill={`url(#${id}f)`} />
       {children}
     </svg>
   );

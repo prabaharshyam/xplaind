@@ -5,7 +5,7 @@
 // All eleven share one floor, one light and the brand's colours. Sand is the person or the choice that matters; rose is trouble.
 // Decorative: the card and the question say everything in words, so the scene is aria-hidden.
 import type { ReactNode } from "react";
-import { at, Before, Block, Drop, Drum, Grow, INK, On, Packet, Person, Pop, Ripple, Slide, Stage, Tag, Win, Wire, Zone, type Material, type Pt } from "./iso";
+import { at, Before, Block, Drop, Drum, Grow, INK, On, Packet, Person, Pop, Ripple, Shade, Slide, Stage, Tag, Win, Wire, Zone, type Material, type Pt } from "./iso";
 
 const PAPER = "#fffdf8";
 const ROSE = "#e0777d";
@@ -59,7 +59,7 @@ const Ball = ({ at: p, as }: { at: Pt; as: "sea" | "sand" }) => {
   const [x, y] = at(p);
   return (
     <g>
-      <ellipse fill="url(#iso-shade)" cx={x + 2} cy={y + 1} rx="12" ry="7" />
+      <ellipse fill="var(--iso-shadow)" cx={x + 2} cy={y + 1} rx="12" ry="7" />
       <circle cx={x} cy={y - 6} r="6.5" fill={as === "sea" ? "#7fd1c7" : "#eebf72"} stroke={INK} strokeWidth="1.5" />
       <path d={`M${x - 3.2} ${y - 7}a4 4 0 0 1 3 -3`} fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
     </g>
@@ -120,13 +120,13 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
   "genai-engineer": (
     <>
       {([["friday", 62, -3.6], ["monday", 21, -0.4], ["tuesday", 9, 2.8]] as const).map(([word, pct, x], i) => {
-        const h = pct * 0.032;
-        const p: Pt = [x, -1.6];
-        const [cx, cy] = at([x, -1.6, h]);
+        const h = pct * 0.03;
+        const p: Pt = [x + 0.2, -1.4];
+        const [cx, cy] = at([x + 0.2, -1.4, h]);
         return (
           <g key={word}>
             <Before><Block at={p} w={1.9} h={h} as={i ? "white" : "sea"} /></Before>
-            <Win><Grow at={p} w={1.9} h={h} d={0.1 + i * 0.14}><Block at={p} w={1.9} h={h} as={i ? "white" : "teal"} /></Grow></Win>
+            <Win><Shade at={p} w={1.9} d={1.9} /><Grow at={p} w={1.9} h={h} d={0.1 + i * 0.14}><Block at={p} w={1.9} h={h} as={i ? "white" : "teal"} shadow={false} /></Grow></Win>
             <Tag x={cx + [4, 40, 26][i]} y={cy - 34}>{`${word} ${pct}%`}</Tag>
           </g>
         );
@@ -164,6 +164,7 @@ export const ROLE_SCENES: Record<string, ReactNode> = {
         return i === 0 || i === 4 ? <g key={y}>{plank}</g> : <Win key={y}><Drop d={0.1 + (4 - i) * 0.18}>{plank}</Drop></Win>;
       })}
       <Win>
+        {[2.3, 3.1].map((d) => <Packet key={d} to={[[0, 2.6, 0.95], [0, -3, 0.95]]} d={d} on={MINT} time={1.6} />)}
         <Slide d={1} from={[0, 4.6]} time={1.1}><Person at={[0.1, -2.6, 0.9]} /></Slide>
       </Win>
       <Block at={[0, 4.6]} w={3.6} d={3.6} h={0.9} />
