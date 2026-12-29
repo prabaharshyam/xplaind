@@ -1,4 +1,4 @@
-// PAY-22, PAY-32: the standing offer on the home page, straight after the hero. Plain HTML, the same for everyone who pays
+// PAY-22, PAY-32, PAY-33: the standing offer on the home page, straight after the hero. Plain HTML, the same for everyone who pays
 // in rupees; it has no timer because the offer has no end date (offer.ts).
 import Link from "next/link";
 import { offerPerDay } from "@/components/billing/holiday-offer";
@@ -32,7 +32,10 @@ export function HomeOffer() {
                     href={`/pricing?buy=${id}`}
                     className="group flex h-full flex-col rounded-3xl bg-white p-4 text-brand-950 transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-950 active:scale-[0.99] md:p-6"
                   >
-                    <span className="font-semibold">{p.months} months</span>
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{p.months} months</span>
+                      <span className="rounded-full bg-brand-950 px-3 py-1 text-base leading-6 font-bold whitespace-nowrap text-brass-300 tabular-nums">{OFFER.percentOff[id]}% off</span>
+                    </span>
                     <s className="mt-3 text-base text-brand-900">
                       <span className="sr-only">Full price </span>
                       {money(p.paise, "INR")}
