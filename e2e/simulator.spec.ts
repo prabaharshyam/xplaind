@@ -75,7 +75,9 @@ test("each role has its own interview page", async ({ page }) => {
     "href",
     "/interview/simulator?path=forward-deployed-engineer",
   );
-  expect(await page.locator('script[type="application/ld+json"]').count()).toBe(1);
+  // The questions, and (CR-2) the breadcrumb the page shows.
+  const types = await page.locator('script[type="application/ld+json"]').evaluateAll((els) => els.map((e) => JSON.parse(e.textContent!)["@type"]));
+  expect(types.sort()).toEqual(["BreadcrumbList", "FAQPage"]);
   expect((await wcag(page)).violations).toEqual([]);
 });
 
