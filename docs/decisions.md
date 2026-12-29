@@ -1691,3 +1691,7 @@ The owner asked for the percentage off, highlighted, on both cards in the home o
 
 - **12 months says 57%, not 58%.** ₹2,027 is 57.7% off ₹4,788; it is rounded down so the saving is never less than the page says, and it matches the pricing page and the payment window (PAY-32).
 - **Dark teal with brass text,** because the band behind the cards is already brass and a brass badge on white would be hard to read.
+
+## 2026-12-29: The resume page headline (CR-1)
+
+The owner took the content audit's suggestion: "Get your resume shortlisted for AI jobs" (PS-5) became "Find what to fix in your resume before you apply". The old line promised a result nobody can promise; the new one says what the review does. Only the headline changed.
