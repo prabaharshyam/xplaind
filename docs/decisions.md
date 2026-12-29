@@ -1684,3 +1684,10 @@ The owner asked for the whole site's copy to be audited, rewritten and put in pl
 - **One line in the founder's letter changed:** "Most of it is free to learn" became "The basics are free to learn", because 74 of 420 lessons are free. The letter is his, so he should read it.
 - **Long lesson and question titles are still cut at 60 characters** (SE-8). Cutting them at the colon would drop the words people search for.
 - **FAQ data stays but earns no rich result:** Google stopped showing those in May 2026. The visible questions are for people and AI answers.
+
+## 2026-12-29: The percentage on each offer card (PAY-33)
+
+The owner asked for the percentage off, highlighted, on both cards in the home offer.
+
+- **12 months says 57%, not 58%.** ₹2,027 is 57.7% off ₹4,788; it is rounded down so the saving is never less than the page says, and it matches the pricing page and the payment window (PAY-32).
+- **Dark teal with brass text,** because the band behind the cards is already brass and a brass badge on white would be hard to read.

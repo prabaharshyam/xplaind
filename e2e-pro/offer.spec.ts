@@ -38,6 +38,8 @@ test("the home page shows the offer, and each price opens its payment window", a
   const band = page.getByRole("region", { name: "A year of Pro for ₹2,027" });
   await band.scrollIntoViewIfNeeded();
   await expect(band.getByText("₹1,747", { exact: true })).toBeVisible();
+  await expect(band.getByText("27% off", { exact: true })).toBeVisible();
+  await expect(band.getByText("57% off", { exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect((await new AxeBuilder({ page }).include("[aria-labelledby=offer-heading]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
   if (process.env.SHOTS) await band.screenshot({ path: `test-results/shots/home-offer-${page.viewportSize()!.width}.png` });
