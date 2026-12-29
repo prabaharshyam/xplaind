@@ -167,6 +167,7 @@ export function RoadmapView({
   split,
   head,
   body,
+  aside,
 }: {
   model: RoadmapModel;
   /** RD-3: the expert track, for the PDF checklist only. */
@@ -179,6 +180,8 @@ export function RoadmapView({
   /** UX-28: the page header's title block and its text, rendered on the server; the actions go between them. */
   head?: ReactNode;
   body?: ReactNode;
+  /** HD-14: what sits to the right of the header on wide screens. */
+  aside?: ReactNode;
 }) {
   const progress = useProgress();
   const { result } = useAttempt();
@@ -208,12 +211,12 @@ export function RoadmapView({
     return true;
   };
 
-  // UX-28: one compact header. Title and meta on the left, the progress ring and the main button on the right
-  // (straight under the title on a phone, so it is above the fold), and the longer text below.
+  // UX-28: one compact header: title and meta, then the progress ring and the main button (above the fold on a phone),
+  // then the longer text. HD-14: from 1024 px "Try the job" fills the right side; on a phone it comes right after the button, so the first screens are not all text.
   const header = (
-    <header className="grid gap-x-10 gap-y-5 md:grid-cols-[minmax(0,1fr)_auto]">
+    <header className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_auto_1fr]">
       <div className="min-w-0">{head}</div>
-      <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:pt-1">
+      <div>
         <RoadmapStart
           lessons={lessons.map((l) => ({ id: l.id, title: l.title }))}
           ids={ids}
@@ -221,7 +224,8 @@ export function RoadmapView({
           {!locked && <DownloadChecklist model={model} expert={expert} />}
         </RoadmapStart>
       </div>
-      {body && <div className="min-w-0 md:col-start-1">{body}</div>}
+      {aside && <div className="min-w-0 max-lg:mt-2 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-1">{aside}</div>}
+      {body && <div className="min-w-0">{body}</div>}
     </header>
   );
 

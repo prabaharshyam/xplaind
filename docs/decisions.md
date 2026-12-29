@@ -1695,3 +1695,24 @@ The owner asked for the percentage off, highlighted, on both cards in the home o
 ## 2026-12-29: The resume page headline (CR-1)
 
 The owner took the content audit's suggestion: "Get your resume shortlisted for AI jobs" (PS-5) became "Find what to fix in your resume before you apply". The old line promised a result nobody can promise; the new one says what the review does. Only the headline changed.
+
+## 2026-12-29: Role scenes in 3D (HD-13 and HD-14, second version)
+
+The owner turned down the flat drawings ("i dont think this design goes well with our app's standard") and asked for 3D animation like designed-to-scale.vercel.app, relevant to each role, in our branding and premium.
+
+- **Isometric SVG, not WebGL.** The reference itself uses SVG. It is sharp at any size, needs no 3D library, works with JavaScript off and does not cost a cheap phone eleven canvases. Our kit (`iso.tsx`) is our own; no code or artwork was copied.
+- **One world, not eleven colours.** Same floor, light and materials in every scene; the objects tell the roles apart. This replaces "more colour than the topic hues" below.
+- **The teal block is always the AI,** sand is the person or the choice, rose is trouble, so a visitor learns the picture language after one card.
+- **Every scene keeps moving while it is on screen** (30 Dec). The first cut let the covers rest after three seconds, some role pages did not visibly move until the visitor answered, and phones had no covers on /paths. The owner saw only text and still pictures. The page now has a pause button, and the browser tests fail if a scene stops.
+- **Phones show the covers on /paths** (30 Dec, owner). The list gets longer (UX-10 left them out for that reason), but without them the page was only text.
+
+## 2026-12-29: Role drawings and Try the job (HD-13, HD-14)
+
+The owner found the covers on /paths boring and the right side of a role's page empty, and asked for "something interesting".
+
+- **Draw the work, not the topic.** The old covers were five small icons each, so all eleven looked alike and said nothing about the job. Each new one shows a moment from that job, readable without the title.
+- **One drawing, two uses.** On /paths it is finished. On the role's page it starts unfinished and the visitor finishes it by making the call. That fills the empty side with a taste of the job rather than decoration.
+- **More colour than the topic hues.** BR-10 muted the topic art so it sits quietly beside the teal; the muted tints were the boring part. Role drawings now have a full colour each, with the notebook's ink lines and white plates holding them together. The teal is still the only colour for buttons and links.
+- **Drawn in code.** No picture files, no new package and nothing to host.
+- **The main button moved** from the right of the title to under it, so the card can use the whole right side. It is still on the first screen.
+- **Phones keep the /paths cards without pictures** (UX-10, UX-12). The question does show on phones, after the header text, because it is content.
