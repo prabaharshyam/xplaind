@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Shows a role's drawing finished or not. The finishing parts play as they appear (globals.css, .rs-win). */
+/** Shows a role's drawing finished or not. The finishing parts play as they appear (globals.css, .iso-win). */
 const finish = (scene: Element, done: boolean) => scene.toggleAttribute("data-done", done);
 
 /**

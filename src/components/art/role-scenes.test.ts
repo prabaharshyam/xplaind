@@ -1,7 +1,9 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getPaths } from "@/lib/content";
 import { JobTry } from "@/lib/content/schema";
-import { ROLE_SCENES } from "./role-scenes";
+import { ROLE_SCENES, RoleCover } from "./role-scenes";
 
 describe("role drawings (HD-13) and Try the job (HD-14)", () => {
   it("every roadmap has its own drawing and its own question, taught by a lesson on that roadmap", () => {
@@ -12,9 +14,13 @@ describe("role drawings (HD-13) and Try the job (HD-14)", () => {
     }
   });
 
-  it("every drawing stands on its own colour", () => {
-    const grounds = Object.values(ROLE_SCENES).map((s) => s.ground);
-    expect(new Set(grounds).size).toBe(grounds.length);
+  it("every scene has an unfinished and a finished state that differ", () => {
+    for (const role of Object.keys(ROLE_SCENES)) {
+      const html = renderToStaticMarkup(createElement(RoleCover, { role }));
+      expect(html, role).toContain('class="iso-win"');
+      expect(html, role).toContain('class="iso-before"');
+      expect(html, role).not.toContain("NaN");
+    }
   });
 
   it("a question has exactly one right answer", () => {

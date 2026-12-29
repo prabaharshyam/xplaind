@@ -1692,6 +1692,15 @@ The owner asked for the percentage off, highlighted, on both cards in the home o
 - **12 months says 57%, not 58%.** ₹2,027 is 57.7% off ₹4,788; it is rounded down so the saving is never less than the page says, and it matches the pricing page and the payment window (PAY-32).
 - **Dark teal with brass text,** because the band behind the cards is already brass and a brass badge on white would be hard to read.
 
+## 2026-12-29: Role scenes in 3D (HD-13 and HD-14, second version)
+
+The owner turned down the flat drawings ("i dont think this design goes well with our app's standard") and asked for 3D animation like designed-to-scale.vercel.app, relevant to each role, in our branding and premium.
+
+- **Isometric SVG, not WebGL.** The reference itself uses SVG. It is sharp at any size, needs no 3D library, works with JavaScript off and does not cost a cheap phone eleven canvases. Our kit (`iso.tsx`) is our own; no code or artwork was copied.
+- **One world, not eleven colours.** Same floor, light and materials in every scene; the objects tell the roles apart. This replaces "more colour than the topic hues" below.
+- **The teal block is always the AI,** sand is the person or the choice, rose is trouble, so a visitor learns the picture language after one card.
+- **Cards rest, the role page keeps moving.** Eleven endless loops would tire the eye; one with a pause button feels alive.
+
 ## 2026-12-29: Role drawings and Try the job (HD-13, HD-14)
 
 The owner found the covers on /paths boring and the right side of a role's page empty, and asked for "something interesting".

@@ -50,7 +50,7 @@ export default function PathsPage() {
                   href={roadmapHref(p.id)}
                   className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 transition-[box-shadow,transform,background-color] duration-100 hover:ring-zinc-900/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] active:bg-zinc-50 motion-reduce:transition-none dark:bg-zinc-900 dark:active:bg-white/5 dark:ring-white/10 dark:hover:ring-white/25"
                 >
-                  {/* HD-13: a drawing of the role's work. UX-10 leaves it out on phones, where eleven of them pushed the list down. */}
+                  {/* HD-13: a 3D scene of the role's work. UX-10 leaves it out on phones, where eleven of them pushed the list down. */}
                   <RoleCover role={p.id} className="max-sm:hidden" />
                   <div className="flex flex-1 flex-col p-5">
                     <div className="flex items-start justify-between gap-3">

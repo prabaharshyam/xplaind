@@ -20,6 +20,16 @@ test("a wrong call gets a reason, the right one finishes the drawing and points 
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
+test("the moving packets on a role's page can be paused", async ({ page }) => {
+  await page.goto("/roadmap/ai-engineer");
+  const job = page.getByRole("region", { name: "Try the job" });
+  const running = () => job.locator(".iso-run").first().evaluate((el) => getComputedStyle(el).animationPlayState);
+  expect(await running()).toBe("running");
+  await job.getByRole("button", { name: "Pause the animation" }).click();
+  expect(await running()).toBe("paused");
+  await expect(job.getByRole("button", { name: "Play the animation" })).toBeVisible();
+});
+
 test("the right side of a role's page is filled on a wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/roadmap/ai-engineer");
