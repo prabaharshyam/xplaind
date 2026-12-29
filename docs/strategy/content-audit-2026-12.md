@@ -40,6 +40,7 @@ The full teardown of nine competitors is in [competitor-teardown.md](competitor-
 | Practice cards | Practice | Generic | Practise until you can say the answer out loud |
 | Prep plan | Interview prep | Generic | Your interview prep, day by day |
 | Projects, search title | Build a Portfolio That Gets Hired | Promises a result | Build a Portfolio, Step by Step |
+| Resume review | Get your resume shortlisted for AI jobs | Promises a result (PS-5) | Find what to fix in your resume before you apply (changed later the same day, on the owner's word) |
 | About, founder letter | Most of it is free to learn | 74 of 420 lessons are free | The basics are free to learn |
 | Search data and llms.txt | "Built in India", "to help India learn AI faster", salaries in India only | The site is for learners everywhere (GL-1) | Says so; salaries in the US, the UK and India |
 
@@ -99,6 +100,6 @@ Titles of long lessons and interview questions are still shortened: the full wor
 1. **Move the pass offer** on the home page below "Every lesson, the way you would explain it to a friend". It follows the hero today by the owner's decision (PAY-22).
 2. **Ask early learners** for a photo, a company name and one dated result. Nothing else would add as much trust.
 3. **SoftwareApplication data:** Google shows a rich result only with real ratings or reviews. Add it once there are some.
-4. **Resume page title** "Get your resume shortlisted for AI jobs" (PS-5, the owner's words) reads as a promise. Suggested: "Find what to fix in your resume before you apply".
+4. **"Shortlisted" elsewhere:** the resume page's search title ("Get Shortlisted") and its line in the menu ("Fixes that get you shortlisted") still promise a result. The page headline was changed on 29 Dec.
 5. **India's market figures** on the home page speak to one country. Show world figures to visitors elsewhere, once sourced.
 6. **Test one change at a time** and judge by signed-up visitors, not clicks.
