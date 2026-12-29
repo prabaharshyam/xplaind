@@ -145,6 +145,18 @@ test("an expert lesson says Expert in its header and meets WCAG 2.1 AA (EX-1)", 
   expect(await overflow(page)).toBe(false);
 });
 
+test("expert lessons show their own videos and books (EX-15, BK-5)", async ({ page }) => {
+  for (const [id, video, book] of [
+    ["when-more-agents-help", "Should You Build Single Agents or Multi Agent Systems?", "Designing Multi-Agent Systems"],
+    ["legacy-system-integration", "Strangler Pattern: The Migration Strategy Every Senior Developer Should Know", "Enterprise Integration Patterns"],
+    ["differential-privacy-in-depth", "Differential Privacy - Simply Explained", "Hands-On Differential Privacy"],
+  ]) {
+    await page.goto(`/stop/${id}`);
+    await expect(page.getByText(video).first()).toBeAttached();
+    await expect(page.locator("#books").getByText(book).first()).toBeAttached();
+  }
+});
+
 test("the AI Engineer expert track adds its own two modules after the six shared ones (EX-10)", async ({ page }) => {
   await page.goto("/roadmap/ai-engineer");
   const track = page.getByRole("region", { name: "Expert track" });

@@ -135,5 +135,7 @@ describe("the real content/ folder", () => {
     const errors = validateBundle(bundle, { today: todayInIST() }).filter((i) => i.severity === "error");
     expect(errors).toEqual([]);
     expect(bundle.levels).toHaveLength(9);
+    const bare = bundle.stops.filter((s) => s.data.tier === "expert" && (!s.data.videos.length || !s.data.books.length));
+    expect(bare.map((s) => s.data.id), "EX-15: every expert lesson names a video and a book").toEqual([]);
   });
 });

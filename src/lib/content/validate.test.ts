@@ -48,6 +48,8 @@ describe("broken bundles fail", () => {
     }, /has no explain_in_interview/],
     ["a translation has a different number of flashcards (LT-1)", (b) => b.translations.push(entry("translations/ta/stop-one.mdx", { id: "stop-one", lang: "ta", title: "T", outcome: "O", answer: "A", why_it_matters: "W", flashcards: [{ q: "Q", a: "A" }, { q: "Q2", a: "A2" }, { q: "Q3", a: "A3" }, { q: "Q4", a: "A4" }, { q: "Q5", a: "A5" }, { q: "Q6", a: "A6" }, { q: "Q7", a: "A7" }, { q: "Q8", a: "A8" }, { q: "Q9", a: "A9" }, { q: "Q10", a: "A10" }], exercise: b.stops[0].data.exercise, ask: [], translated_on: "2026-11-14", body: b.stops[0].data.body })), /flashcards; the English lesson has/],
     ["a stop's more list repeats its primary resource", (b) => (b.stops[0].data.more = ["res-one"]), /must all be different/],
+    ["a stop picks a book that does not exist (BK-5)", (b) => (b.stops[0].data.books = ["nope"]), /book "nope" does not exist/],
+    ["a stop picks the same book twice (BK-5)", (b) => (b.stops[0].data.books = ["book-1", "book-1"]), /books must all be different/],
     ["a certification's prep resource does not exist", (b) => (b.certifications[0].data.prep = ["nope"]), /prep resource "nope" does not exist/],
     ["a certification names a path that does not exist", (b) => (b.certifications[0].data.paths = ["nope"]), /path "nope" does not exist/],
     ["a blog post links a lesson that does not exist", (b) => (b.blog[0].data.related_lessons = ["nope"]), /related lesson "nope" does not exist/],

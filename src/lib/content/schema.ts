@@ -189,6 +189,8 @@ export const StopFrontmatter = z
     more: z.array(Slug).max(6).default([]),
     /** YouTube video lessons on this topic, shown first in the Watch & learn panel. */
     videos: z.array(Slug).max(3).default([]),
+    /** BK-5: the books that fit this lesson best, best first. Left out, the lesson shows its theme's best books (BK-4). */
+    books: z.array(Slug).max(2).default([]),
     check: z.discriminatedUnion("type", [McqCheck, ProjectCheck]),
     /**
      * "explainer": our own lesson text with the EXPLAINER_SECTIONS. "brief": a short
