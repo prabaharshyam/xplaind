@@ -64,7 +64,19 @@ No search-volume tool was available, so these come from the page's purpose and f
 
 ## Search health, before and after
 
-_The after-crawl is still running; its numbers go here._
+| Check, over 2,159 addresses | Before | After |
+| --- | --- | --- |
+| Pages with no heading in the server's HTML | 1 | 0 |
+| Pages that share a title with another page | 240 | 0 |
+| Descriptions cut off mid-sentence | 2,013 | 1,052 |
+| Descriptions over 160 characters | 1 | 0 |
+| Titles shortened with "…" | 598 | 622 |
+| Pages with breadcrumb data | 420 | 2,039 |
+| Pages with no structured data | 1,688 | 90 |
+| Pages under 150 words | 34 | 33 |
+| Broken addresses, missing canonicals, images without alt text | 0 | 0 |
+
+Shortened titles went up by 24 because translated titles now name their language. Most descriptions still cut are lessons and questions whose first sentence is longer than the limit.
 
 Titles of long lessons and interview questions are still shortened: the full words stay in the page heading, and search engines shorten them anyway.
 
