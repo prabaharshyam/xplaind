@@ -41,7 +41,7 @@ export function AdConsent({ networks }: { networks: string }) {
       className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-50 rounded-3xl bg-white p-4 text-zinc-900 shadow-xl ring-1 ring-zinc-300 sm:right-auto sm:left-4 sm:w-96 dark:bg-zinc-900 dark:text-white dark:ring-zinc-700 print:hidden"
     >
       <p className="text-sm leading-6">
-        May {networks} use cookies here to measure our ads and show you Xplaind again? The site works the same either way. Under 18? Please choose No thanks.{" "}
+        May {networks} use cookies to measure our ads and show you Xplaind again? Under 18? Please choose No thanks.{" "}
         <Link href="/privacy#cookies" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
           Privacy
         </Link>

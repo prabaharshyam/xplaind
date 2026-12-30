@@ -25,7 +25,7 @@ test("the button follows down the page on a phone and steps aside at the end", a
   await page.locator("#next-h").scrollIntoViewIfNeeded();
   await expect(bar).toHaveCount(0);
   // The full answer, which search engines are given, is on the page too.
-  await expect(page.locator("details").first()).toContainText("Testing AI is one of the fastest-growing needs");
+  await expect(page.locator("main details").first()).toContainText("Testing AI is one of the fastest-growing needs");
 });
 
 test("an ad click skips the loading screen", async ({ page }) => {

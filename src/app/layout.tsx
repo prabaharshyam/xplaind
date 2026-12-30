@@ -146,7 +146,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* ADS-5: only once an ad id is set in the host's settings; nothing loads before the visitor allows it. */}
         {adTagsOn() && (
           <Suspense fallback={null}>
-            <AdConsent networks={adNetworks()} />
+            <AdConsent networks={adNetworks().replace(" (Facebook and Instagram)", "")} />
           </Suspense>
         )}
         <MotionEffects />
