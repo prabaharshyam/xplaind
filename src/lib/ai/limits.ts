@@ -46,6 +46,7 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
  * PAY-1: only the helpers where speed matters more than depth (reading picture pages, end-of-answer
  * checks) run on the fast model. PAY-18 (2026-12-04, owner): the AI tutor and Ask your notes moved to the
  * strongest model, like reviews and grading, so the monthly API credit buys better answers.
+ * CO-10 (2026-12-30, owner): without a pass the tutor is back on the fast model; runAi asks for it.
  */
 export const DEFAULT_FAST_MODEL = "claude-haiku-5-5";
 export const FAST_KINDS: readonly AiKind[] = ["scan", "voice_end", "practice"];

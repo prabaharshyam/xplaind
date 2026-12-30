@@ -1736,3 +1736,9 @@ The owner removed "See your roles and first month without signing up." It read a
 
 - **What it does:** tells people, browsers and AI assistants not to download. It is a request, not a lock.
 - **What is still open:** all 420 files sit at permanent public addresses, and each lesson page names its address in the page and in the data for Google. A lock needs a private store, a sign-in or pass check, and links that expire. No method stops screen recording.
+
+## The free AI tutor runs on the fast model (CO-10, 30 December 2026)
+
+- **Why:** one tutor question on the main model cost 6.2 US cents (13,134 tokens in, 481 out), not the 1 cent we had noted. The US$90 monthly cap would then stop every free AI tool, the home page's free mock interview included, after about 1,450 questions. On the fast model two similar questions in November cost 0.18 cents together.
+- **What changed:** only the tutor, and only without a pass. Pass holders keep the main model.
+- **The trade:** free answers may be less detailed.
