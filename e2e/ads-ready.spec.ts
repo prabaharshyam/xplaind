@@ -33,11 +33,11 @@ test("an ad click skips the loading screen", async ({ page }) => {
   await expect(page.locator("#xp-splash")).toHaveAttribute("data-state", "idle", { timeout: 1_000 });
 });
 
-test("with no ad ids there is no choice to make and no ad tag", async ({ page }) => {
+test("with no Google id there is no choice to make and no ad tag", async ({ page }) => {
   const calls: string[] = [];
   page.on("request", (r) => /facebook|googletagmanager|doubleclick/.test(r.url()) && calls.push(r.url()));
   await page.goto("/privacy");
-  await expect(page.getByText("We use no advertising or tracking cookies.")).toBeVisible();
+  await expect(page.getByText("We show no ads on Xplaind.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ad choices" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Ad tracking choice" })).toHaveCount(0);
   expect(calls).toEqual([]);

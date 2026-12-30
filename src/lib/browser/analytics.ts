@@ -1,3 +1,5 @@
+import { pixelEvent } from "./meta-pixel";
+
 // AN-2 (2026-11-16, owner request): visitor analytics with PostHog in cookieless mode. No cookies,
 // no browser storage, no user or device identifier (PV-2): PostHog counts visitors with a hash on
 // its own servers that changes every day. Nothing is sent until NEXT_PUBLIC_POSTHOG_KEY is set.
@@ -18,10 +20,11 @@ const queue: [AnalyticsEvent, Props | undefined][] = [];
 
 /**
  * Records a product event. Safe to call before PostHog loads (queued) and when analytics is off (dropped).
- * ADS-5: the same step reaches the ad tags of a visitor who allowed them. `orderId` goes only there, never to PostHog.
+ * ADS-5: a sign-up or a sale also reaches Google's tag for a visitor who allowed it. `orderId` goes only there.
  */
 export function track(event: AnalyticsEvent, props?: Props, orderId?: string): void {
   adEvent(event, props, orderId);
+  pixelEvent(event, props); // AN-4: only for visitors from our Meta ads who have it on.
   if (!analyticsKey()) return;
   if (capture) capture(event, props);
   else if (queue.length < 50) queue.push([event, props]);

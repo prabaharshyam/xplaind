@@ -1743,10 +1743,20 @@ The owner removed "See your roles and first month without signing up." It read a
 - **What changed:** only the tutor, and only without a pass. Pass holders keep the main model.
 - **The trade:** free answers may be less detailed.
 
+## The Meta Pixel, for ad visitors only (AN-4, 30 December 2026)
+
+- **Why:** the New Year campaign runs on Facebook and Instagram, and without the Pixel Meta can only aim for clicks, not sign-ups or passes.
+- **What was in the way:** PV-2 and the site's own words ("no tracking cookies"). The owner agreed to change both. The About and Privacy pages now say what happens.
+- **Who:** only our paid Meta links, marked `utm_medium=paid`. `fbclid` alone does not count, because Facebook adds it to ordinary posts.
+- **Notice in India, question in Europe:** the place comes from the device's time zone, so pages stay static and no address is looked up. A VPN or a wrong clock can put someone in the wrong group; an unknown zone gets no Pixel.
+- **The design:** one line and two buttons in the bottom left corner, never over the page. In India "OK" is the filled button and "Turn off" sits next to it in plain sight. We did not hide the no: France fined Google and Facebook in 2022 for making refusal harder than acceptance.
+- **Limits:** Meta will count fewer sales than there are. PostHog (AN-3) stays the full count.
+- **Review before May 2027:** India's data protection law then needs consent first. Move India to the question by changing one word in `pixelMode`.
 ## Ready for ads (ADS-1 to ADS-6, 30 December 2026)
 
 - **Why:** the owner is about to run social and Google ads. The walk from an ad to a payment showed the button below the first phone screen on job pages, an account asked for only after Pay, and no way to tell which ad brought a sale.
 - **Ads should point at `/switch/<field>`**, one page for each audience, not at the home page.
-- **Pixels, on the owner's word ("Just add pixels and re targeting").** Asked three things, he chose this one; the struck prices and the sign-up wall stay. They start when his ids are set. They ask first and load nothing before a yes. No email or phone is sent, not even hashed, which makes matching a little weaker and the privacy page honest.
-- **A yes is read from the pixel's own cookie (`_fbp`) on the server**, so no consent record or new table is needed. The cost: a sale that only Razorpay's webhook confirms, because the buyer closed the tab, is not reported to Meta.
+- **Pixels, on the owner's word ("Just add pixels and re targeting").** Google's tag starts when his id is set. It asks first and loads nothing before a yes. No email or phone is sent, not even hashed.
+- **One Meta Pixel, not two.** This work first built its own, asking every visitor, with a sale event from the server. AN-4 was built the same day in another session. Both together would show two notices and count sales twice, so the owner chose AN-4 for Meta. The cost: Meta misses sales that an ad blocker hides, and retargeting on Meta needs new words in the notice and on the privacy page first.
+- **One question for each visitor.** Someone who came from a Meta ad is not asked about Google too.
 - **Left alone:** the struck prices, the sign-up wall on first lessons, where the price sits on the home page, emails to people who stop half-way, and the monthly AI cap.

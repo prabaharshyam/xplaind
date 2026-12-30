@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { secondaryButtonSm } from "@/components/ui";
+import { metaVisitor } from "@/lib/browser/meta-pixel";
 import { ADS_CHOICE_EVENT, adPageView, adsChoice, setAdsChoice } from "@/lib/browser/ad-tags";
 
 /**
@@ -11,12 +12,13 @@ import { ADS_CHOICE_EVENT, adPageView, adsChoice, setAdsChoice } from "@/lib/bro
  * nothing on the page waits for an answer. Mounted only when an ad id is set (layout.tsx); it also counts page changes
  * for a visitor who said yes.
  */
-export function AdConsent({ networks }: { networks: string }) {
+export function AdConsent() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (adsChoice() === null) {
+      if (metaVisitor()) return; // One question for each visitor: AN-4's notice is theirs.
       // A tick later, so the server's markup and the first paint are the page alone.
       const t = setTimeout(() => setOpen(true), 0);
       return () => clearTimeout(t);
@@ -41,7 +43,7 @@ export function AdConsent({ networks }: { networks: string }) {
       className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-50 rounded-3xl bg-white p-4 text-zinc-900 shadow-xl ring-1 ring-zinc-300 sm:right-auto sm:left-4 sm:w-96 dark:bg-zinc-900 dark:text-white dark:ring-zinc-700 print:hidden"
     >
       <p className="text-sm leading-6">
-        May {networks} use cookies to measure our ads and show you Xplaind again? Under 18? Please choose No thanks.{" "}
+        May Google use cookies to measure our ads and show you Xplaind again? Under 18? Please choose No thanks.{" "}
         <Link href="/privacy#cookies" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
           Privacy
         </Link>

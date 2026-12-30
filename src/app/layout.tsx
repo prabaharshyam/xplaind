@@ -9,6 +9,7 @@ import { MotionEffects, PageEnter } from "@/components/motion/motion-effects";
 import { SiteMotion } from "@/components/motion/site-motion";
 import { SiteFooter } from "@/components/site-footer";
 import { NavProgress } from "@/components/nav-progress";
+import { PixelNotice } from "@/components/pixel-notice";
 import { PageLoader } from "@/components/page-loader";
 import { SkipLink } from "@/components/skip-link";
 import { PageLoaderControl } from "@/components/page-loader-control";
@@ -28,7 +29,7 @@ import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AdConsent } from "@/components/ad-consent";
-import { adNetworks, adTagsOn } from "@/lib/ads";
+import { adTagsOn } from "@/lib/ads";
 import { JoinedPing } from "@/components/funnel-ping";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
@@ -143,10 +144,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           {proOpen() && <OfferPopup />}
         </Suspense>
-        {/* ADS-5: only once an ad id is set in the host's settings; nothing loads before the visitor allows it. */}
+        {/* ADS-5: only once a Google Ads id is set in the host's settings; nothing loads before the visitor allows it. */}
         {adTagsOn() && (
           <Suspense fallback={null}>
-            <AdConsent networks={adNetworks().replace(" (Facebook and Instagram)", "")} />
+            <AdConsent />
           </Suspense>
         )}
         <MotionEffects />
@@ -159,6 +160,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={null}>
           <PageEnter />
+          {/* AN-4: Meta's Pixel and its small notice, only for visitors from our Meta ads. */}
+          <PixelNotice />
           <SiteMotion />
         </Suspense>
       </body>
