@@ -1,3 +1,5 @@
+import { AdChoiceButton } from "@/components/ad-consent";
+import { adNetworks, adTagIds, adTagsOn } from "@/lib/ads";
 import { analyticsKey } from "@/lib/browser/analytics";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,11 +10,12 @@ import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Privacy policy",
-  description: "What Xplaind stores, why, who processes it, how long it is kept and how to delete it. No ads and no tracking cookies.",
+  description: "What Xplaind stores, why, who processes it, how long it is kept and how to delete it." + (adTagsOn() ? " Ad tracking only if you allow it." : " No ads and no tracking cookies."),
   path: "/privacy",
 });
 
-const UPDATED = "24 December 2026";
+// ADS-5: setting an ad id changes this page's words. Set the first date to the day the ids go live.
+const UPDATED = adTagsOn() ? "30 December 2026" : "24 December 2026";
 
 const contact: string = BUSINESS.email;
 
@@ -97,6 +100,13 @@ const PROCESSORS: [string, string][] = [
   ...(analyticsKey()
     ? ([["PostHog", "Counts page visits and a few steps, such as starting the placement test, signing up or buying a pass, without cookies and without anything that identifies you or your device."]] as [string, string][])
     : []),
+  // ADS-5: each only while its id is set.
+  ...(adTagIds().meta
+    ? ([["Meta (Facebook and Instagram)", "Only if you press Allow: measures our ads and shows them again to people who visited. It receives the pages you open here, steps such as signing up or buying a pass and what you paid, its own cookie, your network address and the kind of browser. We never send it your name, email, answers or anything you type."]] as [string, string][])
+    : []),
+  ...(adTagIds().google
+    ? ([["Google Ads", "Only if you press Allow: the same purpose. It receives the pages you open here, whether you signed up or bought a pass and what you paid, its own cookies, your network address and the kind of browser. We never send it your name, email, answers or anything you type."]] as [string, string][])
+    : []),
   ["jsDelivr", "Delivers the Python engine for the code playground the first time you press Run. Your code runs in your browser and is not sent anywhere."],
 ];
 
@@ -110,7 +120,7 @@ export default function PrivacyPage() {
         icon="shield"
         eyebrow="Privacy"
         title="Privacy policy"
-        lead="The short version: no ads, no tracking cookies, nothing sold. Without an account, your progress never leaves your device."
+        lead={`The short version: no ads on this site, ${adTagsOn() ? "ad tracking only if you allow it" : "no tracking cookies"}, nothing sold. Without an account, your progress never leaves your device.`}
       >
         <p className="text-sm text-zinc-700 dark:text-zinc-300">Last updated {UPDATED}.</p>
       </PageHero>
@@ -153,9 +163,18 @@ export default function PrivacyPage() {
           ))}
         </dl>
 
-        <h2 className={H2}>Cookies and analytics</h2>
+        <h2 id="cookies" className={`${H2} scroll-mt-24`}>
+          Cookies and analytics
+        </h2>
+        {adTagsOn() && (
+          <p className={P}>
+            We advertise on other sites. {adNetworks()} may set cookies here only if you press Allow when we ask. They tell us which ad brought someone who signed up or bought a pass, and let us show Xplaind again to
+            people who visited. Before you choose, and if you choose No thanks, nothing of theirs loads. Change your mind any time with <AdChoiceButton className={A} />: No thanks removes their cookies from this site. If
+            you are under 18, please choose No thanks.
+          </p>
+        )}
         <p className={P}>
-          We use no advertising or tracking cookies.{" "}
+          {adTagsOn() ? "Apart from that, we use no advertising or tracking cookies." : "We use no advertising or tracking cookies."}{" "}
           {analyticsKey()
             ? "We use PostHog in its cookie-free mode to count visits: which pages are read, which site sent you there, your country and the kind of device. It stores nothing in your browser, gets no name, account or device identifier, and keeps only the page address, without anything after the question mark except the name of the campaign that brought you here. "
             : "We use no analytics scripts. "}

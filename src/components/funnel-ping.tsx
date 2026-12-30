@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { adEvent } from "@/lib/browser/ad-tags";
 import { track } from "@/lib/browser/analytics";
 
 /** AN-1: tells the server a funnel step happened (no identifier sent). Fire-and-forget. */
@@ -10,7 +11,10 @@ export function sendFunnel(event: "first_lesson" | "pricing_view" | "trial_upgra
 
 /** Counts one view of the page it sits on, once per page load. */
 export function FunnelPing({ event }: { event: "pricing_view" | "sprint_view" }) {
-  useEffect(() => sendFunnel(event), [event]);
+  useEffect(() => {
+    sendFunnel(event);
+    adEvent(event); // ADS-5
+  }, [event]);
   return null;
 }
 

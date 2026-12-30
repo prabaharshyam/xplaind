@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSampleReport, getStops } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
@@ -25,7 +26,10 @@ export default function SampleReportPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
       <p data-sample-banner className="rounded-2xl bg-sky-50 px-4 py-3 text-card leading-6 text-sky-900 print:hidden dark:bg-sky-950 dark:text-sky-100">
-        Sample report. This is what you get after an AI mock interview.
+        Sample report. This is what you get after an AI mock interview.{" "}
+        <Link href="/interview/simulator" prefetch={false} className="font-medium underline underline-offset-4">
+          Try one free
+        </Link>
       </p>
       <VoiceReportView report={sample.report} readiness={null} trial={false} sample role={sample.role} date={`${sample.date}T12:00:00Z`} lessons={lessons} />
     </main>

@@ -25,7 +25,7 @@ The owner is bootstrapping this project from their own salary. Act as the projec
 - Code that ranks or orders resources must never read affiliate or commission fields (ED-2). Keep the test.
 - Release 1 makes no language-model calls at run time.
 - Never show a price without its check date (RM-6).
-- No ads, no sponsored placement, no tracking scripts beyond the analytics chosen in the PRD.
+- No ads, no sponsored placement, no tracking scripts beyond the analytics chosen in the PRD and the two ad tags of ADS-5, which load only after the visitor presses Allow.
 - Under-18 learners get no account and nothing stored on the server (PV-2).
 - Mobile first at 360 px wide. WCAG 2.1 AA on test, result, roadmap and stop pages.
 - Weeks, days and schedules are stored and computed in Asia/Kolkata; times shown to learners are in their own local time (GL-1, owner 2026-12-14; `src/components/local-time.tsx`).

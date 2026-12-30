@@ -34,10 +34,10 @@ describe("splash once per session (AQ-5)", () => {
   });
 
   it("the inline script hides the splash only when the session has booted, and survives broken storage", () => {
-    const run = (storage: unknown) => {
+    const run = (storage: unknown, search = "") => {
       const splash = { dataset: { state: "boot" } as Record<string, string>, style: {} as Record<string, string> };
       const doc = { getElementById: (id: string) => (id === "xp-splash" ? splash : null) };
-      new Function("sessionStorage", "document", BOOT_SCRIPT)(storage, doc);
+      new Function("sessionStorage", "document", "location", BOOT_SCRIPT)(storage, doc, { search });
       return splash.dataset.state;
     };
     const booted = memory();
@@ -45,5 +45,8 @@ describe("splash once per session (AQ-5)", () => {
     expect(run(booted)).toBe("idle");
     expect(run(memory())).toBe("boot");
     expect(run(throwing())).toBe("boot");
+    // ADS-4: someone who tapped an ad goes straight to the page.
+    for (const ad of ["?utm_source=ig", "?a=1&gclid=x", "?fbclid=x"]) expect(run(memory(), ad)).toBe("idle");
+    expect(run(memory(), "?next=/pricing")).toBe("boot");
   });
 });

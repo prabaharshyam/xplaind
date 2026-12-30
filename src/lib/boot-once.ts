@@ -29,5 +29,6 @@ export function markBooted(store: () => Store = session): void {
 /**
  * Runs inline right after the screen's markup, before the first paint, so a visitor who has
  * already seen it never sees it again. The same check as `hasBooted`, as a string.
+ * ADS-4: a visitor who tapped an ad (a campaign tag or a click id in the address) goes straight to the page.
  */
-export const BOOT_SCRIPT = `try{if(sessionStorage.getItem(${JSON.stringify(BOOT_KEY)})==="1"){var s=document.getElementById("xp-splash");if(s){s.style.transition="none";s.dataset.state="idle"}}}catch(e){}`;
+export const BOOT_SCRIPT = `try{if(/[?&](utm_\\w+|gclid|gbraid|wbraid|fbclid)=/.test(location.search)||sessionStorage.getItem(${JSON.stringify(BOOT_KEY)})==="1"){var s=document.getElementById("xp-splash");if(s){s.style.transition="none";s.dataset.state="idle"}}}catch(e){}`;

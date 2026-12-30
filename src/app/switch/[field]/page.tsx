@@ -3,14 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { JsonLd } from "@/components/json-ld";
-import { goButtonLg, textLink } from "@/components/ui";
-import { getPaths, getStop, getSwitch, getSwitches } from "@/lib/content";
+import { goButtonLg, secondaryButton, textLink } from "@/components/ui";
+import { Testimonials } from "@/components/home/testimonials";
+import { proOpen } from "@/lib/billing/config";
+import { getPaths, getStop, getSwitch, getSwitches, getTestimonials } from "@/lib/content";
 import { lessonsByPath } from "@/lib/content/paths";
 import { CODING_LABEL } from "@/lib/paths";
 import { SWITCH_HOURS, roughly, switchPlan } from "@/lib/switch";
 import { inSentence, pageMeta } from "@/lib/seo";
 import { THEMES } from "@/lib/themes";
 import { SwitchPlanner } from "./switch-planner";
+import { JobBar } from "./job-bar";
 import { NbLabel } from "@/components/notebook";
 
 export function generateStaticParams() {
@@ -30,6 +33,8 @@ const H2 = "text-2xl font-semibold tracking-tight text-zinc-950 md:text-3xl dark
  * SW-5 (owner, 2026-12-03: "looking mediocre"): a wide page. The opening answers the question beside a summary of
  * the best-fit role; what you already have is a grid; the roles show their time as bars; the first month is a
  * timeline; questions sit beside their heading; it closes with the interview on a dark band and the other fields.
+ * ADS-1 (2026-12-30): the page an ad sends its visitors to. The first phone screen holds a short answer, one button and
+ * one learner's line; the full answer opens the questions.
  */
 export default async function SwitchFieldPage({ params }: PageProps<"/switch/[field]">) {
   const w = getSwitch((await params).field);
@@ -51,6 +56,9 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
   });
   // VC-2: a student has studies, not a job: the shared lines say so on that page.
   const student = w.id === "student";
+  const testimonials = getTestimonials();
+  const voiceRole = testimonials.find((t) => t.name === w.voice.name)?.role;
+  const roadmap = `/roadmap/${roles[0].pathId}`;
   const others = getSwitches().filter((x) => x.id !== w.id);
 
   return (
@@ -74,8 +82,18 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
           <div className="md:col-span-7">
             <NbLabel className="mb-3">Switch to AI</NbLabel>
             <h1 className="text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance text-zinc-950 md:text-5xl dark:text-white">{w.question}</h1>
-            <p className="mt-6 text-lg leading-8 text-zinc-800 dark:text-zinc-200">{w.answer}</p>
-            <p className="mt-6 text-sm font-medium text-zinc-600 dark:text-zinc-400">{student ? "Who this is for" : "For people working as"}</p>
+            <p className="mt-4 text-lg leading-8 text-zinc-800 md:mt-6 dark:text-zinc-200">{w.short_answer}</p>
+            <Link href={roadmap} data-job-start className={`${goButtonLg} mt-6 max-sm:w-full`}>
+              See my free roadmap
+            </Link>
+            <figure className="mt-5 border-l-2 border-brand-400/60 pl-4 text-sm leading-6">
+              <blockquote className="text-zinc-800 dark:text-zinc-200">“{w.voice.words}”</blockquote>
+              <figcaption className="text-zinc-600 dark:text-zinc-400">
+                {w.voice.name}
+                {voiceRole && `, ${voiceRole}`}
+              </figcaption>
+            </figure>
+            <p className="mt-8 text-sm font-medium text-zinc-600 dark:text-zinc-400">{student ? "Who this is for" : "For people working as"}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {w.titles.map((t) => (
                 <li key={t} className="rounded-full bg-white px-3 py-1 text-sm text-zinc-800 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-800">
@@ -109,7 +127,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
                     </div>
                   ))}
                 </dl>
-                <a href="#roles-h" className={`${goButtonLg} mt-5 w-full justify-center`}>
+                <a href="#roles-h" className={`${secondaryButton} mt-5 w-full`}>
                   See the roles that fit
                 </a>
               </div>
@@ -202,7 +220,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
             {student ? "Questions students and freshers ask" : "Questions people in your role ask"}
           </h2>
           <div className="border-t border-zinc-200 md:col-span-8 dark:border-zinc-800">
-            {w.faqs.map((f) => (
+            {[{ q: w.question, a: w.answer }, ...w.faqs].map((f) => (
               <details key={f.q} className="group border-b border-zinc-200 dark:border-zinc-800">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-medium text-zinc-950 [&::-webkit-details-marker]:hidden dark:text-white">
                   {f.q}
@@ -219,13 +237,26 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </div>
       </section>
 
-      <section aria-labelledby="next-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
+      <section aria-labelledby="learners-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
+        <h2 id="learners-h" className={H2}>
+          What early learners say
+        </h2>
+        <Testimonials items={testimonials} />
+      </section>
+
+      <section data-job-end aria-labelledby="next-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <div className="grid gap-6 rounded-3xl bg-brand-950 p-6 text-white md:grid-cols-12 md:items-end md:gap-12 md:p-12 dark:bg-zinc-900">
           <div className="md:col-span-7">
             <h2 id="next-h" className="text-2xl font-semibold tracking-tight md:text-4xl">
               When you are close to ready
             </h2>
             <p className="mt-3 text-lg leading-8 text-white/85">Practise the interview out loud with an AI interviewer that follows up on your answers and scores you, and match your resume to the job.</p>
+            <p className="mt-3 leading-7 text-white/85">
+              Your first short AI mock interview is free with an account.{proOpen() && " A Pro pass has a full refund within 7 days."}{" "}
+              <Link href="/interview/sample-report" className="font-medium text-white underline underline-offset-4">
+                See a sample report
+              </Link>
+            </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row md:col-span-5 md:flex-col lg:flex-row lg:justify-end">
             <Link href="/interview/simulator" prefetch={false} className="xp-go inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-6 font-semibold text-brand-950 transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -252,6 +283,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
           ))}
         </ul>
       </nav>
+      <JobBar href={roadmap} role={roles[0].name} />
     </main>
   );
 }

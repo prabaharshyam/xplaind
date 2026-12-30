@@ -9,6 +9,7 @@ test("a beta code shows the free 3-day pass before it starts", async ({ page }) 
     sent = r.request().postDataJSON();
     return r.fulfill({ json: { free: true, receipt: "xp_test_beta01" } });
   });
+  await signIn(page, undefined, "http://localhost:3300"); // ADS-2: signed out, the window asks for the account first.
   await page.goto("/pricing?buy=pass_month");
   const box = page.getByRole("dialog");
   await expect(box.getByRole("heading", { name: "Kickstart pass, 30 days" })).toBeVisible();

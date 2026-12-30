@@ -1,3 +1,4 @@
+import { adTagsOn } from "@/lib/ads";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -21,7 +22,7 @@ const BELIEFS = [
   { icon: "map" as const, title: "Order beats volume", text: "Every roadmap puts topics in the order you need them, so you always know what to learn next." },
   { icon: "chat" as const, title: "Simple English first", text: "Each lesson opens with a one-line answer, then builds the idea step by step." },
   { icon: "scale" as const, title: "Picks are earned", text: "No one can pay to be listed or ranked. The code that orders courses never reads commissions." },
-  { icon: "shield" as const, title: "Free basics, no ads", text: "The basics lessons and every roadmap are free. No ads, no tracking cookies, and you can delete your account anytime." },
+  { icon: "shield" as const, title: "Free basics, no ads", text: `The basics lessons and every roadmap are free. No ads on the site, ${adTagsOn() ? "tracking only if you allow it" : "no tracking cookies"}, and you can delete your account anytime.` },
 ] as const;
 
 /** UX-22 (2026-11-27, owner: "don't have sections with so much text"): the founder's story at a glance. The full

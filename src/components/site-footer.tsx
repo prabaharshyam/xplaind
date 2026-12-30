@@ -1,3 +1,5 @@
+import { AdChoiceButton } from "@/components/ad-consent";
+import { adTagsOn } from "@/lib/ads";
 import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { PRO_LINK } from "@/lib/nav";
@@ -147,6 +149,11 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
+            {adTagsOn() && (
+              <li>
+                <AdChoiceButton className={`inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem}`} />
+              </li>
+            )}
             <li>
               <a href={`mailto:${BUSINESS.email}`} className={`inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
                 {BUSINESS.email}

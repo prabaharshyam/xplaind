@@ -1742,3 +1742,11 @@ The owner removed "See your roles and first month without signing up." It read a
 - **Why:** one tutor question on the main model cost 6.2 US cents (13,134 tokens in, 481 out), not the 1 cent we had noted. The US$90 monthly cap would then stop every free AI tool, the home page's free mock interview included, after about 1,450 questions. On the fast model two similar questions in November cost 0.18 cents together.
 - **What changed:** only the tutor, and only without a pass. Pass holders keep the main model.
 - **The trade:** free answers may be less detailed.
+
+## Ready for ads (ADS-1 to ADS-6, 30 December 2026)
+
+- **Why:** the owner is about to run social and Google ads. The walk from an ad to a payment showed the button below the first phone screen on job pages, an account asked for only after Pay, and no way to tell which ad brought a sale.
+- **Ads should point at `/switch/<field>`**, one page for each audience, not at the home page.
+- **Pixels, on the owner's word ("Just add pixels and re targeting").** Asked three things, he chose this one; the struck prices and the sign-up wall stay. They start when his ids are set. They ask first and load nothing before a yes. No email or phone is sent, not even hashed, which makes matching a little weaker and the privacy page honest.
+- **A yes is read from the pixel's own cookie (`_fbp`) on the server**, so no consent record or new table is needed. The cost: a sale that only Razorpay's webhook confirms, because the buyer closed the tab, is not reported to Meta.
+- **Left alone:** the struck prices, the sign-up wall on first lessons, where the price sits on the home page, emails to people who stop half-way, and the monthly AI cap.

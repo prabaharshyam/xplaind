@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SIGNUP_EVENT, type SignUpReason } from "@/lib/browser/account-sync";
+import { track } from "@/lib/browser/analytics";
 import { SignInForm } from "./signin-form";
 
 /**
@@ -23,6 +24,7 @@ export function SignUpDialog() {
       setMode(detail.mode === "signin" ? "signin" : "signup");
       setNext(`${location.pathname}${location.search}`);
       if (!ref.current?.open) ref.current?.showModal();
+      if (detail.mode !== "signin") track("signup_prompt", { reason: detail.reason }); // ADS-3
     };
     window.addEventListener(SIGNUP_EVENT, open);
     return () => window.removeEventListener(SIGNUP_EVENT, open);

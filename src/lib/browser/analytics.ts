@@ -3,8 +3,12 @@
 // its own servers that changes every day. Nothing is sent until NEXT_PUBLIC_POSTHOG_KEY is set.
 // Returning learners are measured from activity_days for signed-in learners, not from here.
 
+import { adEvent } from "./ad-tags";
+
 // AN-3: with the visit's utm_* tags, these say which campaign brought sign-ups, interviews and passes. Still no identifier.
-export const ANALYTICS_EVENTS = ["quiz_started", "quiz_completed", "stop_done", "signup", "interview_started", "checkout_start", "purchase"] as const;
+export const ANALYTICS_EVENTS = ["quiz_started", "quiz_completed", "stop_done", "signup", "interview_started", "checkout_start", "purchase",
+  // ADS-3: where people stop between the ad and the sale: the sign-up window, paying while signed out, and a payment that failed or was closed.
+  "signup_prompt", "interview_report", "pay_signed_out", "payment_failed", "payment_closed"] as const;
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 type Props = Record<string, string | number | boolean>;
 
@@ -12,8 +16,12 @@ type Capture = (event: string, props?: Props) => void;
 let capture: Capture | null = null;
 const queue: [AnalyticsEvent, Props | undefined][] = [];
 
-/** Records a product event. Safe to call before PostHog loads (queued) and when analytics is off (dropped). */
-export function track(event: AnalyticsEvent, props?: Props): void {
+/**
+ * Records a product event. Safe to call before PostHog loads (queued) and when analytics is off (dropped).
+ * ADS-5: the same step reaches the ad tags of a visitor who allowed them. `orderId` goes only there, never to PostHog.
+ */
+export function track(event: AnalyticsEvent, props?: Props, orderId?: string): void {
+  adEvent(event, props, orderId);
   if (!analyticsKey()) return;
   if (capture) capture(event, props);
   else if (queue.length < 50) queue.push([event, props]);
