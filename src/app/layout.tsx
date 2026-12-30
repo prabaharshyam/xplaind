@@ -9,6 +9,7 @@ import { MotionEffects, PageEnter } from "@/components/motion/motion-effects";
 import { SiteMotion } from "@/components/motion/site-motion";
 import { SiteFooter } from "@/components/site-footer";
 import { NavProgress } from "@/components/nav-progress";
+import { PixelNotice } from "@/components/pixel-notice";
 import { PageLoader } from "@/components/page-loader";
 import { SkipLink } from "@/components/skip-link";
 import { PageLoaderControl } from "@/components/page-loader-control";
@@ -151,6 +152,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={null}>
           <PageEnter />
+          {/* AN-4: Meta's Pixel and its small notice, only for visitors from our Meta ads. */}
+          <PixelNotice />
           <SiteMotion />
         </Suspense>
       </body>
