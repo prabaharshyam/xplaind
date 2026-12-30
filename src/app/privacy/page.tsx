@@ -1,6 +1,7 @@
 import { analyticsKey } from "@/lib/browser/analytics";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PixelSwitch } from "@/components/pixel-notice";
 import { PageHero } from "@/components/page-hero";
 import { BUSINESS } from "@/lib/business";
 import { paymentProvider, providerName } from "@/lib/billing/config";
@@ -8,11 +9,11 @@ import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Privacy policy",
-  description: "What Xplaind stores, why, who processes it, how long it is kept and how to delete it. No ads and no tracking cookies.",
+  description: "What Xplaind stores, why, who processes it, how long it is kept and how to delete it. No ads on the site, and Meta's cookies only if you come from one of our ads.",
   path: "/privacy",
 });
 
-const UPDATED = "24 December 2026";
+const UPDATED = "30 December 2026";
 
 const contact: string = BUSINESS.email;
 
@@ -77,6 +78,11 @@ const STORED: [string, string, string][] = [
     "To reply with a quote. Kept until you ask us to delete it.",
   ],
   [
+    "Visits from our Facebook and Instagram ads",
+    "Only if you open Xplaind from one of our paid ads there: the pages you visit, and whether you sign up, start a checkout or buy a pass (the amount, not the pass). These go to Meta with its own cookie number, your network address and browser details. We never send your name, email, phone number, order number or anything you type.",
+    "To learn which ads work. It stops 7 days after you open the ad. Meta's cookies on this site last up to 90 days, or until you turn them off below.",
+  ],
+  [
     "Course link clicks",
     "Which course was opened, from which lesson. No user id and no network address.",
     "To learn which picks help. Kept as plain counts.",
@@ -97,6 +103,7 @@ const PROCESSORS: [string, string][] = [
   ...(analyticsKey()
     ? ([["PostHog", "Counts page visits and a few steps, such as starting the placement test, signing up or buying a pass, without cookies and without anything that identifies you or your device."]] as [string, string][])
     : []),
+  ["Meta (Facebook and Instagram)", "Measures our ads there with its Pixel, only for people who come from one of those ads. Meta can link the visit to your Facebook or Instagram account and use it under its own privacy policy."],
   ["jsDelivr", "Delivers the Python engine for the code playground the first time you press Run. Your code runs in your browser and is not sent anywhere."],
 ];
 
@@ -110,7 +117,7 @@ export default function PrivacyPage() {
         icon="shield"
         eyebrow="Privacy"
         title="Privacy policy"
-        lead="The short version: no ads, no tracking cookies, nothing sold. Without an account, your progress never leaves your device."
+        lead="The short version: no ads on the site and nothing sold. Meta's cookies are used only if you come from one of our Facebook or Instagram ads, and you can turn them off. Without an account, your progress never leaves your device."
       >
         <p className="text-sm text-zinc-700 dark:text-zinc-300">Last updated {UPDATED}.</p>
       </PageHero>
@@ -153,9 +160,15 @@ export default function PrivacyPage() {
           ))}
         </dl>
 
-        <h2 className={H2}>Cookies and analytics</h2>
+        <h2 id="cookies" className={`${H2} scroll-mt-24`}>Cookies and analytics</h2>
         <p className={P}>
-          We use no advertising or tracking cookies.{" "}
+          We show no ads on Xplaind. We do advertise on Facebook and Instagram, and if you open the site from one of those ads we use
+          Meta&apos;s Pixel, which sets cookies, to see which ads work. In India it is on when you arrive and a small notice lets you turn it
+          off. In Europe and the UK it stays off unless you say yes. Everywhere else, and for anyone who finds Xplaind another way, it is
+          never loaded. If your browser sends the Global Privacy Control signal, it stays off.
+        </p>
+        <PixelSwitch />
+        <p className={P}>
           {analyticsKey()
             ? "We use PostHog in its cookie-free mode to count visits: which pages are read, which site sent you there, your country and the kind of device. It stores nothing in your browser, gets no name, account or device identifier, and keeps only the page address, without anything after the question mark except the name of the campaign that brought you here. "
             : "We use no analytics scripts. "}
@@ -172,7 +185,7 @@ export default function PrivacyPage() {
         <h2 className={H2}>Under 18</h2>
         <p className={P}>
           Accounts are for people aged 18 and over. Anyone younger can use everything that does not need an account, and nothing about them is
-          stored on our servers.
+          stored on our servers. If you are under 18 and came from one of our ads, please turn Meta&apos;s cookies off above.
         </p>
 
         <h2 className={H2}>Your choices</h2>

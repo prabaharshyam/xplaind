@@ -1742,3 +1742,13 @@ The owner removed "See your roles and first month without signing up." It read a
 - **Why:** one tutor question on the main model cost 6.2 US cents (13,134 tokens in, 481 out), not the 1 cent we had noted. The US$90 monthly cap would then stop every free AI tool, the home page's free mock interview included, after about 1,450 questions. On the fast model two similar questions in November cost 0.18 cents together.
 - **What changed:** only the tutor, and only without a pass. Pass holders keep the main model.
 - **The trade:** free answers may be less detailed.
+
+## The Meta Pixel, for ad visitors only (AN-4, 30 December 2026)
+
+- **Why:** the New Year campaign runs on Facebook and Instagram, and without the Pixel Meta can only aim for clicks, not sign-ups or passes.
+- **What was in the way:** PV-2 and the site's own words ("no tracking cookies"). The owner agreed to change both. The About and Privacy pages now say what happens.
+- **Who:** only our paid Meta links, marked `utm_medium=paid`. `fbclid` alone does not count, because Facebook adds it to ordinary posts.
+- **Notice in India, question in Europe:** the place comes from the device's time zone, so pages stay static and no address is looked up. A VPN or a wrong clock can put someone in the wrong group; an unknown zone gets no Pixel.
+- **The design:** one line and two buttons in the bottom left corner, never over the page. In India "OK" is the filled button and "Turn off" sits next to it in plain sight. We did not hide the no: France fined Google and Facebook in 2022 for making refusal harder than acceptance.
+- **Limits:** Meta will count fewer sales than there are. PostHog (AN-3) stays the full count.
+- **Review before May 2027:** India's data protection law then needs consent first. Move India to the question by changing one word in `pixelMode`.
