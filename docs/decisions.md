@@ -1716,3 +1716,7 @@ The owner found the covers on /paths boring and the right side of a role's page 
 - **Drawn in code.** No picture files, no new package and nothing to host.
 - **The main button moved** from the right of the title to under it, so the card can use the whole right side. It is still on the first screen.
 - **Phones keep the /paths cards without pictures** (UX-10, UX-12). The question does show on phones, after the header text, because it is content.
+
+## No "without signing up" line in the home hero (CR-1, 30 December 2026)
+
+The owner removed "See your roles and first month without signing up." It read as if we were telling people not to sign up. Do not add it back to the hero.
