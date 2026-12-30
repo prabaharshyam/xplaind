@@ -1,5 +1,5 @@
 // CO-1: what AI calls may cost. Pure: no network, no database. The owner set a
-// monthly cap (AI_MONTHLY_CAP_USD, US$90 from 4 Dec 2026); per-learner daily caps keep one account from using it up.
+// monthly cap (AI_MONTHLY_CAP_USD, US$20 since 30 Dec 2026); per-learner daily caps keep one account from using it up.
 
 export const AI_KINDS = ["tutor", "grade", "interview", "book", "resume", "notes", "scan", "voice", "voice_end", "voice_plan", "voice_start", "voice_trial", "practice"] as const;
 export type AiKind = (typeof AI_KINDS)[number];

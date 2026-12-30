@@ -1742,3 +1742,4 @@ The owner removed "See your roles and first month without signing up." It read a
 - **Why:** one tutor question on the main model cost 6.2 US cents (13,134 tokens in, 481 out), not the 1 cent we had noted. The US$90 monthly cap would then stop every free AI tool, the home page's free mock interview included, after about 1,450 questions. On the fast model two similar questions in November cost 0.18 cents together.
 - **What changed:** only the tutor, and only without a pass. Pass holders keep the main model.
 - **The trade:** free answers may be less detailed.
+- **The cap went back to US$20** the same day, on the owner's word (`AI_MONTHLY_CAP_USD`, it was US$90 since 4 December). It limits free accounts only; a pass holder has their own allowance.
