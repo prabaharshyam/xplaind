@@ -114,7 +114,10 @@ export async function runAi<S extends z.ZodType>(
   // PS-6: the free interview's report, and every resume check by anyone.
   if (onTrial(who) && req.kind === "voice_trial") await bump(admin, "interview_trial_done");
   if (req.kind === "resume") await bump(admin, "resume_check");
-  const model = modelFor(req.kind, settings.model, settings.fastModel, req.model);
+  // CO-10: without a pass the tutor runs on the fast model. On the main one a question costs about 6 US cents, so a busy
+  // day of free questions could use up the monthly cap and stop every free AI tool, the mock interview included.
+  const freeTutor = req.kind === "tutor" && who.tier !== "pro";
+  const model = modelFor(req.kind, settings.model, settings.fastModel, req.model ?? (freeTutor ? "fast" : undefined));
 
   // CO-6: the call, and its one retry, end when the route's time is up (less a margin to record and reply).
   const timeout = modelTimeout(req.deadline, Date.now());
