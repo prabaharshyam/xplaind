@@ -14,9 +14,10 @@ export function LessonVideo({ url, poster, title, level, minutes, captions }: { 
 
   if (playing)
     return (
-      <video src={url} poster={poster} autoPlay controls playsInline preload="metadata" className={`${frame} block bg-brand-950 accent-brand-500`} aria-label={`Explainer video: ${title}`}>
+      // VID-3: watching only. No download in the player's menu or on right-click; the terms say the same.
+      <video src={url} poster={poster} autoPlay controls controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} playsInline preload="metadata" className={`${frame} block bg-brand-950 accent-brand-500`} aria-label={`Explainer video: ${title}`}>
         {captions && <track kind="captions" src={captions} srcLang="en" label="English" default />}
-        <a href={url}>Download the video</a>
+        Your browser cannot play this video.
       </video>
     );
 

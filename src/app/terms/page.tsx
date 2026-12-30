@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
   path: "/terms",
 });
 
-const UPDATED = "24 December 2026";
+const UPDATED = "30 December 2026";
 
 const A = "font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300";
 
@@ -37,7 +37,7 @@ const TERMS: { title: string; body: ReactNode }[] = [
   },
   {
     title: "Using Xplaind",
-    body: "You may use Xplaind's roadmaps, lessons, videos, practice and project guides for your own learning. You may share links to any page. Please do not copy lessons in bulk, resell them, or try to break, overload or scrape the site.",
+    body: "You may use Xplaind's roadmaps, lessons, videos, practice and project guides for your own learning. You may share links to any page. The explainer videos are for watching on Xplaind: please do not download, record or re-upload them, by hand or with a tool or AI assistant. Please do not copy lessons in bulk, resell them, or try to break, overload or scrape the site.",
   },
   {
     title: "Accounts",

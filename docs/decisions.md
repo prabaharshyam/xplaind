@@ -1720,3 +1720,8 @@ The owner found the covers on /paths boring and the right side of a role's page 
 ## No "without signing up" line in the home hero (CR-1, 30 December 2026)
 
 The owner removed "See your roles and first month without signing up." It read as if we were telling people not to sign up. Do not add it back to the hero.
+
+## Videos are for watching (VID-3, 30 December 2026)
+
+- **What it does:** tells people, browsers and AI assistants not to download. It is a request, not a lock.
+- **What is still open:** all 420 files sit at permanent public addresses, and each lesson page names its address in the page and in the data for Google. A lock needs a private store, a sign-in or pass check, and links that expire. No method stops screen recording.
