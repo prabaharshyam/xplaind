@@ -187,13 +187,9 @@ export default function Home() {
                   <Roll text="Try a mock interview" />
                 </Link>
               </div>
-              {/* CR-1: what the first button asks of a visitor, said before they tap it. */}
-              <p data-hero-fade className="mt-4 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-                See your roles and first month without signing up.
-              </p>
               {/* AQ-6: the one place the page names the five lesson languages. */}
               {/* HD-7 keeps AQ-6's India-first touch: each language opens the first lesson in that language. */}
-              <p data-hero-fade className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+              <p data-hero-fade className="mt-4 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
                 Lessons in{" "}
                 {LANG_LINKS.map((l, i) => (
                   <Fragment key={l.href}>
