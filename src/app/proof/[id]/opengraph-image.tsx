@@ -13,7 +13,5 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     eyebrow: "Proof Sprint · Xplaind",
     title: data ? `${data.projectTitle}${top ? `: ${top.value} ${top.label}` : ""}` : "Built and shipped in four weeks",
     footer: data?.interview ? `Defended in an AI mock interview: ${data.interview.score} / 100` : "One AI project, built, measured and shipped in four weeks",
-    from: "#0e4a50",
-    to: "#14b8a6",
   });
 }

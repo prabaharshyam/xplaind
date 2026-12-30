@@ -13,7 +13,5 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     eyebrow: q ? `Interview question · ${interviewTopicLabel(q.topic)}` : "AI interview question",
     title: q?.question ?? "AI interview questions with answers",
     footer: "A short answer you can say out loud, the deeper answer and the follow-ups to expect",
-    from: "#0e4a50",
-    to: "#14b8a6",
   });
 }

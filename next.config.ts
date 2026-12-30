@@ -31,10 +31,8 @@ const nextConfig: NextConfig = {
   // /dashboard re-renders on each request once accounts are on, and an unknown lesson or post renders
   // its not-found page on demand. Without the files those pages crashed on Vercel (2026-11-03).
   outputFileTracingIncludes: {
-    // Share images draw the logo from this file; the root share image belongs to every page.
-    "/**": ["./.content/*.json", "./content/**/*", "./data/**/*", "./public/brand/xplaind-wordmark.png"],
-    // AQ-1: the score card image draws the dark wordmark in Cabinet Grotesk.
-    "/interview/share/**": ["./public/brand/xplaind-wordmark-dark.png", "./src/fonts/*.ttf"],
+    // Share images draw the logo and heading font from these files (SE-18); the root share image belongs to every page.
+    "/**": ["./.content/*.json", "./content/**/*", "./data/**/*", "./public/brand/xplaind-wordmark-dark.png", "./src/fonts/*.ttf"],
   },
   // The roles were reorganised on 2026-10-26: old links land on the closest new roadmap.
   async redirects() {

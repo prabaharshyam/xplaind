@@ -10,8 +10,6 @@ export default function Image() {
     eyebrow: "AI mock interviewer",
     title: "AI mock interviews that score you like a hiring panel",
     footer: "Asks out loud, follows up on what you say, and ends with a verdict, skill scores and a plan",
-    from: "#061f22",
-    to: "#2a9488",
     orb: true,
   });
 }

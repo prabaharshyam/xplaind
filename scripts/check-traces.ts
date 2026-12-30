@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
-const needed = new Set<string>(["public/brand/xplaind-wordmark.png", ".content/bundle.json", ".content/translations.json"]);
+const needed = new Set<string>(["public/brand/xplaind-wordmark-dark.png", "src/fonts/cabinet-grotesk-500.ttf", "src/fonts/cabinet-grotesk-800.ttf", ".content/bundle.json", ".content/translations.json"]);
 for (const dir of ["content", "data"]) {
   if (!fs.existsSync(path.join(root, dir))) continue; // data/ is optional (link-status.json)
   for (const f of fs.readdirSync(path.join(root, dir), { recursive: true }) as string[]) {

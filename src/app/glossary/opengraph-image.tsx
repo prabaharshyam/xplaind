@@ -11,7 +11,5 @@ export default function Image() {
     eyebrow: "AI glossary",
     title: `${getGlossary().length} AI terms in simple English`,
     footer: "From tokens and embeddings to RAG, agents and fine-tuning, each linked to its lesson",
-    from: "#2f5b4e",
-    to: "#a9d1c1",
   });
 }

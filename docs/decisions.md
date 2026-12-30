@@ -1736,3 +1736,10 @@ The owner removed "See your roles and first month without signing up." It read a
 
 - **What it does:** tells people, browsers and AI assistants not to download. It is a request, not a lock.
 - **What is still open:** all 420 files sit at permanent public addresses, and each lesson page names its address in the page and in the data for Google. A lock needs a private store, a sign-in or pass check, and links that expire. No method stops screen recording.
+
+## Share pictures in the brand's look (SE-18, 30 December 2026)
+
+- **The product, not a slogan.** The main picture shows a job and the AI roles that fit it, because that is what a stranger on X needs to understand first.
+- **The roles are written in `src/lib/og-card.tsx`,** not read from content: that picture is part of every page's metadata. `og-card.test.ts` fails when they stop matching the home page.
+- **One look for every page.** The topic colours (`from`, `to`) are gone from the shared card, so a link is recognised as Xplaind first.
+- **The interview score card keeps its own drawing** (AQ-1).

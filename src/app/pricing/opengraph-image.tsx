@@ -10,7 +10,5 @@ export default function Image() {
     eyebrow: "Xplaind Pro",
     title: "Walk into your interview ready",
     footer: "An AI interviewer, a resume matched to the job, a verified certificate · no auto-renewal",
-    from: "#0e4a50",
-    to: "#14b8a6",
   });
 }
