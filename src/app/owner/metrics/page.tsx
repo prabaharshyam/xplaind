@@ -27,7 +27,7 @@ const FUNNEL_LABELS: [string, string][] = [
   ["purchase", "Passes bought"],
 ];
 
-const PLAN_NAMES: Record<string, string> = { pass_week: "7 days", pass_month: "30 days", pass_6month: "6 months", pass_year: "12 months" };
+const PLAN_NAMES: Record<string, string> = { pass_beta: "Beta, 3 days", pass_week: "7 days", pass_month: "30 days", pass_6month: "6 months", pass_year: "12 months" };
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (

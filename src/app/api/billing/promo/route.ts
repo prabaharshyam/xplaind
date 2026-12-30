@@ -26,5 +26,5 @@ export async function POST(request: Request) {
   const plan = PLANS[parsed.data.planId];
   const currency = await requestCurrency();
   const was = priceMinor(plan, currency);
-  return json({ code: check.code, percentOff: check.percentOff, amount: passMinor(plan.id, currency, check.percentOff), was, currency });
+  return json({ code: check.code, percentOff: check.percentOff, planId: check.planId, amount: passMinor(plan.id, currency, check.percentOff), was, currency });
 }

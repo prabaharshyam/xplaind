@@ -56,7 +56,8 @@ export function RenewalNoteCard() {
         .catch(() => null);
       if (!live || !pass) return;
       const now = Date.now();
-      const note: RenewalNote = { ...read(), until: pass.active ? pass.validUntil : null, asked: now };
+      // PAY-34: a free beta pass cannot be renewed, and it is in its last three days from the start.
+      const note: RenewalNote = { ...read(), until: pass.active && pass.planId !== "pass_beta" ? pass.validUntil : null, asked: now };
       const day = reminderDue(note, now);
       // Not over another window (a sign-up, a payment); the next page asks again.
       if (!day || !note.until || document.querySelector("dialog[open]")) return void save(note);

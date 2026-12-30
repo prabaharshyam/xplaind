@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rupees } from "./plans";
+import { ON_SALE_PLAN_IDS, PLANS, rupees } from "./plans";
 import { checkPromo, discountedPaise, normaliseCode } from "./promo";
 
 describe("promo codes (PAY-9)", () => {
@@ -21,9 +21,9 @@ describe("promo codes (PAY-9)", () => {
 });
 
 /** A fake service client: the code row and whether this account already used it. */
-function admin(promo: Record<string, unknown> | null, used = false) {
+function admin(promo: Record<string, unknown> | null, used = false, passUntil: string | null = null) {
   const table = (name: string) => {
-    const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: name === "promo_codes" ? promo : used ? { code: "x" } : null }) };
+    const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: name === "promo_codes" ? promo : name === "entitlements" ? (passUntil ? { valid_until: passUntil } : null) : used ? { code: "x" } : null }) };
     return chain;
   };
   return { from: table } as never;
@@ -34,7 +34,20 @@ describe("checkPromo (PAY-9)", () => {
   const U = "user-1";
 
   it("allows an active code on the 30-day pass for an account that has not used it", async () => {
-    expect(await checkPromo(admin(row), "XP50OFF", "pass_month", U)).toEqual({ ok: true, code: "xp50off", percentOff: 50 });
+    expect(await checkPromo(admin(row), "XP50OFF", "pass_month", U)).toEqual({ ok: true, code: "xp50off", percentOff: 50, planId: "pass_month" });
+  });
+
+  it("PAY-34: a beta code starts the free 3-day beta pass, once, and never over a running pass", async () => {
+    const beta = { code: "testbeta", percent_off: 100, plan_ids: ["pass_beta"], active: true, expires_at: null };
+    const now = new Date("2026-12-29T10:00:00Z");
+    expect(await checkPromo(admin(beta), "TESTBETA", "pass_month", U, now)).toEqual({ ok: true, code: "testbeta", percentOff: 100, planId: "pass_beta" });
+    expect((await checkPromo(admin(beta, false, "2026-12-01T00:00:00Z"), "testbeta", "pass_month", U, now)).ok).toBe(true);
+    expect(await checkPromo(admin(beta, false, "2027-02-01T00:00:00Z"), "testbeta", "pass_month", U, now)).toMatchObject({ ok: false, reason: /already have Pro/ });
+    expect(await checkPromo(admin(beta, true), "testbeta", "pass_month", U, now)).toMatchObject({ ok: false, reason: /already used/ });
+    expect((await checkPromo(admin(beta), "testbeta", "pass_year", U, now)).ok).toBe(false);
+    expect((await checkPromo(admin({ ...beta, active: false }), "testbeta", "pass_month", U, now)).ok).toBe(false);
+    expect(PLANS.pass_beta.days).toBe(3);
+    expect(ON_SALE_PLAN_IDS).not.toContain("pass_beta");
   });
 
   it("refuses unknown, switched-off, expired, used, or other-pass codes", async () => {
