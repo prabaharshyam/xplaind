@@ -66,7 +66,15 @@ export default function JobsPage() {
         icon="target"
         eyebrow="Jobs and salaries"
         title="AI jobs and salaries"
-        lead="What AI roles pay, by level."
+        lead={
+          <p>
+            What AI roles pay, by level. New to these titles?{" "}
+            <Link href="/blog/top-ai-roles" className="underline decoration-brand-300 underline-offset-4">
+              Compare the top AI roles
+            </Link>
+            .
+          </p>
+        }
       />
 
       <div className="mx-auto w-full max-w-page px-4 pt-6 pb-16 md:px-6 md:pb-24">
