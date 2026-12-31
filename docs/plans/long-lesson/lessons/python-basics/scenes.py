@@ -106,9 +106,9 @@ def s_grades():
     s = P("d06:somebody has"); fall = K(0.0, ("d07:python goes", 1.0, .8)); y = lerp(230, 370, fall); x = 330; person("nina", x, y + 0, 190, s, "calm" if fall < 1 else "glad", .5); num("80", x, y + 145, "i", s, 150, 90, 56); arrow(460, y, 545, y, P("d07:first yes"), TEAL, 9); spark(1450, 370, "d07:first yes", 230, TEAL); guess("d06", 960, 930, "which grade?"); q = P("d07:never gets"); cross(1450, 570, 70, q, 12); hand("never asked", 1120, 590, 60, RED, "c", 0); hand("put the strictest one first", 960, 960, 78, DEEP, "c", P("d07:put the strictest", 1.0))
 def s_cards():
     row = P("e03", .9, io); X = [440, 960, 1480]; y = 480
-    hand("three today, forty tomorrow", 960, 250, 72, DEEP, "c", V("e01:three today", "e02", .8)); 
+    hand("one order: easy", 440, 250, 72, TEAL, "c", V(at("e01") + .3, "e01:three today", .6)); hand("three today, forty tomorrow", 960, 250, 72, DEEP, "c", V("e01:three today", "e02", .8)); 
     [ghost(X[i] - 230, y - 130, 460, 260, P(at("e01") + .15 * i) * (1 - P(at(["e02", "e03:sana", "e03:leo"][i]) + .3, .3)), 20) for i in range(3)]
-    for i in range(3): person(WHO[i][1], X[i], y, 170, V(at("e01:three today") + .2 * i, ["e02", "e03:sana", "e03:leo"][i]), "calm", .5, talk=False)
+    for i in range(3): person(WHO[i][1], X[i], y, 170, V(at("e01") + .15 if i == 0 else at("e01:three today") + .2 * i, ["e02", "e03:sana", "e03:leo"][i]), "calm", .5, talk=False)
     [ic("clipboard-list", 340 + 65 * (k % 20), 730 + 84 * (k // 20), 50, V(at("e01:forty") + .035 * k, "e02"), TEAL) for k in range(40)]
     for i in range(3): c = ["e02", "e03:sana", "e03:leo"][i]; idx = P("e04:tom is number") if i == 0 else P("e06:zero one"); w = wob(i, 4); ordercard(i, X[i] + w[0], y + w[1], P(c, .6), 1, P("e06") if i == 2 else 0)
     txt("a dictionary", 430, 700, 54, AMBER, "head", "c", P("e02:a dictionary") * (1 - P("e04-0.4", .4))); b = P("e03:that's a list", .7); 

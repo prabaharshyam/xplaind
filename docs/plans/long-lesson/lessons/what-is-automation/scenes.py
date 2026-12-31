@@ -53,7 +53,8 @@ def s_hook():
 def s_old():
     S_ = [("arrives", "mail", "b01:an email comes"), ("read", "mail-open", "b01:somebody reads"), ("copy", "table", "b01:they copy"), ("reply", "send", "b01:they write back"), ("forward", "users", "b01:they forward")]; m = P("b02", .8, io); y = lerp(480, 330, m); act = (G.t * 1.5) % 5 if G.t > at("b06") else -1
     for i, (s, n, c) in enumerate(S_):
-        x = 290 + 335 * i; ghost(x - 85, y - 85, 170, 170, P(at("b01") + .08 * i) * (1 - P(at(c) + .2, .3)), 85)
+        if i == 0: hand("how it used to go", 960, 290, 92, DEEP, "c", V(at("b01") + .1, "b01:they write back", .8))
+        x = 290 + 335 * i; txt(str(i + 1), x, y + 26, 72, HAIR, "bold", "c", V(at("b01") + .2 + .1 * i, at(c) - .05)); ghost(x - 85, y - 85, 170, 170, P(at("b01") + .08 * i) * (1 - P(at(c) + .2, .3)), 85)
         if i: flow(curve(x - 335 + 100, y, x - 100, y), P(c), TEAL)
         k = 1 + .12 * max(0, 1 - abs(act - i)) if act >= 0 else 1
         with grp(x, y, z=k): disc(n, x, y, 85, P(c), "tiyat"[i])
@@ -67,7 +68,7 @@ def s_old():
 def s_three():
     A = [("trigger", "zap", "c01:is the trigger", "y", "what starts it"), ("steps", "list-checks", "c04", "t", "each does one thing"), ("data", "file-text", "c05:the data", "i", "what travels between")]; cl = P("c06", .7, io); cur = V("c03", "c04", .6)
     for i, (s, n, c, tn, l) in enumerate(A):
-        x = 130 + 565 * i; ghost(x, 200, 530, 300, P(at("c01:three parts") + .15 * i) * (1 - P(at(c) + .2, .3)), 26); p = P(c, .6); w = wob(i, 4 * cl)
+        x = 130 + 565 * i; num(str(i + 1), x + 265, 350, "g", V(at("c01:three parts") - .3 + .15 * i, c), 130, 130, 80, r=65); ghost(x, 200, 530, 300, P(at("c01:three parts") + .15 * i) * (1 - P(at(c) + .2, .3)), 26); p = P(c, .6); w = wob(i, 4 * cl)
         with grp(dx=w[0], dy=w[1] + 120 * cl): card(x, 200, 530, 300, "w", p, 26, hard=TONES[tn][0] if tn != "y" else GOLD); disc(n, x + 110, 320, 66, p, tn); head(s, x + 205, 346, 72, INK, cue=c); txt(l, x + 60, 446, 42, SOFT, "semi", a=P(at(c) + .5)); num(str(i + 1), x + 478, 246, "g", p, 58, 58, 32, r=29)
     e = 1 - P("c03-0.4", .4)
     for i, (s, n, c) in enumerate((("an email", "mail", "c02:it's a new"), ("a form", "clipboard-list", "c02:a form"), ("a new row", "table", "c02:a new row"), ("9:00 AM", "clock", "c02:the clock"))): p = P(c) * e; disc(n, 330 + 420 * i, 700, 92, p, "y"); txt(s, 330 + 420 * i, 860, 48, INK, "semi", "c", p)
