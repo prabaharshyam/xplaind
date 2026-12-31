@@ -37,7 +37,7 @@ def s_open():
         person("sam", 340, 830, 230, P("a03:for sam"), "oh" if G.t > at("a04") else "glad", .5); txt("Sam, support at a", 490, 815, 44, INK, "semi", a=P("a03:for sam")); txt("broadband company", 490, 872, 44, INK, "semi", a=P("a03:for sam"))
         b = P("a03:one click"); chip("Send to 4,000 customers", 1360, 830, 46, "g", b, icon="send"); cx, cy = K((1820.0, 1000.0), ("a03:one click", (1590.0, 868.0), 1.1)); ic("mouse-pointer", cx, cy, 74, b, INK); mark(1650, 482 + 0, False, P("a04:it's wrong", .5), 52); spark(1650, 482, "a04:it's wrong", 110, RED)
     if w3 > 0:
-        X = [130, 700, 1270]
+        X = [130, 700, 1270]; [soon(X[i], 200, 520, 590, at("a05") + .15 * i, at("a05:three times") + .22 * i + .1) for i in range(3)]
         for i, (t, tone, bad) in enumerate((("one line", "d", None), ("a full brief", "a", None), ("brief + the guide", "t", None))):
             u = P(at("a05:three times") + .22 * i, .7); o = wob(i, 5); answer(i, X[i] + o[0], 200 + o[1], 520, 590, u, t, tone, None); m = P(at("a05:every answer had") + .25 * i); 
             if m > 0: ic("search", X[i] + 400 + o[0], 640 + o[1] + 10 * math.sin(G.t * 1.4 + i), 130, m, RED); 
@@ -45,7 +45,7 @@ def s_open():
 
 def chatbox(x, y, w, h, a, name="assistant"): window(x, y, w, h, name, a)
 def s_oneline():
-    person("sam", 270, 330, 230, P("b01"), "calm" if G.t < at("b04") else "sad", .5, talk=False); bubble(420, 230, 640, 130, "w", V("b01:his boss" if 0 else "b01:sam's boss", "b03", .5)); txt("Why is my Wi-Fi slow?", 470, 312, 50, INK, "semi", a=V("b01:why is my", "b03"))
+    person("sam", 270, 330, 230, P("b01"), "calm" if G.t < at("b04") else "sad", .5, talk=False); bubble(420, 230, 640, 130, "w", V("b01:sam's boss", "b03", .5)); txt("Why is my Wi-Fi slow?", 470, 312, 50, INK, "semi", a=V("b01:why is my", "b03"))
     m = V("b01", "b03"); person("desk", 270, 720, 200, m, "calm", .3); bubble(420, 620, 660, 130, "i", m); txt("A short help article, please", 466, 702, 44, INDIGO, "semi", a=m); txt("Sam's boss", 420, 830, 40, SOFT, "semi", a=m)
     chatbox(1130, 190, 660, 780, P("b01:opens a chat")); bubble(1180, 300, 560, 110, "t", P("b02"), "r"); typed("Write an article about", 1216, 348, 38, DEEP, "semi", "b02:write", 20, hold=0); typed("slow Wi-Fi.", 1216, 392, 38, DEEP, "semi", at("b02:write") + 1.15, 20, hold=.4, lead=0)
     dots = V("b02<", "b03:six hundred"); [G.c.drawCircle(1220 + 34 * i, 490 + 8 * math.sin(G.t * 7 - i), 9, fill(SOFT, dots)) for i in range(3)]
@@ -58,6 +58,7 @@ def s_oneline():
     hand("they don't sell those!", 270, 888, 62, RED, a=V("b04:doesn't even", "b05", .8)); q = P("b05"); hand("bad assistant, or something missing?", 200, 930, 62, DEEP, a=P("b05:bad", 1.2) if G.t > at("b05") else 0); guess("b05", 640, 1000 - 40, "what do you think?") if 0 else None; ringish("b05")
 def ringish(cid): guess(cid, 880, 452)
 def s_newcol():
+    soon(230, 290, 380, 380, "b06", "b06:new colleague+0.1", 190)
     person("new", 420, 480, 380, P("b06:new colleague"), "glad" if G.t < at("b07") else "oh", .4); chip("first day", 420, 740, 48, "y", P("b06:first morning"), hard=GOLD)
     for i, (n, s, c) in enumerate((("book-open", "has read almost everything", "b06:read almost"),)): disc(n, 800, 330, 70, P(c), "t"); txt(s, 900, 348, 56, INK, "semi", a=P(c))
     for i, (n, s, c) in enumerate((("building-2", "your company", "b06:your company"), ("users", "your customers", "b06:your customers"), ("package", "your products", "b06:your products"))): x = 860 + 340 * i; p = P(c); disc(n, x, 560, 78, p, "d"); txt(s, x, 700, 42, SOFT, "semi", "c", p); cross(x, 560, 40, P(at(c) + .3, .4), 10)
@@ -66,16 +67,17 @@ def s_newcol():
     chip("the average of everything", 1400, 850, 0.1, "d", 0)
     if b > 0: chip("mistake 1: a hole you left open", 1230, 960, 50, "r", P("b08:mistake number one"), hard=0xFFE3A79C)
 SL = [("who's asking, who reads", "user-round", "c02", ["I work for a broadband provider.", "It's for customers at home."]), ("the job", "clipboard-list", "c03", ["Write a help article:", "“Why is my Wi-Fi slow?”"]), ("what it can't know", "key-round", "c04", ["Cover router place, too many", "devices, when to restart. No brands."]), ("what it looks like", "file-text", "c05", ["250 words. Simple English.", "Numbered steps."])]
+LC = [("c02:i work for", "c02:for customers"), ("c03:write a help", "c03:why is my"), ("c04:cover where", "c04:and when"), ("c05:two hundred", "c05:numbered")]
 def s_brief():
     f = P("c07", .8, io); g = P("c09", .8, io)
     with grp(960, 560, dx=-250 * f * 0, z=1, a=1 - g):
         head("four things to hand over", 130, 236, 72, cue="c01:four things")
         for i, (n, q, c, ls) in enumerate(SL):
             x, y = 130 + 840 * (i % 2), 290 + 275 * (i // 2); ghost(x, y, 810, 245, P(at("c01:four things") + .12 * i) * (1 - P(at(c) + .2, .3)), 22); a = P(c, .6); act = V(c, SL[i + 1][2] if i < 3 else "c06"); card(x, y, 810, 245, "w", a, 22, hard=mix(HAIR, TEAL, act)); disc(q, x + 80, y + 76, 46, a, "t"); txt(n, x + 146, y + 92, 42, TEAL, "semi", a=a); num(str(i + 1), x + 758, y + 56, "g", a, 60, 60, 34, r=30)
-            for j, l in enumerate(ls): txt(l, x + 40, y + 168 + 50 * j, 40, INK, "sans", a=P(at(c) + .7 + .7 * j))
+            for j, l in enumerate(ls): txt(l, x + 40, y + 168 + 50 * j, 40, INK, "sans", a=P(LC[i][j]))
         o = 1 - f; head("a prompt", 1790, 236, 72, AMBER, "r", "c06:called a prompt", a=o); hand("= a good handover", 960, 930, 70, DEEP, "c", P("c06:good handover", .8), 1 - P("c07-0.35", .35))
         if f > 0: card(130, 862, 1660, 124, "y", f, 22, hard=GOLD); typed("Before you start, ask me any questions you need answered.", 180, 940, 50, INK, "semi", "c07:before you start", 26); 
-        h = P("c08:now it asks"); 
+        h = P("c08:now it asks"); chip("Which router?", 1185, 212, 40, "i", P("c08:so the holes", .5)); chip("How many devices?", 1590, 212, 40, "i", P(at("c08:so the holes") + .5, .5));
         if h > 0: ic("circle-help", 1700, 924, 74, h, RED)
     if g > 0:
         with grp(a=g):
@@ -140,7 +142,7 @@ def s_guide():
                 hand("like music next door", 1470, 880, 64, DEEP, "c", P("e09:music", .8))
         if G.t > at("e10"):
             for i, (s, k, c) in enumerate((("section 3 is real", True, "e10:is real"), ("it's on the topic", True, "e10:right thing"), ("it doesn't say that", False, "e10:it just doesn't"))): mark(1190, 270 + 105 * i, k, P(c), 34); txt(s, 1250, 288 + 105 * i, 50, INK, "semi", a=P(c))
-            chip("mistake 3", 1330, 640, 50, "r", P("e11:mistake number"), hard=0xFFE3A79C); txt("A source is only proof", 1150, 770, 54, INK, "head", a=P("e11:a source is")); txt("once you've opened it.", 1150, 836, 54, TEAL, "head", a=P("e11:once you've"))
+            chip("mistake 3", 1330, 640, 50, "r", P("e11:mistake number"), hard=0xFFE3A79C); hand("looks like proof", 1512, 658, 56, RED, a=P("e11:looks like proof", .8)); txt("A source is only proof", 1150, 770, 54, INK, "head", a=P("e11:a source is")); txt("once you've opened it.", 1150, 836, 54, TEAL, "head", a=P("e11:once you've"))
 def s_why():
     v = V("f01", "f02"); disc("book-open", 560, 540, 130, v, "t"); flow(curve(710, 540, 1160, 540), P("f01:still") * v, TEAL, fade=v); disc("file-text", 1320, 540, 130, V("f01:still", "f02"), "r"); hand("how?", 960, 470, 90, RED, "c", V("f01:get it wrong", "f02", .6)); txt("it read the guide", 560, 740, 46, TEAL, "semi", "c", v); txt("and got it wrong", 1320, 740, 46, RED, "semi", "c", V("f01:get it wrong", "f02"))
     txt("the next word", 130, 230, 60, INK, "head", a=P("f02")); s = "The 5 GHz band  "; txt(s, 130, 380, 72, INK, "semi", a=P("f02:it writes")); x0 = 130 + tw(s, 72, "semi"); line(x0, 396, x0 + 380, 396, P("f02:it writes"), SOFT, 6)
@@ -197,6 +199,7 @@ def s_table():
         G.c.drawRoundRect(rect(T0, 760, T1 - T0, 34), 10, 10, fill(0xFFC49A6C)); [G.c.drawRect(rect(x, 794, 30, 190), fill(0xFFA97F55)) for x in (T0 + 60, T1 - 90)]
         ck = V("i01", "i03:called the"); h_ = K(7.0, (at("i01") + .6, 9.0, 3.2), ("i01:and at eleven", 11.0, 1.4)); G.c.drawCircle(960, 340, 130 * back(ck), fill(WHITE, ck)); G.c.drawCircle(960, 340, 130 * back(ck), stroke(INK, 7, ck)); [G.c.drawLine(960 + 108 * math.sin(k * math.pi / 6), 340 - 108 * math.cos(k * math.pi / 6), 960 + 118 * math.sin(k * math.pi / 6), 340 - 118 * math.cos(k * math.pi / 6), stroke(SOFT, 5, ck)) for k in range(12)]; an = h_ * math.pi / 6; G.c.drawLine(960, 340, 960 + 64 * math.sin(an), 340 - 64 * math.cos(an), stroke(INK, 11, ck)); an = h_ * 2 * math.pi; G.c.drawLine(960, 340, 960 + 92 * math.sin(an), 340 - 92 * math.cos(an), stroke(TEAL, 7, ck))
         person("sam", 1290, 652, 190, V("i01", "i01:at eleven"), "glad", -.5); soon(450, 670, 260, 88, "i01+1.2", "i01:no brand names+0.1", 8)
+        bt = V("i02:an assistant can", "i04"); disc("bot", 1690, 690 + 5 * math.sin(G.t * 1.6), 92, bt, "t");
         r = np.random.default_rng(2); fall = P("i03:fallen off", 1.0, lambda x: clamp(x) ** 2)
         with grp(560, 700, dx=-230 * fall, dy=225 * fall, r=-20 * fall): 
             sq = P("i01:no brand names"); card(450, 670, 260, 88, "y", sq, 8, hard=GOLD); txt("no brand names", 580, 726, 32, INK, "semi", "c", sq); txt("9:00", 580, 650, 30, SOFT, "semi", "c", sq * (1 - P("i02:every question")))
