@@ -126,14 +126,14 @@ def frame(c, t):
     txt(URL, 1790, 1040, 26, mix(SOFT, PAPER, .15), "monob", "r", 1, 0)
 def image(t, scale=1.0): s = skia.Surface(int(W * scale), int(H * scale)); c = s.getCanvas(); c.scale(scale, scale); frame(c, t); return s
 def chunk(a, b, out):
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-threads", "1", out], stdin=subprocess.PIPE); s = skia.Surface(W, H)
     for f in range(a, b): c = s.getCanvas(); c.resetMatrix(); frame(c, f / FPS); p.stdin.write(s.toarray(colorType=skia.kRGBA_8888_ColorType).tobytes())
     p.stdin.close(); assert p.wait() == 0
 PIECE = 30          # seconds
 def piece(i, d):
     import hashlib
-    n = int(TL.TOTAL * FPS); a, b = i * PIECE * FPS, min((i + 1) * PIECE * FPS, n); h = hashlib.md5(f"{FPS} {a} {b} 1".encode()); out = f"{d}/{i:02d}.mp4"
+    n = int(TL.TOTAL * FPS); a, b = i * PIECE * FPS, min((i + 1) * PIECE * FPS, n); h = hashlib.md5(f"{FPS} {a} {b} 2".encode()); out = f"{d}/{i:02d}.mp4"
     for f in range(a, b, FPS // 5): h.update(image(f / FPS, .25).toarray().tobytes())
     if os.path.exists(out) and os.path.exists(out + ".sig") and open(out + ".sig").read() == h.hexdigest(): return
     chunk(a, b, out); open(out + ".sig", "w").write(h.hexdigest())
