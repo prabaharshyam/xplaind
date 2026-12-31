@@ -37,7 +37,7 @@ def s_open():
         person("sam", 340, 830, 230, P("a03:for sam"), "oh" if G.t > at("a04") else "glad", .5); txt("Sam, support at a", 490, 815, 44, INK, "semi", a=P("a03:for sam")); txt("broadband company", 490, 872, 44, INK, "semi", a=P("a03:for sam"))
         b = P("a03:one click"); chip("Send to 4,000 customers", 1360, 830, 46, "g", b, icon="send"); cx, cy = K((1820.0, 1000.0), ("a03:one click", (1590.0, 868.0), 1.1)); ic("mouse-pointer", cx, cy, 74, b, INK); mark(1650, 482 + 0, False, P("a04:it's wrong", .5), 52); spark(1650, 482, "a04:it's wrong", 110, RED)
     if w3 > 0:
-        X = [130, 700, 1270]; [soon(X[i], 200, 520, 590, at("a05") + .15 * i, at("a05:three times") + .22 * i + .1) for i in range(3)]
+        X = [130, 700, 1270]; [soon(X[i], 200, 520, 590, at("a05") + .5 + .12 * i, at("a05:three times") + .22 * i + .1) for i in range(3)]
         for i, (t, tone, bad) in enumerate((("one line", "d", None), ("a full brief", "a", None), ("brief + the guide", "t", None))):
             u = P(at("a05:three times") + .22 * i, .7); o = wob(i, 5); answer(i, X[i] + o[0], 200 + o[1], 520, 590, u, t, tone, None); m = P(at("a05:every answer had") + .25 * i); 
             if m > 0: ic("search", X[i] + 400 + o[0], 640 + o[1] + 10 * math.sin(G.t * 1.4 + i), 130, m, RED); 

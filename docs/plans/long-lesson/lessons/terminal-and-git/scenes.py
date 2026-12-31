@@ -40,13 +40,13 @@ def bigkey(cx, cy, s, a, color=GOLDD, r=0.0):
 # ---- a, the opening
 def s_open():
     th = P("a03", .8, io); x0, y0, w, h = 640, 190, 1150, 640; de = P("a02:deletes the file", .7, io); up = V("a02:sends it again", at("a02:sends it again") + 1.5)
-    window(x0, y0, w, h, "Lucas's project, on the internet", P("a01:just put", .7)); ic("globe", x0 + w - 60, y0 + 32, 36, P("a01:just put"), SOFT)
+    window(x0, y0, w, h, "Lucas's project, on the internet" if G.t > at("a01:the internet") else "Lucas's project, on his laptop", P("a01", .7)); spark(x0 + w - 60, y0 + 32, "a01:the internet", 90); chip("now online", x0 + w - 190, y0 + h - 70, 40, "t", V("a01:the internet", "a02:deletes the file"), icon="globe"); ic("globe", x0 + w - 60, y0 + 32, 36, P("a01:the internet"), SOFT)
     person("lucas", 330, 400, 330, P("a01"), "oh" if at("a01:a mistake") < G.t < at("a02:sends") else "glad" if G.t < at("a03") else "calm", .6); txt("Lucas", 330, 640, 54, INK, "head", "c", P("a01:lucas"))
-    b = P("a01:just put"); soon(x0, y0, w, h, "a01+0.4", "a01:just put+0.2", 20)
+    b = P("a01"); soon(x0 + 60, y0 + 102, 440, 96, "a01+0.4", "a01:a secret+0.1", 14)
     for i, f in enumerate([KEYF] + PY):
         y = lerp(y0 + 150 + 130 * i, y0 + 150 + 130 * (i - 1), de) if i else y0 + 150; a = b * (1 if i else 1 - de); dx = 500 * de if not i else 0
-        with grp(dx=dx): fil(f, x0 + 280, y, P(at("a01:just put") + .1 * i) * (1 if i else 1 - de), 440, h=96, size=42)
-        if i == 0: hand("a secret key!", x0 + 560, y + 18, 72, RED, a=P("a01:just put+0.5", .8), fade=1 - de); loop(x0 + 280, y, 262, 74, P("a01:just put+0.3", .7), RED, 6, 1 - de)
+        with grp(dx=dx): fil(f, x0 + 280, y, P(at("a01") + .25 + .12 * i if i else "a01:a secret") * (1 if i else 1 - de), 440, h=96, size=42)
+        if i == 0: hand("a secret key!", x0 + 560, y + 18, 72, RED, a=P("a01:a secret+0.3", .8), fade=1 - de); loop(x0 + 280, y, 262, 74, P("a01:a secret+0.2", .7), RED, 6, 1 - de)
     chip("sent again", x0 + w - 190, y0 + h - 70, 40, "t", up, icon="upload"); mark(x0 + w - 330, y0 + 330, True, P("a02:it really isn't") * (1 - th), 70); txt("no key here", x0 + w - 330, y0 + 460, 46, TEAL, "semi", "c", P("a02:it really isn't") * (1 - th))
     if th > 0:
         px = lerp(2100, 1500, th); person("desk", px, 430, 250, th, "calm", -.7, bg=0xFFD9D7E6); txt("a stranger", px, 610, 44, INK, "semi", "c", th); k = P("a03:still read it", .7); chip("WEATHER_API_KEY = made-up-key-7f3a", 1215, 900, 44, "y", k, f="monob", hard=RED); arrow(1500, 660, 1420, 836, P("a03:still read it+0.2"), RED, 7, -.15)
@@ -196,7 +196,7 @@ def s_msgs():
         rich([("fix the totals ", INK, "semi"), ("and", RED, "bold"), (" add marks", INK, "semi")], 960, 900, 62, "c", V("f04:if you need", "f04:it's probably two")); under(960 - 50, 916, 110, V("f04:if you need+0.5", "f04:it's probably two"), RED, 8); txt("fix the totals", 700, 900, 58, TEAL, "semi", "c", P("f04:it's probably two+0.3")); txt("add marks", 1220, 900, 58, TEAL, "semi", "c", P("f04:it's probably two+0.3")); hand("one photo, one idea", 960, 215, 76, DEEP, "c", P("f04:one photo", .8))
 LOG = [("5559ec7", "Add README with examples"), ("d305d87", "Add weather fetcher"), ("b5c8ce8", "Add marks calculator"), ("c045e32", "Handle empty amounts"), ("88f1132", "Add expense totals by category")]
 def s_log():
-    q = V("f05", "f05:he types", .5)
+    q = V("f05", "f05:he types", .5); photo(960, 500, 1.6, V("f05", "f05:he fixes"), PY[:1], "Add expense totals", 1)
     for i, (n, l, c) in enumerate((("wrench", "Handle empty amounts", "f05:he fixes"), ("plus", "Add marks calculator", "f05:he adds"))): p = P(c) * q; photo(600 + 720 * i, 500, 1.6, p, PY[:1 + i], l, -2 + 4 * i); flash(600 + 720 * i, 500, at(c) + .1, 500, 560)
     m = P("f07", .8, io); a = P("f05:he types"); x = lerp(330, 130, m); rows = [("f05:git log", "git log --oneline", "$")] + [(at("f05:there's his whole") + .12 * i, f"{h} {s}", "o") for i, (h, s) in enumerate(LOG)]
     w = 1260; Y = term(x, 230, w, 560, rows, "terminal: the real one", a, 44, 1.7)

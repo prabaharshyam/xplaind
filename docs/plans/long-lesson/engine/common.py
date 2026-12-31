@@ -11,7 +11,7 @@ def quiz(items, title="Your turn"):
                 with grp(960 + 330 * d, 690, dx=w[0], dy=w[1], r=5 * d): card(960 + 330 * d - 140, 560, 280, 300, "w", q, 24, hard=DEEP); num("?", 960 + 330 * d, 710, "g", q, 130, 130, 84, r=65)
             head(title, 960, 420, 170, INK, "c", k0)
     for i, (q, n, ql, ac, ans, why, ok) in enumerate(items):
-        nx = items[i + 1][0] + "-0.35" if i + 1 < len(items) else None; a = V(q, nx); dx = 160 * (1 - P(q, .8, out5)) - (200 * io((G.t - at(nx)) / .4) if nx else 0)
+        nx = items[i + 1][0] + "+0.05" if i + 1 < len(items) else None; a = V(q, nx); dx = 160 * (1 - P(q, .8, out5)) - (200 * io((G.t - at(nx)) / .4) if nx else 0)
         if a <= 0: continue
         up = P(ac, .7); h = lerp(480, 640, io((G.t - at(ac)) / .7))
         with grp(dx=dx, a=a):
