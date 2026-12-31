@@ -15,6 +15,7 @@ test.describe("in India", () => {
     page.on("request", (r) => void (/facebook/.test(new URL(r.url()).hostname) && meta.push(r.url())));
     await page.goto(`/roadmap/ai-engineer?${AD}`);
     await expect(notice(page)).toBeVisible();
+    await expect(notice(page)).toContainText("measure our ads and show you more");
     expect(await sent(page)).toEqual(["PageView"]);
     const box = (await notice(page).boundingBox())!;
     expect(box.height).toBeLessThanOrEqual(56);

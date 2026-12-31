@@ -1,11 +1,12 @@
 // AN-4 (2026-12-30, owner request): Meta's Pixel, only for people who arrive from one of our paid Facebook or Instagram
 // ads. In India a small notice says so and has "Turn off"; in Europe and the UK nothing loads without a yes; everyone else,
 // and anyone who finds the site on their own, never loads it. Meta gets page visits, sign-ups, checkout starts and
-// purchases (amount and currency). Never a name, email, phone number, order number or anything typed.
+// purchases (amount and currency), to measure our ads and to show them again (since 2026-12-31). Never a name, email, phone number, order number or anything typed.
 
 export const META_PIXEL_ID = "1949189966448719"; // Public by design: every visitor's browser sees it.
 const KEY = "xp-meta-pixel";
 const DAYS = 7; // As long as Meta credits a sale to an ad click.
+const WORDS = 2; // The notice's wording. Raise it when Meta's cookies get a new purpose: everyone who agreed is told, or asked, once more.
 const HOSTS = ["xplaind.app", "www.xplaind.app"];
 
 export type PixelMode = "notice" | "ask" | "none";
@@ -40,7 +41,7 @@ export function metaEvent(event: string, props?: Record<string, unknown>): [stri
   return null;
 }
 
-type Saved = { on: boolean; seen?: boolean; until?: number };
+type Saved = { on: boolean; seen?: boolean; until?: number; words?: number };
 
 function read(): Saved | null {
   try {
@@ -52,7 +53,7 @@ function read(): Saved | null {
 
 function save(value: Saved): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(value));
+    window.localStorage.setItem(KEY, JSON.stringify({ ...value, words: WORDS }));
   } catch {
     // Storage is blocked: nothing is remembered, so the Pixel stays off.
   }
@@ -68,7 +69,7 @@ export function metaVisitor(): boolean {
 export function pixelOn(): boolean {
   if (typeof window === "undefined") return false;
   const s = read();
-  return !!s?.on && (s.until ?? 0) > Date.now();
+  return !!s?.on && s.words === WORDS && (s.until ?? 0) > Date.now();
 }
 
 /** Run once per page load. Returns what to show: the notice, the question, or nothing. */
@@ -76,11 +77,15 @@ export function arrive(): PixelMode {
   const saved = read();
   if (saved && !saved.on) return "none"; // Said no: never asked again.
   if ((navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return "none";
-  if (!fromMetaAd(window.location.search)) return pixelOn() && !saved?.seen ? "notice" : "none";
+  const ad = fromMetaAd(window.location.search);
+  const old = saved !== null && saved.words !== WORDS; // Agreed to earlier words, so not to these.
+  if (!ad && !old) return pixelOn() && !saved?.seen ? "notice" : "none";
+  const until = ad ? later() : (saved?.until ?? 0);
+  if (until <= Date.now()) return "none";
   const mode = pixelMode(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  if (saved?.seen) save({ ...saved, until: later() }); // Agreed before: a new ad click starts the 7 days again.
-  else if (mode === "notice") save({ on: true, until: later() });
-  return saved?.seen ? "none" : mode;
+  if (saved?.seen && !old) save({ ...saved, until }); // Agreed before: a new ad click starts the 7 days again.
+  else if (mode === "notice") save({ on: true, until });
+  return saved?.seen && !old ? "none" : mode;
 }
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; push: unknown; loaded: boolean; version: string; disablePushState: boolean };

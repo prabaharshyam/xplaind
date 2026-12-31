@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
   path: "/privacy",
 });
 
-const UPDATED = "30 December 2026";
+const UPDATED = "31 December 2026";
 
 const contact: string = BUSINESS.email;
 
@@ -82,7 +82,7 @@ const STORED: [string, string, string][] = [
   [
     "Visits from our Facebook and Instagram ads",
     "Only if you open Xplaind from one of our paid ads there: the pages you visit, and whether you sign up, start a checkout or buy a pass (the amount, not the pass). These go to Meta with its own cookie number, your network address and browser details. We never send your name, email, phone number, order number or anything you type.",
-    "To learn which ads work. It stops 7 days after you open the ad. Meta's cookies on this site last up to 90 days, or until you turn them off below.",
+    "To learn which ads work, and to show you our ads again on Facebook and Instagram for up to 30 days after the last visit we sent to Meta. Sending stops 7 days after you last opened one of our ads. Meta's cookies on this site last up to 90 days, or until you turn them off below.",
   ],
   [
     "Course link clicks",
@@ -105,7 +105,7 @@ const PROCESSORS: [string, string][] = [
   ...(analyticsKey()
     ? ([["PostHog", "Counts page visits and a few steps, such as starting the placement test, signing up or buying a pass, without cookies and without anything that identifies you or your device."]] as [string, string][])
     : []),
-  ["Meta (Facebook and Instagram)", "Measures our ads there with its Pixel, only for people who come from one of those ads. Meta can link the visit to your Facebook or Instagram account and use it under its own privacy policy."],
+  ["Meta (Facebook and Instagram)", "With its Pixel, measures our ads there and shows them again to people who came from one of those ads, and no one else. Meta can link the visit to your Facebook or Instagram account and use it under its own privacy policy."],
   // ADS-5: only while its id is set.
   ...(adTagsOn()
     ? ([["Google Ads", "Only if you press Allow: measures our ads and shows them again to people who visited. It receives the pages you open here, whether you signed up or bought a pass, what you paid and the order number, its own cookies, your network address and the kind of browser. We never send it your name, email, answers or anything you type."]] as [string, string][])
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
         icon="shield"
         eyebrow="Privacy"
         title="Privacy policy"
-        lead="The short version: no ads on the site and nothing sold. Meta's cookies are used only if you come from one of our Facebook or Instagram ads, and you can turn them off. Without an account, your progress never leaves your device."
+        lead="The short version: no ads on the site and nothing sold. If you come from one of our Facebook or Instagram ads, Meta's cookies measure our ads and help us show you more of them, and you can turn them off. Without an account, your progress never leaves your device."
       >
         <p className="text-sm text-zinc-700 dark:text-zinc-300">Last updated {UPDATED}.</p>
       </PageHero>
@@ -169,9 +169,11 @@ export default function PrivacyPage() {
         <h2 id="cookies" className={`${H2} scroll-mt-24`}>Cookies and analytics</h2>
         <p className={P}>
           We show no ads on Xplaind. We do advertise on Facebook and Instagram, and if you open the site from one of those ads we use
-          Meta&apos;s Pixel, which sets cookies, to see which ads work. In India it is on when you arrive and a small notice lets you turn it
-          off. In Europe and the UK it stays off unless you say yes. Everywhere else, and for anyone who finds Xplaind another way, it is
-          never loaded. If your browser sends the Global Privacy Control signal, it stays off.
+          Meta&apos;s Pixel, which sets cookies, to see which ads work and to show you our ads again. In India it is on when you arrive and a
+          small notice lets you turn it off. In Europe and the UK it stays off unless you say yes. Everywhere else, and for anyone who finds Xplaind another way, it is
+          never loaded. If your browser sends the Global Privacy Control signal, it stays off. If you turn Meta&apos;s cookies off, we stop
+          sending your visits at once. Meta may still show you our ads for up to 30 days, from visits already sent. You can also limit this
+          in your Facebook or Instagram ad settings.
         </p>
         <PixelSwitch />
         {adTagsOn() && (
@@ -198,7 +200,8 @@ export default function PrivacyPage() {
         <h2 className={H2}>Under 18</h2>
         <p className={P}>
           Accounts are for people aged 18 and over. Anyone younger can use everything that does not need an account, and nothing about them is
-          stored on our servers. If you are under 18 and came from one of our ads, please turn Meta&apos;s cookies off above.
+          stored on our servers. Our ads are for people aged 18 and over. If you are under 18 and came from one of them, please turn
+          Meta&apos;s cookies off above.
         </p>
 
         <h2 className={H2}>Your choices</h2>

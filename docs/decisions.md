@@ -1757,6 +1757,15 @@ The owner removed "See your roles and first month without signing up." It read a
 - **Why:** the owner is about to run social and Google ads. The walk from an ad to a payment showed the button below the first phone screen on job pages, an account asked for only after Pay, and no way to tell which ad brought a sale.
 - **Ads should point at `/switch/<field>`**, one page for each audience, not at the home page.
 - **Pixels, on the owner's word ("Just add pixels and re targeting").** Google's tag starts when his id is set. It asks first and loads nothing before a yes. No email or phone is sent, not even hashed.
-- **One Meta Pixel, not two.** This work first built its own, asking every visitor, with a sale event from the server. AN-4 was built the same day in another session. Both together would show two notices and count sales twice, so the owner chose AN-4 for Meta. The cost: Meta misses sales that an ad blocker hides, and retargeting on Meta needs new words in the notice and on the privacy page first.
+- **One Meta Pixel, not two.** This work first built its own, asking every visitor, with a sale event from the server. AN-4 was built the same day in another session. Both together would show two notices and count sales twice, so the owner chose AN-4 for Meta. The cost: Meta misses sales that an ad blocker hides, and retargeting on Meta needed new words in the notice and on the privacy page first (done on 31 December, below).
 - **One question for each visitor.** Someone who came from a Meta ad is not asked about Google too.
 - **Left alone:** the struck prices, the sign-up wall on first lessons, where the price sits on the home page, emails to people who stop half-way, and the monthly AI cap.
+
+## Showing our ads again on Meta (AN-4, 31 December 2026)
+
+- **Why:** the owner asked for retargeting. The notice and the privacy page said only that Meta's cookies measure our ads, so using them for more would have broken our own words.
+- **New words, same size:** "We use Meta cookies to measure our ads and show you more." It keeps the notice at two lines on a 360 px phone.
+- **An old yes is not a yes to this.** `WORDS` in `meta-pixel.ts` numbers the wording. Anyone who agreed to an earlier number is told once more; in Europe and the UK the Pixel stays off until they answer. A no stays a no.
+- **30 days** is the promise on the privacy page (Meta allows up to 180), so the audience in Ads Manager must be set to 30 days or fewer.
+- **Turning off does not empty Meta's list.** Our site stops sending at once, but Meta keeps a visitor in the audience until the period ends. The privacy page says so.
+- **Unchanged:** who the Pixel loads for, the 7 days, and Meta's 90-day cookies. So only people who came from a paid Meta ad can be shown ads again.

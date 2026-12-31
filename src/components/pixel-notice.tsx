@@ -34,7 +34,7 @@ export function PixelNotice() {
       className="xp-pixel-notice fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-1 rounded-2xl bg-white py-1.5 pr-1.5 pl-3 text-xs leading-4 text-zinc-700 shadow-lg ring-1 ring-zinc-900/10 print:hidden dark:bg-zinc-900 dark:text-zinc-300 dark:ring-white/15"
     >
       <p className="mr-1">
-        {ask ? "18 or older? Let Meta cookies show us which ads work. " : "Meta cookies show us which ads work. "}
+        {ask ? "18 or older? Let Meta cookies measure our ads and show you more. " : "We use Meta cookies to measure our ads and show you more. "}
         <Link href="/privacy#cookies" className="underline underline-offset-2">
           Details
         </Link>
