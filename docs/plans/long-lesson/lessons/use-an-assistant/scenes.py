@@ -156,7 +156,7 @@ def s_layers():
     head("three layers", 130, 230, 76, cue="f05"); 
     for i, (s, l, c, k, n) in enumerate(L_[1:]):
         y = 400 + 200 * i; a = P(c, .6); w = [1300, 1000, 700][i]; card(960 - w / 2, y - 62, w, 124, "ati"[i], a, 22); txt(s, 960 - w / 2 + 50, y + 18, 54, TONES["ati"[i]][0], "semi", a=a); txt(["fit", "facts", "check"][i], 960 + w / 2 - 50, y + 24, 72, TONES["ati"[i]][0], "head", "r", P(["f05:fit", "f05:facts", "f05:check"][i]))
-    r = np.random.default_rng(5); on_ = P("f04:put the three")
+    r = np.random.default_rng(5); on_ = P(at("f04") - .1)
     for i in range(16):
         u = (G.t * .16 + i / 16) % 1; lane = r.random(); st = [.30, .56, .82, 9][int(r.random() * 3.0)]; x = 960 + (lane - .5) * 620; y = 200 + 800 * u
         if G.t < at("f04:the full brief"): st = 9
