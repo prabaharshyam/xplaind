@@ -9,13 +9,14 @@ const H2 = "text-2xl font-semibold tracking-[-0.03em] text-balance";
 const H3 = "text-lg font-semibold text-balance";
 const BODY = "leading-7 text-zinc-700 dark:text-zinc-300";
 
-export function SearchAnswer({ a, className = "" }: { a: Answer; className?: string }) {
+/** `short` is off where the page's own first lines already say it. */
+export function SearchAnswer({ a, short = true, className = "" }: { a: Answer; short?: boolean; className?: string }) {
   return (
     <section aria-labelledby="answer-h" className={className}>
       <h2 id="answer-h" className={H2}>
         {a.title}
       </h2>
-      <p className="mt-3 max-w-2xl leading-7 text-zinc-800 dark:text-zinc-200">{a.short}</p>
+      {short && <p className="mt-3 max-w-2xl leading-7 text-zinc-800 dark:text-zinc-200">{a.short}</p>}
 
       {a.terms.length > 0 && (
         <dl className="mt-6 border-t border-zinc-200 dark:border-zinc-800">

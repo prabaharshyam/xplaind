@@ -29,14 +29,14 @@ export function RoleTable() {
               </td>
               <td>{p.tagline}</td>
               <td>{CODING_LABEL[p.coding]}</td>
-              <td>{pay ? `₹${pay.bands[0].min} to ₹${pay.bands.at(-1)!.max} lakh` : "No figure yet"}</td>
+              <td className="whitespace-nowrap">{pay ? `₹${pay.bands[0].min} to ₹${pay.bands.at(-1)!.max} lakh` : "No figure yet"}</td>
               <td>{pay?.us ? `$${pay.us[0].min},000 to $${pay.us.at(-1)!.max},000` : "No figure yet"}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p>
-        Pay is a typical year, from the first job to six or more years of experience. India was checked on {formatDay(jobs.checked)} and the US on {formatDay(jobs.global.checked)}. The sources are on our{" "}
+        Pay is a typical year, from the lowest experience band we have to six or more years. India was checked on {formatDay(jobs.checked)} and the US on {formatDay(jobs.global.checked)}. The sources are on our{" "}
         <Link href="/jobs">jobs and salaries page</Link>. These are guides, not offers.
       </p>
     </>

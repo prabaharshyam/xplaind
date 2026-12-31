@@ -65,7 +65,7 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
         seed={`topic-${t.id}`}
         eyebrow="Topic roadmap"
         title={t.label}
-        lead={`${lessons.length} lessons, about ${hours} hours in all with the courses and practice, from the basics to advanced. Start with the first, or jump to what you need.`}
+        lead={answer?.short ?? `${lessons.length} lessons, about ${hours} hours in all with the courses and practice, from the basics to advanced. Start with the first, or jump to what you need.`}
         crumbs={[{ href: "/library/topics", label: "Library" }]}
       />
       <div className="mx-auto max-w-page px-4 py-10 md:px-6">
@@ -81,7 +81,7 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
         {answer && (
           <>
             <JsonLd data={faqPage(answer.faq)} />
-            <SearchAnswer a={answer} className="mt-14" />
+            <SearchAnswer a={answer} short={false} className="mt-14" />
           </>
         )}
 
