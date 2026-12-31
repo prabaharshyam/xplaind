@@ -99,7 +99,7 @@ def s_rule():
     for i, (m, v, ok, c) in enumerate(RU):
         y = 410 + 170 * i; ghost(130, y - 60, 1180, 124, P(at("e01") + .15 * i) * (1 - P(at(c) + .2, .3)) * mv, 18); p = P(c, .5) * mv; card(130, y - 60, 1180, 124, "w", p, 18, soft=False, hard=0xFFC9C5EC); ic("mail", 196, y, 60, p, INDIGO); X = 256
         for w in m.split(" "):
-            ww = tw(w, 46, "semi"); marker(X, y - 28, ww, 56, P(at(c) + .7, .4) * mv) if (w.startswith("adults") or (w in ("4", "two") and i != 1)) else None; txt(w, X, y + 16, 46, INK, "semi", a=p, rise=0); X += ww + 13
+            ww = tw(w, 43, "semi"); marker(X, y - 28, ww, 56, P(at(c) + .7, .4) * mv) if (w.startswith("adults") or (w in ("4", "two") and i != 1)) else None; txt(w, X, y + 15, 43, INK, "semi", a=p, rise=0); X += ww + 12
         q = P({0: "e02:it works", 1: "e03:finds nothing", 2: "e04:the rule says"}[i]) * mv; arrow(1325, y, 1420, y, q, INK, 6, fade=mv); num(v, 1500, y, "y", q, 120, 100, 60); mark(1640, y, ok, P({0: "e02:it works", 1: "e03:finds nothing", 2: "e04:it's wrong"}[i], .5) * mv, 40)
     hand("and nobody knows", 1790, 960, 64, RED, "r", V("e04:nobody knows", "e05", .7))
     if G.t > at("e05"):
@@ -110,8 +110,8 @@ def s_ai():
     b = 1 - P("e07", .5)
     with grp(a=b):
         disc("sparkles", 960, 520, 130, P("e06:an a i step"), "i"); txt("an AI step", 960, 710, 52, INDIGO, "head", "c", P("e06:an a i step"))
-        for i, (s, c) in enumerate((("the wife", "e06:the wife"), ("the two kids", "e06:the kids"), ("the sister", "e06:the sister"))): p = P(c); chip(s, 400, 380 + 140 * i, 48, "w", p); arrow(540, 380 + 140 * i, 810, 480 + 40 * i, p, INDIGO, 6)
-        q = P("e06:fill in"); flow(curve(1100, 520, 1270, 520), q, INDIGO); record(1290, 330, 500, q, [("travellers", "4"), ("dates", "..."), ("phone", "..."), ("kind", "...")], title="the card", size=38, lh=72)
+        for i, (s, c) in enumerate((("the wife", "e06:the wife"), ("the two kids", "e06:the kids"), ("the sister", "e06:the sister"))): p = P(c); chip(s, 400, 380 + 140 * i, 48, "w", p); arrow(580, 380 + 140 * i, 810, 480 + 40 * i, p, INDIGO, 6)
+        q = P("e06:fill in"); flow(curve(1100, 520, 1270, 520), q, INDIGO); record(1290, 330, 500, q, [("travellers", "4"), ("dates", "..."), ("phone", "..."), ("kind", "...")], title="the card", size=38, lh=72, vx=.58)
         card(500, 180, 920, 110, "n", P("e06:you tell it"), 18); typed("Read this. Fill in these lines.", 550, 250, 42, NTEXT, "mono", "e06:read this", 26) if G.t > at("e06:read this") else None
     if G.t > at("e07"):
         o_ = V("e07", "e08:here's the rule"); [disc(q, 960 + 640 * math.cos(G.t * .35 + i * 1.047), 560 + 300 * math.sin(G.t * .35 + i * 1.047), 62, o_, "tiyart"[i]) for i, q in enumerate(("mail", "table", "send", "coins", "calendar-days", "trash-2"))]

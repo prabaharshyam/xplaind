@@ -34,7 +34,7 @@ def camera():
         while i < last:
             j = i
             while j < last and no[j]: j += 1
-            if j > i: E_.append((a + i * CAMDT - (.3 if i else 0), a + j * CAMDT))
+            if j > i: E_.append((a + i * CAMDT + (.1 if i else 0), a + j * CAMDT))
             i = j + 1
         E_ = np.array(E_).reshape(-1, 2)
         if len(ok) == 0: out.append((a, np.tile([960, 575, 1.0], (n, 1)), E_)); continue
@@ -57,7 +57,9 @@ def say(k):
         a, b = float(a), float(b)
         if b - max(a, START[k] + .5) < .7 or not a <= G.t < b + .3: continue
         if (k, a) not in _say:
-            ws = [w for w in TL.readable([w for c in TL.order for w in c.words]) if a - .1 <= w[1] < b - .55]; size = 118; rows = []; wd = 9e9; sp = tw(" ", size, "head"); q = 0; n = 0; S_ = [[]]
+            al = TL.readable([w for c in TL.order for w in c.words]); i0 = next((i for i, w in enumerate(al) if w[1] >= a - .1), len(al))
+            while 0 < i0 < len(al) and al[i0 - 1][0][-1] not in ".?!" and al[i0 - 1][1] > a - 1.3: i0 -= 1          # from the start of the sentence
+            ws = [w for w in al[i0:] if w[1] < b - .55]; size = 118; rows = []; wd = 9e9; sp = tw(" ", size, "head"); q = 0; n = 0; S_ = [[]]
             for w in ws:
                 S_[-1].append(w)
                 if w[0][-1] in ".?!": S_.append([])
@@ -73,6 +75,7 @@ def say(k):
         for i, r in enumerate(rows):
             w = r[-1][2] + tw(r[-1][0], 118, "head")
             for s, t0, x, q in r:
+                t0 = max(t0, a + .15 + .05 * x / 200) if a > START[k] + 1 else t0
                 p = back(clamp((G.t - t0 + .12) / .4))
                 if G.t > t0 - .12:
                     with grp(960 - w / 2 + x, y + 140 * i, dy=26 * (1 - p), a=o * clamp(p)): txt(s, 960 - w / 2 + x, y + 140 * i, 118, INK if q % 2 == 0 else TEAL, "head", rise=0)

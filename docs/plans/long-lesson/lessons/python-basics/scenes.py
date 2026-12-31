@@ -97,7 +97,7 @@ def s_if():
         y = 285 + 88 * i; [G.c.drawRoundRect(rect(180 + 33.6 * k + 3, y - 44, 27, 54), 6, 6, stroke(MARK, 3.5, P(at("d03:four spaces") + .1 * k))) for k in range(4)]; arrow(110 + 0, y - 20, 170, y - 20, 0)
     hand("four spaces: this belongs to the if", 130, 730, 66, AMBER, a=P("d03:this line", 1.0)); 
     for i, (n, t, l, c) in enumerate((("other languages", "d", "{   }", "d04:you use brackets"), ("Python", "y", "␣␣␣␣", "d04:it's the space"))): p = P(c); txt(n, 200 + 560 * i, 860, 46, INK if i else SOFT, "semi", a=p); (txt(l, 200, 950, 72, SOFT, "monob", a=p) if i == 0 else [G.c.drawRoundRect(rect(764 + 48 * k, 896, 38, 66), 8, 8, stroke(AMBER, 5, p)) for k in range(4)])
-    hand("it'll matter soon!", 1540, 975, 72, RED, "r", P("d04:it'll matter", .8))
+    hand("it'll matter soon!", 1400, 945, 68, RED, "r", P("d04:it'll matter", .8))
 def _dia(x, y, r): p = skia.Path(); p.moveTo(x, y - r * .72); p.lineTo(x + r, y); p.lineTo(x, y + r * .72); p.lineTo(x - r, y); p.close(); return p
 def s_grades():
     sw = P("d06:swap", 1.0, io); txt("grades", 565, 250, 72, INK, "head", a=P("d05")); [soon(560, 294 + 200 * i, 1130, 152, at("d05") + .4 + .15 * i, ("d05:seventy five+0.1", "d05:sixty+0.1", "d05:everything else+0.1")[i]) for i in range(3)]; R_ = [("75 and up", "Distinction", "y", "d05:seventy five"), ("60 and up", "First class", "t", "d05:sixty"), ("everything else", "Pass", "d", "d05:everything else")]
@@ -115,7 +115,7 @@ def s_cards():
     for i in range(3): p = P(["e04:tom is number", at("e06:one two"), "e06:two"][i] if i != 1 else "e06:one"); num(str(i), X[i], 730, "g", p, 110, 110, 64, r=55)
     hand("Python starts to count at zero", 960, 250, 76, RED, "c", V("e04:python starts", "e07", .9)); guess("e05", 960, 900, "who's number two?"); spark(1490, 480, "e06", 260); txt("like a row in a spreadsheet", 960, 900, 52, TEAL, "semi", "c", P("e07:every row")); txt("most data looks like this", 960, 250, 66, DEEP, "head", "c", P("e07:a list of"))
 def s_loop():
-    card(130, 190, 860, 210, "n", P("f01"), 22); codeline("for order in orders:", 180, 280, 58, P("f01:for every order")); codeline("    do_this(order)", 180, 358, 50, P("f01:do this")); hand("a loop", 1090, 310, 100, AMBER, a=P("f02:that's a loop", .6))
+    card(130, 190, 860, 210, "n", P("f01"), 22); [codeline(f"do_this({s})", 180, 250 + 56 * i, 42, P(at("f01") + .3 + .15 * i) * (1 - P("f01:you say", .4))) or line(170, 236 + 56 * i, 500, 236 + 56 * i, P(at("f01:the same thing") + .12 * i) * (1 - P("f01:you say", .4)), 0xFFFF9C8C, 5) for i, s in enumerate(("tom", "sana", "leo"))]; codeline("for order in orders:", 180, 280, 58, P("f01:for every order")); codeline("    do_this(order)", 180, 358, 50, P("f01:do this")); hand("a loop", 1090, 310, 100, AMBER, a=P("f02:that's a loop", .6))
     n = 0 if G.t < at("f02:in the second") else 1 if G.t < at("f02:in the third") else 2 if G.t < at("f02:then there") else 3; t0 = [at("f02:in the first"), at("f02:in the second"), at("f02:in the third"), at("f02:then there")]
     bx, by = 1420, 700; G.c.drawRoundRect(rect(bx - 250, by - 180, 500, 420), 24, 24, fill(WHITE, P("f02:is a box"))); 
     for i in range(3):
@@ -139,7 +139,7 @@ def s_func():
     p2 = P("g05", .7, io)
     with grp(dx=-2600 * p2):
         b_ = V("g01", "g02"); [chip(s, 480 + 480 * i, 440, 76, "w", V(at("g01:working out") + .3 * i, "g02"), w=380) for i, s in enumerate(("2 × 100", "1 × 140", "3 × 100"))]; hand("the same job, three times", 960, 610, 72, DEEP, "c", V("g01:a job of", "g02", .9)); chip("name:  bill", 960, 780, 84, "y", V("g01:give that", "g02"), f="monob", hard=GOLD)
-        card(130, 200, 880, 480, "n", P("g02"), 22); [codeline(l, 168, 276 + 68 * i, 40, P(c)) for i, (l, c) in enumerate((("def bill(order):", "g02:def bill"), ('    if order["veg"]:', "g02:it picks the price"), ("        price = PRICE_VEG", at("g02:it picks the price") + .15), ("    else:", at("g02:it picks the price") + .3), ("        price = PRICE_MEAT", at("g02:it picks the price") + .45), ('    return order["meals"] * price', "g02:multiplies it")))]
+        card(130, 200, 880, 480, "n", P("g02"), 22); [G.c.drawRoundRect(rect(168 + 24 * d * 4, 248 + 68 * i, w * P(at("g02") + .8 + .12 * i, .6), 26), 10, 10, fill(NIGHT2, (1 - P("g02:it picks the price" if i < 5 else "g02:multiplies it", .25)) * P(at("g02") + .8 + .12 * i))) for i, d, w in ((1, 1, 360), (2, 2, 400), (3, 1, 120), (4, 2, 420), (5, 1, 640))]; [codeline(l, 168, 276 + 68 * i, 40, P(c)) for i, (l, c) in enumerate((("def bill(order):", "g02:def bill"), ('    if order["veg"]:', "g02:it picks the price"), ("        price = PRICE_VEG", at("g02:it picks the price") + .15), ("    else:", at("g02:it picks the price") + .3), ("        price = PRICE_MEAT", at("g02:it picks the price") + .45), ('    return order["meals"] * price', "g02:multiplies it")))]
         cx, cy = 1410, 560; a = P("g02:a small machine"); card(cx - 280, cy - 170, 560, 340, "t", a, 36, hard=TEAL); G.c.drawRoundRect(rect(cx - 140, cy - 214, 280, 52), 10, 10, fill(DEEP, a)); G.c.drawRoundRect(rect(cx - 90, cy + 164, 180, 46), 10, 10, fill(DEEP, a)); txt("bill", cx, cy - 86, 76, TEAL, "head", "c", a); r = G.t * 90 * (1 if G.t > at("g03") else .3)
         for x, s in ((cx - 120, 1), (cx + 120, -1)):
             with grp(x, cy + 40, r=r * s): ic("cog", x, cy + 40, 130, a, TEAL)
@@ -183,7 +183,7 @@ def s_broken():
 def s_lesson():
     head("It never added up.", 960, 300, 110, INK, "c", "i06"); head("It started again, every time.", 960, 440, 96, RED, "c", "i06:it was starting"); 
     for i in range(3): u = P(at("i06:the last one") + .1 * i); person(WHO[i][1], 700 + 260 * i, 620, 180, u * (1 if i == 2 else .999), "glad" if i == 2 else "sad"); cross(700 + 260 * i, 620, 60, P(at("i06:the last one") + .5) if i < 2 else 0, 12)
-    for i, (s, k, c) in enumerate((("a broken sentence", True, "i07:when a sentence"), ("you meant something else", False, "i07:you meant"))): p = P(c); mark(240 + 700 * i, 820, k, p, 40); txt(s, 310 + 700 * i, 838, 52, INK, "semi", a=p)
+    for i, (s, k, c) in enumerate((("broken code: it tells you", True, "i07:when a sentence"), ("a wrong idea: it can't", False, "i07:you meant"))): p = P(c); mark(190 + 830 * i, 820, k, p, 40); txt(s, 260 + 830 * i, 838, 52, INK, "semi", a=p)
     hand("work it out by hand, then see if it agrees", 960, 960, 72, TEAL, "c", P("i08:work it out", 1.1))
 def s_error():
     rows = [(at("j01") + .4, "Traceback (most recent call last):", "o"), (at("j01") + .55, '  File "bill.py", line 3, in <module>', "o"), (at("j01") + .7, "    total = total + amount", "o"), (at("j01") + .85, "            ~~~~~~^~~~~~~~", "o"), (at("j01") + 1.0, "TypeError: unsupported operand type(s) for +: 'int' and 'str'", "r")]
