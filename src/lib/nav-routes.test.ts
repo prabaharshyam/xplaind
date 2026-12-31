@@ -3,12 +3,15 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FOOTER_COLUMNS, FOOTER_SMALL } from "@/components/site-footer";
+import { getPaths } from "./content";
 import { MENU_ITEMS, NAV_GROUPS, PRO_LINK } from "./nav";
 import { SITE_MAP } from "./site-map";
 
 const APP = join(process.cwd(), "src/app");
-/** True when an address has a page under src/app (static folders only; the menu and footer link to no dynamic page). */
+/** True when an address has a page under src/app. A role's roadmap has no folder of its own: /roadmap/[path] serves it (SE-22). */
 function routeExists(href: string): boolean {
+  const role = href.match(/^\/roadmap\/([a-z-]+)$/)?.[1];
+  if (role) return getPaths().some((p) => p.id === role);
   const path = href.split("#")[0].replace(/^\//, "");
   const dir = join(APP, ...path.split("/").filter(Boolean));
   return existsSync(dir) && readdirSync(dir).some((f) => /^page\.(tsx|ts|mdx)$/.test(f));
@@ -32,10 +35,10 @@ describe("the top menu (AQ-3)", () => {
 describe("the footer (AQ-3)", () => {
   const cols = FOOTER_COLUMNS.flatMap((c) => c.links.map((l) => l.href));
   const all = [...cols, ...FOOTER_SMALL.map((l) => l.href)];
-  it("has four columns of 18 to 19 links, plus the small links", () => {
+  it("has four columns of about 22 links: AQ-3's 19 and the three roadmaps people search for most (SE-22)", () => {
     expect(FOOTER_COLUMNS.map((c) => c.title)).toEqual(["Learn", "Interview", "Career", "Company"]);
-    expect(cols.length).toBeGreaterThanOrEqual(18);
-    expect(cols.length).toBeLessThanOrEqual(19);
+    expect(cols.length).toBeGreaterThanOrEqual(21);
+    expect(cols.length).toBeLessThanOrEqual(22);
   });
   it("lists each link once, and each opens a real page", () => {
     expect(new Set(all).size).toBe(all.length);

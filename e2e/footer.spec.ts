@@ -28,14 +28,14 @@ test("the footer has four short sections, then the copyright, the small links an
   expect(axe.violations).toEqual([]);
 });
 
-test("on a laptop the footer shows four open columns of about 19 links (FT-2, AQ-3)", async ({ page }) => {
+test("on a laptop the footer shows four open columns of about 22 links (FT-2, AQ-3)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/glossary");
   const footer = page.getByRole("contentinfo");
   for (const name of ["Learn", "Interview", "Career", "Company"]) {
     await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  for (const name of ["All roadmaps", "Xplorables", "Mock interview", "Sample report", "Question bank", "Prep plan", "Resume review", "Jobs and salaries", "Proof Sprint", "Pricing", "Meet the founder", "Contact", "Affiliate disclosure", "All pages"]) {
+  for (const name of ["All roadmaps", "AI Engineer roadmap", "FDE roadmap", "Gen AI roadmap", "Xplorables", "Mock interview", "Sample report", "Question bank", "Prep plan", "Resume review", "Jobs and salaries", "Proof Sprint", "Pricing", "Meet the founder", "Contact", "Affiliate disclosure", "All pages"]) {
     await expect(footer.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   for (const gone of ["Stay on track", "AI tutor", "Code playground", "Courses", "For colleges", "Daily drill"]) {

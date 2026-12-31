@@ -61,6 +61,11 @@ export function siteGraph(): Record<string, unknown> {
   };
 }
 
+/** SE-22: a page's questions and answers, word for word as it shows them. */
+export function faqPage(faq: { q: string; a: string }[]): Record<string, unknown> {
+  return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) };
+}
+
 /** SE-9: a lesson's explainer as a VideoObject, so Google can show it in video results. Needs a poster (Google requires a thumbnail). */
 export function videoNode(video: ExplainerVideo, lessonUrl: string): Record<string, unknown> | null {
   if (!video.poster) return null;

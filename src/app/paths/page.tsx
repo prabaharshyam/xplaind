@@ -14,11 +14,11 @@ import { RolePlay } from "./role-play";
 import { RoleProgress, YourPathTag } from "./your-path";
 
 export const metadata: Metadata = {
-  // SE-8: "ai career roadmap", "ai career paths", "how to start a career in ai".
+  // SE-8: "ai career roadmap", "ai career paths". SE-22: "ai roadmap 2027"; "learn AI online" is the home page's search.
   ...pageMeta({
-    title: "Learn AI Online: 11 AI Career Roadmaps, Step by Step (2027)",
+    title: "AI Roadmap 2027: 11 AI Career Paths, Step by Step",
     description:
-      "11 AI career roadmaps, step by step: AI engineer, generative AI, agentic AI, ML, MLOps, AI product manager, automation, governance, security and more.",
+      "Pick an AI roadmap for 2027: AI engineer, Gen AI, forward deployed engineer, agentic AI, ML, MLOps, product, automation, governance, security and more.",
     path: "/paths",
   }),
 };
@@ -33,8 +33,8 @@ export default function PathsPage() {
         theme="career"
         seed="paths"
         icon="map"
-        title="Choose your AI role"
-        mark="AI role"
+        title="Choose your AI roadmap"
+        mark="AI roadmap"
         // UX-28: one quiet line on what every topic gives you, instead of a row of check chips.
         lead={<p>Eleven roadmaps for the hottest AI roles of 2027, step by step. Every topic has a short lesson, the best course and a quick check.</p>}
       />

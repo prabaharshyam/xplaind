@@ -9,9 +9,11 @@ import { headerLink } from "@/components/roadmap/styles";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
 import { TryJob } from "@/components/roadmap/try-job";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
+import { OtherRoadmaps, RoleAnswers } from "@/components/roadmap/role-answers";
 import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops, roleCapstones } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
+import { payAnswer } from "@/lib/content/jobs";
 import { roadmapFaq } from "@/lib/content/roadmap-faq";
 import { pathView } from "@/lib/content/paths";
 import { proCatalog } from "@/lib/content/pro-lessons";
@@ -29,6 +31,9 @@ export function RoadmapPage({ path }: { path: Goal }) {
   const model = roadmapModel(path);
   const lessons = view.stages.flatMap((st) => st.lessons);
   const faq = roadmapFaq(view);
+  // SE-22: the role's own questions, then what it pays, from the salary file.
+  const pay = payAnswer(path.id);
+  const roleFaq = [...(path.answers?.faq ?? []), ...(pay ? [{ q: `How much does ${/^(AI|Agentic|MLOps)/.test(path.name) ? "an" : "a"} ${path.name} earn?`, a: pay }] : [])];
   const sections = model.sections.length;
   const pythonFirst = view.coding === "yes" && !lessons.some((l) => l.id === "python-basics");
   // PS-2: each stage offers one of its own interview questions to answer out loud.
@@ -41,7 +46,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
   }
   return (
     <main className="mx-auto max-w-page px-4 pt-6 pb-16 md:px-6 md:pt-10">
-      <JsonLd data={roadmapGraph(path.id, lessons, faq)} />
+      <JsonLd data={roadmapGraph(path.id, lessons, [...roleFaq, ...faq])} />
       <RememberRoadmap pathId={path.id} />
       <RoadmapView
         model={model}
@@ -59,9 +64,12 @@ export function RoadmapPage({ path }: { path: Goal }) {
               <Link href="/paths" className="underline decoration-brand-300 underline-offset-4 hover:text-brand-950 dark:hover:text-white">
                 Roadmaps
               </Link>
-              <span aria-hidden="true">/ {ROLES_YEAR}</span>
+              <span aria-hidden="true">/ {view.name}</span>
             </nav>
-            <h1 className="text-h2 leading-9 font-semibold tracking-[-0.035em] text-balance md:text-5xl md:leading-[1.05]">{view.name}</h1>
+            <h1 className="text-h2 leading-9 font-semibold tracking-[-0.035em] text-balance md:text-5xl md:leading-[1.05]">
+              {/* SE-22: the words people search for, "<role> roadmap 2027", in the page's own title. */}
+              {view.name} roadmap {ROLES_YEAR}
+            </h1>
             <p className="mt-3 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
               {/* Item 5 (owner, 2026-12-20): a roadmap's steps are "stages" and its count is "lessons", everywhere. */}
               {[CODING_LABEL[view.coding], lessonCountLabel(view.counts), `${sections} ${sections === 1 ? "stage" : "stages"}`].join(" · ")}
@@ -106,6 +114,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
           </>
         }
       />
+      <RoleAnswers view={view} answers={path.answers} faq={roleFaq} />
       <Capstones path={path} />
       <ExpertTrack path={path} />
       <RelatedPaths path={path} />
@@ -123,6 +132,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
           ))}
         </dl>
       </section>
+      <OtherRoadmaps paths={getPaths().filter((p) => p.id !== path.id)} />
       <ProveIt pathId={path.id} />
     </main>
   );

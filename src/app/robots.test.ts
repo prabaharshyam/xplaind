@@ -18,4 +18,11 @@ describe("robots.txt (CO-4, CO-7)", () => {
       expect(rules.find((r) => agents(r).includes(bot))?.allow, bot).toBe("/");
     }
   });
+
+  it("keeps Next.js page data out of the crawl, and lists the short sitemap first (SE-22)", () => {
+    vi.stubEnv("ALLOW_INDEXING", "1");
+    const { rules, sitemap } = robots();
+    for (const r of [rules].flat().filter((r) => r.allow === "/")) expect(r.disallow).toEqual(expect.arrayContaining(["/*?_rsc=", "/*&_rsc="]));
+    expect([sitemap].flat().map((s) => new URL(s!).pathname)).toEqual(["/sitemap-main.xml", "/sitemap.xml"]);
+  });
 });

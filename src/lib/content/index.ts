@@ -12,7 +12,7 @@ import type { Bundle } from "./types";
 import { validateBundle } from "./validate";
 import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, Drill, Lab, GuidedPaper, BuilderMission, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
 import { LESSON_LANGS } from "./schema";
-import type { Changelog, Comparison, ResumeSample } from "./site-schema";
+import type { Changelog, Comparison, ResumeSample, SearchAnswer, SearchAnswers } from "./site-schema";
 
 let cached: Bundle | undefined;
 
@@ -227,3 +227,5 @@ export const acceptanceFor = (projectId: string): string[] => getContent().site.
 export const getComparisons = (): Comparison[] => getContent().site.comparisons?.pages ?? [];
 export const getResumeSample = (): ResumeSample | null => getContent().site.resumeSample;
 export const getChangelog = (): Changelog["entries"] => getContent().site.changelog?.entries ?? [];
+/** SE-22: the answers for a page people reach from a search. */
+export const getSearchAnswer = (page: keyof SearchAnswers["pages"]): SearchAnswer | null => getContent().site.answers?.pages[page] ?? null;

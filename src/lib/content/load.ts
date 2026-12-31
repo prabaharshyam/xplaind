@@ -299,6 +299,7 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
     comparisons: loadOne(root, SITE_FILES.comparisons.file, SITE_FILES.comparisons.schema, issues),
     resumeSample: loadOne(root, SITE_FILES.resumeSample.file, SITE_FILES.resumeSample.schema, issues),
     changelog: loadOne(root, SITE_FILES.changelog.file, SITE_FILES.changelog.schema, issues),
+    answers: loadOne(root, SITE_FILES.answers.file, SITE_FILES.answers.schema, issues),
   };
   bundle.patterns = loadYamlDir(root, "interview/patterns", InterviewPattern, issues);
   bundle.designs = loadYamlDir(root, "interview/designs", SystemDesign, issues);

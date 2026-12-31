@@ -1,5 +1,7 @@
 # SEO keyword map (SE-8)
 
+**Newer:** [strategy/search-plan.md](strategy/search-plan.md) (31 December 2026) has the current searches, positions and pages. Where the two differ, go by that one.
+
 Researched 10 Nov 2026. Owner request: rank xplaind.in for AI learning searches in India and stop Google confusing the brand with xplaind.com.
 
 ## How the research was done, and its limits
