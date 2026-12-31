@@ -39,7 +39,7 @@ def part_b(c, t):
     v1 = 1 - io((t - S("b02")) / 0.35)
     if v1 > 0:
         a = on(t, T("b01", "every word")); names = ["billing", "card", "charge", "my", "phone", "take", "won't"]
-        tab(c, "charge", lerp(300, 330, 0), 560, on(t, T("b01", "so every word")) * v1, 48)
+        tab(c, "charge", 300, 560, on(t, S("b01") + 0.2) * v1, 48); pen(c, "it can't read this", 300, 440, 62, RED, "c", vis(t, T("b01", "can't read"), T("b01", "one big table"), 0.7) * v1)
         big = on(t, T("b01", "one big table")) * v1; hit = on(t, T("b01", "looking it up"), 0.5)
         if big > 0:
             box(c, 640, 210, 700, 690, "w", big, shadow=DEEP); text(c, "one big table", 990, 180, 40, SOFT, "sans", "c", big)
@@ -88,6 +88,12 @@ def part_b(c, t):
         rx = 1210; f1 = on(t, T("b09", "six for power"), 0.7); f2 = on(t, T("b09", "four for money"), 0.7); hide = 1 - on(t, S("b11"), 0.4)
         for n, v, f, y in (("power", 6.25, f1, 440), ("money", 3.75, f2, 560)):
             text(c, n, rx, y - 14, 36, SOFT, "sans", a=f * hide); c.drawRect(skia.Rect.MakeXYWH(rx, y, 52 * v * f, 54), fill(INDIGOF if n == "money" else 0xFFB9B4E4, hide)); c.drawRect(skia.Rect.MakeXYWH(rx, y, 52 * v * f, 54), pen_(INDIGO, 3, f * hide)); text(c, "about %d" % round(v), rx + 52 * v * f + 20, y + 40, 40, INDIGO, "semi", a=f * hide)
+        old = v3 * (1 - on(t, T("b07", "only two numbers"), 0.5))          # the full rows first, before they shrink to two numbers
+        for i, y in enumerate(RY): strip(c, 520, y - 14, 560, 68, 12, [44, 46, 45, 42][i], "d", old * on(t, T("b06", "add up") + 0.12 * i))
+        av = old * on(t, T("b06", "divide")); line(c, 510, 826, 1090, 826, av, INK, 4); strip(c, 520, 852, 560, 68, 12, 0, "d", av, vals=np.mean([shade(q, 12) for q in (44, 46, 45, 42)], 0)); text(c, "one average row", 1120, 898, 42, SOFT, a=av)
+        lo = vis(t, T("b07", "leave out"), S("b08") + 0.4)
+        for i, w in enumerate(("my", "a")): tab(c, w, 1300 + 240 * i, 560, lo, 46, "d", shadow=None); cross(c, 1300 + 240 * i, 560, 40, on(t, T("b07", "leave out") + 0.5 + 0.35 * i, 0.4) * lo)
+        text(c, "left out, to keep it short", 1420, 680, 42, SOFT, "sans", "c", lo)
         pen(c, "a weak answer", rx, 730, 76, RED, a=on(t, T("b10", "weak answer"), 0.7) * hide)
         z = on(t, T("b11", "a weighted average"), 0.5); text(c, "a weighted", 1180, 470, 104, INK, "head", a=z); text(c, "average", 1180, 572, 104, INK, "head", a=z)
         text(c, "that's all attention is", 1184, 640, 42, SOFT, a=on(t, T("b11", "all attention is")))
@@ -99,10 +105,11 @@ def part_c(c, t):
     X = (420, 960, 1500); v = 1 - io((t - S("c07") + 0.1) / 0.35)
     if v > 0:
         lift = on(t, S("c06"), 0.7); cy = 520 - 90 * lift; top = 190
-        tab(c, "charge", 960, top + 10, on(t, T("c01", "every word")) * v, 56)
+        tab(c, "charge", 960, top + 10, on(t, S("c01") + 0.2) * v, 56)
         A = [on(t, T("c02", "a note")), on(t, T("c03", "a badge")), on(t, T("c04", "a parcel"))]
         for x, a in zip(X, A): arrow(c, 960 + (x - 960) * 0.17, top + 78, x + (0 if x == 960 else (960 - x) * 0.05), cy - (150 if x != 960 else 170), a * v * (1 - lift), SOFT, 4, 0, 14, fade=1 - lift)
         op = on(t, T("c05", "power"), 0.5)
+        for i, x in enumerate(X): c.drawRoundRect(skia.Rect.MakeXYWH(x - 165, cy - 110, 330, 220), 14, 14, pen_(SOFT, 4, on(t, T("c01", "three short lists") + 0.25 * i) * (1 - A[i]) * v, (16, 12)))
         note(c, X[0], cy, 330, 220, A[0] * v); badge(c, X[1], cy, 330, 220, A[1] * v); parcel(c, X[2], cy, 330, 220, A[2] * v, op)
         pen(c, "what am I", X[0], cy - 14, 58, AMBER, "c", on(t, T("c02", "it says"), 0.6) * v); pen(c, "looking for?", X[0], cy + 46, 58, AMBER, "c", on(t, T("c02", "looking for"), 0.6) * v)
         pen(c, "what am I?", X[1], cy + 26, 62, TEAL, "c", on(t, T("c03", "it says"), 0.6) * v)
@@ -120,7 +127,7 @@ def part_c(c, t):
     b = on(t, S("c07"))
     if b > 0:
         tab(c, "charge", 480, 222, b, 52); note(c, 480, 520, 580, 400, b)
-        text(c, "?", 480, 580, 180, AMBER, "head", "c", vis(t, T("c07", "what should it write"), S("c08")))
+        text(c, "?", 480, 580, 180, AMBER, "head", "c", vis(t, T("c07", "doesn't know"), S("c08")))
         pen(c, "I'm looking for a product", 230, 400, 60, AMBER, a=on(t, T("c08", "looking for"), 0.8)); pen(c, "and a little: how it's used", 230, 466, 60, AMBER, a=on(t, T("c08", "a little"), 0.8))
         h = [on(t, T("c09", "product")), on(t, T("c09", "use"))]; headers(c, 330, 150, ("product", "use"), 566, "q", h)
         cells(c, 330, 588, [3, 1], "q", on(t, T("c09", "in numbers")), 150, 90, 54, each=[on(t, T("c09", "three")), on(t, T("c09", "one"))])
@@ -262,7 +269,11 @@ def part_g(c, t):
     text(c, "2 numbers", 130, 330, 64, INK, "semi", a=on(t, T("g02", "had two")) * v1); strip(c, 130, 370, 80, 80, 2, 9, "q", on(t, T("g02", "had two")) * v1); strip(c, 130, 470, 80, 80, 2, 11, "k", on(t, T("g02", "had two")) * v1)
     L = on(t, T("g02", "a hundred and twenty eight"), 1.1); text(c, "128 numbers", 130, 680, 64, INK, "semi", a=on(t, T("g02", "a hundred and twenty eight")) * v1); strip(c, 130, 720, 1660, 60, 128, 9, "q", (L > 0) * v1, L, 2.5); strip(c, 130, 800, 1660, 60, 128, 11, "k", (L > 0) * v1, L, 2.5)
     pen(c, "one product for every place, all added up", 960, 960, 66, DEEP, "c", on(t, T("g02", "one product"), 1.0) * v1)
-    pen(c, "by hand", 330, 230, 74, DEEP, a=0); z = vis(t, T("g01", "make it bigger"), S("g02")); text(c, "now make it bigger", 960, 560, 110, INK, "head", "c", z)
+    z = vis(t, S("g01") + 0.1, T("g01", "but when") - 0.2)
+    for i, (n, tn) in enumerate((("score", "s"), ("share", "s"), ("mix", "v"))): sbox(c, n, 500 + 460 * i, 480, z, 260, 120, 60, tn); arrow(c, 500 + 460 * i - 310, 480, 500 + 460 * i - 150, 480, z if i else 0, DEEP, 6)
+    pen(c, "all done by hand", 900, 720, 88, TEAL, "c", on(t, T("g01", "you did it"), 0.8) * z); tick(c, 1260, 690, 40, on(t, T("g01", "by hand"), 0.5) * z)
+    z = vis(t, T("g01", "make it bigger"), S("g02")); text(c, "now make it bigger", 960, 520, 110, INK, "head", "c", z); pen(c, "every problem explains a piece of a real model", 960, 680, 72, DEEP, "c", on(t, T("g01", "each one explains"), 1.2) * z)
+    text(c, "problem 1", 130, 210, 72, INK, "head", a=on(t, S("g02") + 0.15) * v1); text(c, "longer lists give bigger scores", 520, 208, 48, RED, "semi", a=on(t, T("g02", "longer lists")) * v1)
     v2 = vis(t, S("g03"), S("g05") - 0.1)
     if v2 > 0:
         text(c, "scores of random lists", 130, 200, 44, SOFT, a=v2); up = on(t, T("g04", "why is that bad"), 0.5)
@@ -270,7 +281,7 @@ def part_g(c, t):
             a = on(t, T("g03", cue), 0.5) * v2; g = on(t, T("g03", cue), 1.0); hist, _ = np.histogram(data, bins=61, range=(-36.6, 36.6)); hist = hist / hist.max(); w = 780; base = 640
             for i, h in enumerate(hist):
                 hh = 330 * h * g; X = x0 + i * w / 61; c.drawRect(skia.Rect.MakeXYWH(X, base - hh, w / 61 - 2, hh), fill(MARKD if abs((i - 30) * 1.2) > sd else MARK, a))
-            line(c, x0, base, x0 + w, base, 1, INK, 3, fade=a)
+            a = on(t, S("g03") + 0.4 + (0 if d == 2 else 0.4)) * v2; line(c, x0, base, x0 + w, base, 1, INK, 3, fade=a)
             for q in (-30, 0, 30): text(c, num(q), x0 + w / 2 + q / 73.2 * w, base + 42, 34, SOFT, "sans", "c", a)
             text(c, f"{d} numbers", x0 + w / 2, 280, 44, INK, "semi", "c", a); s = on(t, T("g03", "one point four" if d == 2 else "about eleven"), 0.5) * v2
             bracket(c, x0 + w / 2 - sd / 73.2 * w, x0 + w / 2 + sd / 73.2 * w, base + 74, s, 18, DEEP); text(c, lab, x0 + w / 2, base + 144, 48, DEEP, "bold", "c", s)
@@ -352,7 +363,7 @@ def curve(c, x, y, w, h, vals, color, p, ymax=3.6, sw=6):
     c.drawPath(P, pen_(color, sw))
 def typed(c, s, x, y, size, t, t0, color=INK, cps=26, f="monob"): text(c, s[:max(0, int((t - t0) * cps))], x, y, size, color, f, rise=False)
 def part_i(c, t):
-    v = vis(t, S("i01"), S("i02")); text(c, "a success that isn't one", 960, 560, 110, INK, "head", "c", on(t, T("i01", "looks like success"), 0.5) * v)
+    v = vis(t, S("i01"), S("i02")); text(c, "problem 2", 960, 400, 72, SOFT, "head", "c", on(t, S("i01") + 0.1) * v); text(c, "a success that isn't one", 960, 560, 110, INK, "head", "c", on(t, T("i01", "looks like success"), 0.5) * v)
     v = vis(t, S("i02"), S("i03") - 0.1)
     if v > 0:
         ws = ["my", "phone", "won't", "take", "a", "charge"]; X = 330
@@ -372,6 +383,7 @@ def part_i(c, t):
         cx = on(t, S("i07"), 0.7); PY, PH = 330, lerp(480, 250, cx); a = on(t, T("i05", "a low score")) * v; P1, P2 = 0xFF0E7C74, RED
         for i, (m, d) in enumerate((('my phone won\'t take a charge', 'repairs'), ('our bill has a strange charge', 'billing'), ('the laptop lost its charge', 'repairs'), ('my card needs a new charge', 'billing'))):
             z = vis(t, T('i04', 'some short') + .25 * i, S('i05')) * v; y = 330 + 140 * i; box(c, 330, y, 900, 104, 'w', z, r=10, shadow=0xFFC9D5D3); text(c, m, 370, y + 68, 46, INK, 'semi', a=z); text(c, '→  ' + d, 1290, y + 68, 46, DEEP, 'semi', a=z)
+        z = vis(t, S("i04") + 0.1, T("i04", "we made up")); pen(c, "what happens if you let it look?", 960, 500, 92, DEEP, "c", z)
         n1, n2 = on(t, T("i04", "two very small")), on(t, T("i04", "can look ahead")); k = a
         X0, XW = 330, 1200
         for y0, n, cl, z in ((230, "model 1: sees only what came before", P1, n1), (230, "", RED, n2)): pass
@@ -444,10 +456,10 @@ def part_k(c, t):
         pen(c, "same words, same average", 960, 850, 80, RED, "c", on(t, T("k03", "the cat chased") + 1.2, 0.8) * v)
     b = on(t, S("k04"))
     if b > 0:
-        text(c, "turn each arrow by its position", 130, 220, 72, INK, "head", a=on(t, T("k04", "by turning"), 0.5)); g = on(t, T("k04", "the later a word"), 1.8); step = 24
+        text(c, "put the position into the numbers", 130, 220, 72, INK, "head", a=vis(t, S("k04") + 0.2, T("k04", "by turning") - 0.3)); text(c, "turn each arrow by its position", 130, 220, 72, INK, "head", a=on(t, T("k04", "by turning"), 0.5)); g = on(t, T("k04", "the later a word"), 1.8); step = 24
         for i, w in enumerate(WORDS6):
             x = 260 + i * 280; y = 440; r = 96; a = on(t, T("k04", "as an arrow") + .08 * i); tab(c, w, x, 610, b, 42); c.drawCircle(x, y, r, pen_(HAIR, 4, a)); c.drawLine(x, y, x, y - r, pen_(HAIR, 3, a)); an = math.radians(-90 + step * (i + 1) * g); arrow(c, x, y, x + r * .92 * math.cos(an), y + r * .92 * math.sin(an), a, AMBER if i == 5 else TEAL, 7, 0, 18)
-            text(c, str(i + 1), x, 712, 36, SOFT, "semi", "c", a)
+            text(c, str(i + 1), x, 712, 36, SOFT, "semi", "c", on(t, T("k04", "the position") + .1 * i))
         m = on(t, T("k05", "when a note"), 0.5); pairs = ((1, 3, 400), (3, 5, 1130))
         for i, j, x in pairs:
             y, r = 860, 100; q = on(t, T("k05", "the difference") + (0 if i == 1 else .5), 0.5); a1, a2 = (math.radians(-90 + step * (n + 1)) for n in (i, j)); P = skia.Path(); P.moveTo(x, y); P.addArc(skia.Rect.MakeXYWH(x - 62, y - 62, 124, 124), math.degrees(a1), math.degrees(a2 - a1) * q); c.drawPath(P, pen_(MARKD, 16, m))
@@ -467,8 +479,8 @@ def part_l(c, t):
         text(c, "144", X2 + 650, Y + 170, 110, INK, "head", a=on(t, S("l03")) * v); rich(c, [("text  ", SOFT, "sans"), ("× 2", INK, "bold")], X2 + 610, Y + 300, 56, a=on(t, T("l03", "twice as long")) * v); rich(c, [("grid  ", SOFT, "sans"), ("× 4", RED, "bold")], X2 + 610, Y + 380, 56, a=on(t, T("l03", "four times")) * v)
     v = vis(t, S("l04"), S("l05") - .1)
     if v > 0:
-        for i in range(3): box(c, 170 + i * 16, 290 - i * 16, 210, 280, "w", on(t, T("l04", "contract") + .1 * i) * v, r=6)
-        if t > T("l04", "contract"): [line(c, 232, 340 + k * 40, 380 - (60 if k == 5 else 0), 340 + k * 40, 1, SOFT, 5, fade=on(t, T("l04", "contract") + .3) * v) for k in range(6)]
+        for i in range(3): box(c, 170 + i * 16, 290 - i * 16, 210, 280, "w", on(t, T("l04", "a very long") + .1 * i) * v, r=6)
+        if t > T("l04", "a very long"): [line(c, 232, 340 + k * 40, 380 - (60 if k == 5 else 0), 340 + k * 40, 1, SOFT, 5, fade=on(t, T("l04", "a very long") + .3) * v) for k in range(6)]
         text(c, "131,072 tokens", 500, 400, 84, INK, "head", a=on(t, T("l04", "a hundred and thirty"), .5) * v); text(c, "a token is a word, or a piece of one", 504, 470, 42, SOFT, a=on(t, T("l04", "a token is")) * v)
         rich(c, [("131,072 × 131,072 = ", SOFT, "semi"), ("17,179,869,184 squares", INK, "bold")], 170, 700, 60, a=on(t, T("l04", "seventeen billion"), .5) * v); text(c, "for one head", 170, 770, 42, SOFT, a=on(t, T("l04", "only one head")) * v); rich(c, [("× 2 bytes = ", SOFT, "semi"), ("34 GB", RED, "head", 1.5)], 170, 910, 60, a=on(t, T("l04", "thirty four"), .5) * v)
     v = on(t, S("l05"))
