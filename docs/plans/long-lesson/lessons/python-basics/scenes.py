@@ -49,11 +49,11 @@ def s_open():
     mv = P("a03:move it down", 1.3, io); program(P("a01", .7), mv, arrive=at("a01") + .2, mark16=P("a03:one line"))
     o1 = V("a02:it says", "a04"); screen(1240, 190, 550, 300, "Total: $6.40", o1); mark(1740, 220, True, P("a02:that's right") * o1, 40); o2 = P("a04:it says three"); screen(1240, 190, 550, 300, "Total: $3.00", o2, RED); mark(1740, 220, False, o2, 40)
     for i, (n, w, m, v, b) in enumerate(WHO): p = P(at("a01:three customers") + .2 * i); x = 1330 + 185 * i; person(w, x, 610, 130, p, "glad" if o2 < .5 else "oh"); txt(f"${b / 100:.2f}", x, 730, 40, INK, "semi", "c", P(at("a02") + .2 * i))
-    run = V("a04", "a04:it says"); hand("no error!", 1240, 880, 84, RED, a=P("a04:no error", .6) * (1 - P("a05", .3))); 
+    run = V("a04", "a04:it says"); hand("no error!", 1240, 880, 84, RED, a=P("a04:no error", .6) * (1 - P("a05-0.4", .4))); 
     m = P("a05:more than half"); 
     if m > 0:
         for i in range(32): c = i < 17; u = P(at("a05:is gone") + .03 * i, .8, io) if c else 0; x, y = 1262 + 33 * (i % 16), 800 + 50 * (i // 16); r = 15; G.c.drawCircle(x, y + 150 * u, r, fill(GOLD, m * (1 - u))); G.c.drawCircle(x, y + 150 * u, r, stroke(GOLDD, 3, m * (1 - u)))
-    hand("where did it go?", 1240, 960, 74, RED, a=P("a05:where did", .8) * (1 - P("a06", .3))); guess("a05", 1660, 1000 - 25, "any idea?") if 0 else None; hand("from nothing, in one go", 1240, 960, 66, TEAL, a=P("a06:built this", .8))
+    hand("where did it go?", 1240, 960, 74, RED, a=P("a05:where did", .8) * (1 - P("a06-0.4", .4))); guess("a05", 1660, 1000 - 25, "any idea?") if 0 else None; hand("from nothing, in one go", 1240, 960, 66, TEAL, a=P("a06:built this", .8))
 def s_box():
     z_ = K(1.55, ("b02:remember", 1.0, 1.0)); g_ = grp(130, 190, dy=60 * (z_ - 1), z=z_); g_.__enter__(); person("divya", 270, 330, 230, P("b01"), "glad", .4, talk=False); txt("Divya's lunch boxes", 420, 300, 60, INK, "head", a=P("b01:divya"))
     for i, (v, p_, c) in enumerate(((True, "$1.00", "b01:a vegetarian"), (False, "$1.40", "b01:one with meat"))): p = P(c); x = 520 + 380 * i; lunch(x, 420, .9, v, p); txt(p_, x + 96, 436, 52, INK, "bold", a=p)
@@ -82,7 +82,7 @@ def s_strict():
         txt("+", 550, 706, 80, RED, "bold", "c", P("c04:you can't")); hand("eight, or fifty three? it asks", 960, 700, 66, DEEP, a=P("c05:it asks", .8)); f = P("c05:int"); card(130, 830, 900, 130, "n", f, 18); typed('int("5") + 3', 180, 914, 60, NTEXT, "mono", "c05:int", 16) if f > 0 else None; arrow(1060, 895, 1200, 895, P("c05:whole number"), DEEP, 8); num("8", 1310, 895, "y", P("c05:whole number", .5), 170, 130, 84); spark(1310, 895, "c05:whole number", 140)
     if o > 0:
         with grp(dx=2600 * (1 - o), dy=110 * (1 - P("c07", .5, io))):
-            u = 1 - P("c07", .4); person("new", 300, 370, 260, u, "calm", .5); soon(520, 280, 640, 160, "c06+0.5", "c06:types into+0.1"); soon(1370, 285, 200, 150, "c06+0.8", "c06:comes in as+0.1"); card(520, 280, 640, 160, "w", P("c06:types into") * u, 18); typed("How many meals?  2", 560, 378, 52, INK, "mono", "c06:types into", 12, a=u); arrow(1180, 360, 1330, 360, P("c06:comes in as") * u, DEEP, 7, fade=u); num('"2"', 1470, 360, "i", P("c06:comes in as") * u, 200, 150, 90); hand("text, not a number", 1470, 540, 64, RED, "c", P("c06:even a number", .7), u)
+            u = 1 - P("c07-0.4", .4); person("new", 300, 370, 260, u, "calm", .5); soon(520, 280, 640, 160, "c06+0.5", "c06:types into+0.1"); soon(1370, 285, 200, 150, "c06+0.8", "c06:comes in as+0.1"); card(520, 280, 640, 160, "w", P("c06:types into") * u, 18); typed("How many meals?  2", 560, 378, 52, INK, "mono", "c06:types into", 12, a=u); arrow(1180, 360, 1330, 360, P("c06:comes in as") * u, DEEP, 7, fade=u); num('"2"', 1470, 360, "i", P("c06:comes in as") * u, 200, 150, 90); hand("text, not a number", 1470, 540, 64, RED, "c", P("c06:even a number", .7), u)
             if G.t > at("c07"):
                 card(130, 250, 1300, 170, "n", P("c07"), 22); codeline('print(f"{name} owes ${amount}")', 180, 356, 56, 1, n=int((G.t - at("c07")) * 20)); loop(180 + 56 * .6 * 6.5, 338, 30, 46, P("c07:put an f", .6), RED, 6); vbox("name", '"Tom"', 420, 630, P("c07:drop a box"), 1.1, "i", size=64); vbox("amount", "2", 860, 630, P(at("c07:drop a box") + .2), 1.1); b = P("c07:curly", .7, io); arrow(420, 505, 480, 400, b, AMBER, 6, -.15); arrow(860, 505, 980, 400, b, AMBER, 6, -.1); r = P("c07:tom owes"); screen(1090, 640, 700, 280, "Tom owes $2", r, TEAL, 68)
 def s_if():
@@ -109,9 +109,9 @@ def s_cards():
     hand("three today, forty tomorrow", 960, 250, 72, DEEP, "c", V("e01:three today", "e02", .8)); 
     [ghost(X[i] - 230, y - 130, 460, 260, P(at("e01") + .15 * i) * (1 - P(at(["e02", "e03:sana", "e03:leo"][i]) + .3, .3)), 20) for i in range(3)]
     for i in range(3): c = ["e02", "e03:sana", "e03:leo"][i]; idx = P("e04:tom is number") if i == 0 else P("e06:zero one"); w = wob(i, 4); ordercard(i, X[i] + w[0], y + w[1], P(c, .6), 1, P("e06") if i == 2 else 0)
-    txt("a dictionary", 430, 700, 54, AMBER, "head", "c", P("e02:a dictionary") * (1 - P("e04", .3))); b = P("e03:that's a list", .7); 
+    txt("a dictionary", 430, 700, 54, AMBER, "head", "c", P("e02:a dictionary") * (1 - P("e04-0.4", .4))); b = P("e03:that's a list", .7); 
     for s, x in (("[", 152), ("]", 1768)): txt(s, x, y + 100, 330, AMBER, "sans", "c", b)
-    txt("a list", 960, 250, 84, AMBER, "head", "c", b * (1 - P("e04", .3))); 
+    txt("a list", 960, 250, 84, AMBER, "head", "c", b * (1 - P("e04-0.4", .4))); 
     for i in range(3): p = P(["e04:tom is number", at("e06:one two"), "e06:two"][i] if i != 1 else "e06:one"); num(str(i), X[i], 730, "g", p, 110, 110, 64, r=55)
     hand("Python starts to count at zero", 960, 250, 76, RED, "c", V("e04:python starts", "e07", .9)); guess("e05", 960, 900, "who's number two?"); spark(1490, 480, "e06", 260); txt("like a row in a spreadsheet", 960, 900, 52, TEAL, "semi", "c", P("e07:every row")); txt("most data looks like this", 960, 250, 66, DEEP, "head", "c", P("e07:a list of"))
 def s_loop():
@@ -190,7 +190,7 @@ def s_error():
     Y = term(130, 190, 1660, 420, rows, "terminal", P("j01"), 42, 1.5); 
     for i, c, e in ((4, "j02:the last line", "j03"), (1, "j03:it tells you the line", "j03:it even points"), (3, "j03:it even points", "j04")): p = V(c, e); G.c.drawRoundRect(rect(150, Y[i] - 44, 1610, 62), 10, 10, stroke(MARK, 5, p)) if Y else None
     cx_, cy_ = K((1500.0, 900.0), ("j01:don't close", (172.0, 228.0), 1.0), ("j01:it's trying", (1200.0, 760.0), .9)); ic("mouse-pointer", cx_, cy_, 66, V("j01:don't close", "j01:here's a real"), INK); hand("it's trying to help you", 960, 760, 76, TEAL, "c", V("j01:it's trying", "j02", .8))
-    num("1", 100, 560, "y", P("j02:start at"), 74, 74, 42, r=37); num("2", 100, 370, "y", P("j03"), 74, 74, 42, r=37); o = 1 - P("j05", .4); hand("a number, plus a text", 960, 730, 72, RED, "c", V("j02:a number plus", "j03", .7), o)
+    num("1", 100, 560, "y", P("j02:start at"), 74, 74, 42, r=37); num("2", 100, 370, "y", P("j03"), 74, 74, 42, r=37); o = 1 - P("j05-0.4", .4); hand("a number, plus a text", 960, 730, 72, RED, "c", V("j02:a number plus", "j03", .7), o)
     a = P("j04") * o; editor(130, 660, 1000, 320, "bill.py", a); [codeline(l, 176, 780 + 62 * i, 44, a) for i, l in enumerate(('amount = "140"', "total = 200", "total = total + amount"))]; f = P("j04:you fix it"); arrow(1250, 766, 620, 766, P("j04:a little earlier"), RED, 8, fade=o); hand("the text came in here", 1270, 785, 62, RED, a=P("j04:a little earlier", .8), fade=o); txt('int("140")', 1270, 890, 56, TEAL, "monob", a=f * o); 
     for i, (n, l, c) in enumerate((("NameError", "spelt in two ways", "j05:a name that"), ("SyntaxError", "a missing colon", "j05:a missing"), ("IndentationError", "not lined up", "j05:a line that"), ("TypeError", "text, not a number", "j05:and text"))): j = [2, 0, 1, 3][i]; p = P(c); x = 130 + 420 * j; card(x, 680, 400, 210, "w", p, 20, hard=RED); txt(n, x + 200, 765, 36, RED, "monob", "c", p); txt(l, x + 200, 836, 36, INK, "semi", "c", p)
     hand("people who do this for a living see them every day", 960, 985, 60, TEAL, "c", P("j06:people who", 1.2))
@@ -199,7 +199,7 @@ def s_interview():
     b = lambda s: (s, DEEP, "bold"); n = lambda s: (s, INK, "sans")
     interview("What are the basics of Python?", [("l02:variables", [b("Variables"), n(" keep a value under a name.")]), ("l02:conditions", [b("Conditions"), n(" choose what to do.")]), ("l02:loops", [b("Loops"), n(" repeat it for every item.")]), ("l02:functions", [b("Functions"), n(" give a job a name.")]), ("l02:and lists", [b("Lists and dictionaries"), n(" hold the data.")]), ("l03:a real program", [n("Real programs also need files, tests, and error handling.")])], tail=("l04:the line that", "+ the line that lost money"))
 def s_end():
-    e = 1 - P("m04", .5)
+    e = 1 - P("m04-0.4", .4)
     with grp(a=e):
         program(P("m01", .6), P("m03:put the zero", .9, io), arrive=at("m01:type it"), mark16=P("m03:put the zero"))
         for i, (s, n, c) in enumerate((("type it", "keyboard", "m01:type it"), ("a fourth customer", "user-round", "m02:a fourth"), ("work it out by hand", "pencil", "m02:by hand"), ("break it on purpose", "wrench", "m03"))): y = 260 + 150 * i; p = P(c); disc(n, 1270, y, 60, p, "tiyr"[i]); txt(s, 1360, y + 18, 48, INK, "semi", a=p)

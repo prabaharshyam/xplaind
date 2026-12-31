@@ -75,7 +75,7 @@ def say(k):
                     if wd + x > 1480: rows.append([]); wd = 0
                     rows[-1].append((w[0], w[1], wd, q)); wd += x + sp
             _say[k, a] = rows if len(ws) > 1 else []
-        rows = _say[k, a]; o = 1 - io((G.t - b + .32) / .32); y = 575 + 40 - 70 * (len(rows) - 1)
+        rows = _say[k, a]; o = 1 - io((G.t - b + .5) / .32); y = 575 + 40 - 70 * (len(rows) - 1)
         for i, r in enumerate(rows):
             w = r[-1][2] + tw(r[-1][0], 118, "head")
             for s, t0, x, q in r:
@@ -112,7 +112,7 @@ def frame(c, t):
             if abs(dx) >= W + 60 or abs(dy) >= H + 60: continue
             e = START[k + 1] if k + 1 < len(SC) else TL.END; s0 = max(START[k], 0); q = clamp((t - s0) / max(e - s0, 1)); z = (1 + .022 * q) if G.drift else 1.0; al = 1.0
             if ta - .35 < t < tb: al = 1 - io((t - ta + .35) / .35)
-            if t > TL.END - .4: al = 1 - io((t - TL.END + .4) / .38)
+            if t > TL.END - .7: al = 1 - io((t - TL.END + .7) / .4)
             if al <= 0: continue
             hop = 1 - .035 * math.sin(math.pi * p) if p < 1 else 1.0
             x, y, Z = cam(k, min(t, e))

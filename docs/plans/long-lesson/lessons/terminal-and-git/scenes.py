@@ -82,10 +82,10 @@ def s_term():
     for s, c, e in (("Where am I?", "b02:where am i", "b03"), ("What's in here?", "b03:what's in here", "b04"), ("Take me there.", "b04:and now", "b05"), ("One floor up.", "b05:takes you", "b05:it doesn't"), ("Home.", "b05:brings you", "b06")): hand(s, 620, 985, 84, TEAL, "c", V(c, e, .7), 1)
 def s_lost():
     rows = [("b06:c d photos", "cd photos", "$"), (at("b06:no such file"), "cd: photos: No such file or directory", "r"), ("b07:p w d", "pwd", "$"), (at("b07:p w d") + .7, "/home/lucas/python-practice", "o"), ("b07:l s", "ls", "$")] + [(at("b07:l s") + .6 + .08 * i, f, "o") for i, f in enumerate(PY)]
-    e = 1 - P("b08", .5)
+    e = 1 - P("b08-0.4", .4)
     with grp(a=e): term(130, 190, 950, 700, rows, "terminal", P("b06"), 38, 1.65); tree(P("b06"), 1.0, files=False); pin(1.0, P("b06")); guess("b06", 1470, 820); hand("wrong room!", 1300, 715, 76, RED, "c", P("b07:in the wrong", .7)); loop(1650, 560, 190, 84, P("b07:in the wrong+0.4", .7), TEAL, 6); hand("photos are over here", 1650, 860, 0.1, TEAL, "c", 0)
     if e < 1:
-        d = 1 - P("b09", .45); 
+        d = 1 - P("b09-0.4", .4); 
         with grp(a=(1 - e) * d):
             card(260, 230, 1400, 190, "n", 1, 26, spring=False); txt("$", 320, 352, 84, 0xFF7FD6C6, "monob"); n = int(clamp((G.t - at("b08:type two")) * 6, 0, 5)); s = "cd ph"[:n]; ww = tw(s, 84, "monob"); txt(s, 400, 352, 84, NTEXT, "monob", rise=0); tb = at("b08:press tab"); q = "otos-2026/"; k = int(clamp((G.t - tb - .35) * 40, 0, len(q)))
             if k: txt(q[:k], 400 + ww, 352, 84, 0xFFFFE566, "monob", rise=0)
@@ -160,7 +160,7 @@ def s_init():
         for i, (r0, r1, s, col_, cu, fn) in enumerate(((8, 10, "his programs", TEAL, "e03:those are his", 0xFF7FD6C6), (6, 7, "made by Python itself", SOFT, "e03:two folders", 0xFFBFD0CF), (5, 5, "...and this?", RED, "e03:and at the top", 0xFFFF9C8C))):
             p = P(cu); y0_, y1_ = Y[r0] - 40, Y[r1] + 16; G.c.drawRoundRect(rect(196, y0_, 520, y1_ - y0_), 10, 10, stroke(fn, 4, p)); m = (y0_ + y1_) / 2; arrow(1200, m, 735, m, p, fn, 5) if p > 0 else None; hand(s, 1220, m + 18, 72, col_, a=P(at(cu) + .3, .7))
 def s_key():
-    e = 1 - P("e05", .5)
+    e = 1 - P("e05-0.4", .4)
     with grp(a=e):
         fil("weather.py", 330, 420, P("e04:his weather"), 380, h=120, size=46); disc("cloud-sun", 1540, 420, 130, P("e04:to ask a"), "t"); txt("weather service", 1540, 620, 48, INK, "semi", "c", P("e04:to ask a")); flow(curve(530, 420, 1400, 420, -.0), P("e04:to ask a", .8), TEAL, 6); k = P("e04:needs a key", .6); w = wob(1, 8); bigkey(960 + w[0], 420 + w[1], 170, k, r=-14); hand("a bit like a password", 960, 640, 76, RED, "c", P("e04:a bit like", .8)); fil(KEYF, 960, 800, P("e04:it's inside"), 340, h=120, size=54); arrow(960, 560, 960, 725, 0) 
         line(960, 530, 960, 530, 0)
@@ -207,7 +207,7 @@ def s_log():
 
 # ---- g, undo
 def s_diff():
-    e = 1 - P("g05", .5)
+    e = 1 - P("g05-0.4", .4)
     with grp(a=e):
         gone = P("g03:it's back", .6, io); rst = P("g04:the line he threw", .5); a = P("g01"); window(130, 190, 800, 360, "expenses.py", a, dark=True); codeline('print("expenses", 0)', 180, 340, 46, a); t = at("g01:he adds a line"); 
         if G.t > t and gone < 1: G.c.drawRoundRect(rect(146, 372, 768, 64), 8, 8, fill(0xFF6E3730, (1 - gone) * P(t))); codeline('print(totals["food"])', 180, 418, 46, 1.0, 1 - gone, (G.t - t) * 22)
@@ -226,7 +226,7 @@ def s_diff():
 
 # ---- h, online
 def s_push():
-    e = 1 - P("h02", .45)
+    e = 1 - P("h02-0.4", .4)
     with grp(a=e):
         al = P("h01"); card(130, 240, 560, 600, "w", al, 28, hard=INDIGO); disc("album", 220, 330, 56, al, "i"); txt("on his computer", 296, 346, 44, INK, "semi", a=al); g = P("h01:he makes a new"); window(1130, 240, 660, 600, "GitHub", g); gp = P("h01:git push", .3); txt("new project, empty", 1460, 600, 48, SOFT, "semi", "c", V("h01:empty project", "h01:git push")); ghost(1200, 380, 520, 380, V("h01:empty project", "h01:git push"), 20)
         for i in range(4):
@@ -234,17 +234,17 @@ def s_push():
             if u > 0: photo(lerp(x0, x1, u), lerp(y0, y1, u) - 90 * math.sin(math.pi * u), .55, 1, PY[:1 + i % 3], "", -3 + 2 * i)
         arrow(720, 640, 1100, 640, P("h01:he tells git"), DEEP, 9); txt("where it is", 910, 600, 46, SOFT, "semi", "c", P("h01:he tells git")); chip("git push", 910, 720, 54, "n", P("h01:git push"), f="monob")
     if e < 1:
-        s = 1 - P("h03", .5)
+        s = 1 - P("h03-0.4", .4)
         with grp(a=s): 
             window(420, 230, 1080, 440, "terminal", P("h02"), dark=True); txt("Password for GitHub:", 480, 400, 58, NTEXT, "mono", a=P("h02:asks for a password")); n = int(clamp((G.t - at("h02:you type your")) * 9, 0, 12)); txt("•" * n, 480, 500, 70, MARK, "mono", rise=0); shake = 14 * math.sin(G.t * 40) * max(0, 1 - (G.t - at("h02:it says no")) / .5) if G.t > at("h02:it says no") else 0
             with grp(dx=shake): head("No.", 960, 640, 150, 0xFFFF9C8C, "c", "h02:it says no")
             person("lucas", 960, 850, 220, P("h02"), "oh" if G.t > at("h02:it says no") else "calm"); hand("it's the right one!", 1110, 870, 80, RED, a=P("h02:it says no+0.5", .7))
         if s < 1:
-            t = 1 - P("h04", .5)
+            t = 1 - P("h04-0.4", .4)
             with grp(a=t): 
                 p = P("h03"); card(330, 270, 520, 520, "w", p, 30, hard=RED); G.c.drawRoundRect(rect(333, 273, 514, 120), 28, 28, fill(RED, p)); txt("August", 590, 355, 68, WHITE, "semi", "c", p); head("2021", 590, 600, 190, INK, "c", "h03:since august"); txt("no more passwords here", 590, 720, 38, SOFT, "semi", "c", P("h03:doesn't take")); q = P("h03:you sign in"); arrow(880, 530, 1010, 530, q, DEEP, 10); window(1050, 270, 640, 520, "browser", q); ic("globe", 1370, 480, 140, q, TEAL); chip("Sign in", 1370, 670, 60, "g", P("h03:through the browser")); cx, cy = K((1700.0, 900.0), ("h03:through the browser", (1470.0, 710.0), .9)); ic("mouse-pointer", cx, cy, 84, q, INK)
             if t < 1:
-                w5 = 1 - P("h05", .5)
+                w5 = 1 - P("h05-0.4", .4)
                 with grp(a=w5):
                     for i, (n, l, l2, c) in enumerate((("monitor", "Windows", "the window opens by itself", "h04:on windows"), ("laptop", "Mac and Linux", "one small tool from GitHub", "h04:on a mac"))): x = 130 + 850 * i; p = P(c); card(x, 240, 810, 560, "w", p, 28, hard=[TEAL, INDIGO][i]); disc(n, x + 130, 360, 80, p, "ti"[i]); txt(l, x + 250, 350, 64, INK, "semi", a=p); txt(l2, x + 250, 412, 38, SOFT, "sans", a=p)
                     window(250, 500, 570, 240, "Sign in", P("h04:git opens")); chip("Continue", 535, 655, 46, "g", P("h04:git opens+0.3")); card(1040, 520, 690, 170, "n", P("h04:there's a small"), 20); txt("$", 1080, 625, 60, 0xFF7FD6C6, "monob", a=P("h04:there's a small")); typed("gh auth login", 1140, 625, 60, NTEXT, "monob", "h04:g h auth", 9, hold=4); hand("once, and it remembers you", 960, 930, 84, TEAL, "c", P("h04:you do it once", .9))
@@ -256,7 +256,7 @@ def s_push():
 P1, P2 = (1010, 545), (1470, 545)
 def s_wrong():
     fd = P("i01", .6); card(130, 220, 470, 640, "w", fd, 28, hard=TEAL); ic("folder-open", 200, 290, 70, fd, TEAL); txt("his folder", 250, 306, 46, INK, "semi", a=fd); de = P("i03:he deletes the file", .6, io); ck = at("i02:click"); add = K(0.0, ("i02:the key goes on", 1.0, .7), (ck, 2.0, .5)); al = P("i02")
-    ghost(730, 220, 1060, 640, P("i01:let's go back") * (1 - P("i02", .3)), 28); hand("the version where it went wrong", 1260, 560, 72, RED, "c", V("i01:the version", "i02", 1.0)); card(730, 220, 1060, 640, "w", al, 28, hard=INDIGO); ic("album", 800, 290, 70, al, INDIGO); txt("the album", 850, 306, 46, INK, "semi", a=al); hand("no ignore list", 365, 832, 58, RED, "c", V("i02:no list", "i03", .7)); chip("git add .", 365, 930, 52, "n", V("i02:git add", "i03"), f="monob")
+    ghost(730, 220, 1060, 640, P("i01:let's go back") * (1 - P("i02-0.4", .4)), 28); hand("the version where it went wrong", 1260, 560, 72, RED, "c", V("i01:the version", "i02", 1.0)); card(730, 220, 1060, 640, "w", al, 28, hard=INDIGO); ic("album", 800, 290, 70, al, INDIGO); txt("the album", 850, 306, 46, INK, "semi", a=al); hand("no ignore list", 365, 832, 58, RED, "c", V("i02:no list", "i03", .7)); chip("git add .", 365, 930, 52, "n", V("i02:git add", "i03"), f="monob")
     for i, f in enumerate([KEYF] + PY):
         y = 410 + 108 * i; a = P(at("i01") + .1 * i) * (1 - de if i == 0 else 1); fil(f, 365, y, a, 390, h=88, size=38, r=-8 * de if i == 0 else 0)
         if 0 < add < 2 and G.t < ck + .5: u = io(clamp(add - 1)) if add > 1 else 0; fil(f, lerp(lerp(365, 1000 + 0, min(add, 1)), P1[0], u), lerp(y, P1[1], u), 1 - u, 390, h=88, size=38)
@@ -268,7 +268,7 @@ def s_proof():
     rows = [("i06:deleted it in", "git log --oneline", "$"), (at("i06:deleted it in") + .9, "4896d42 Remove key", "o"), (at("i06:deleted it in") + 1.0, "7f2f8c1 First version", "o"), ("i06:then we asked", "git show 7f2f8c1:.env", "$"), ("i06:and there it is", "WEATHER_API_KEY=made-up-key-7f3a", "y")]
     term(260, 220, 1400, 600, rows, "terminal: the real one", P("i06"), 54, 1.75); hand("a key we made up", 620, 940, 72, SOFT, "c", P("i06:we made a key", .8)); hand("and there it is!", 1300, 940, 96, RED, "c", P("i06:and there it is+0.3", .8)); spark(1100, 690, "i06:and there it is", 420, RED)
 def s_lock():
-    e = 1 - P("i08", .5)
+    e = 1 - P("i08-0.4", .4)
     with grp(a=e):
         photo(420, 460, 1.35, P("i07"), [KEYF] + PY, "First version", -2); sx = K(720.0, ("i07:cut it out", 560.0, .8)); 
         with grp(sx, 420, r=180): ic("scissors", sx, 420, 160, P("i07:cut it out"), INK)
@@ -278,7 +278,7 @@ def s_lock():
         for i in range(4): u = (G.t * .35 + i / 4) % 1; ic("bot", 950 + 200 * i, 740 + 12 * math.sin(G.t * 3 + i), 110, P(at("i07:there are programs") + .1 * i), INDIGO); ic("search", 1010 + 200 * i + 14 * math.sin(G.t * 2.2 + i), 790, 56, b, RED)
         txt("programs that look for keys", 1250, 890, 46, INK, "semi", "c", P("i07:search github")); ic("sun", 1010, 960, 60, P("i07:day and"), GOLDD) if 0 else None; hand("day and night", 1250, 970, 70, INDIGO, "c", P("i07:day and", .7))
     if e < 1:
-        s = 1 - P("i09", .5)
+        s = 1 - P("i09-0.4", .4)
         with grp(a=s): 
             head("A lost house key?", 130, 270, 96, INK, cue="i08:treat it"); head("Change the lock.", 130, 390, 96, TEAL, cue="i08:you change"); c1 = P("i08:cancels the old"); disc("house", 1500, 420, 190, P("i08:lost house"), "t"); ic("lock", 1500, 690, 110, P("i08:you change"), TEAL)
             for i, (l, c, k) in enumerate((("the old key", "i08:cancels the old", False), ("the new key", "i08:makes a new", True))): x = 340 + 560 * i; p = P(c); card(x - 210, 520, 470, 300, "w", p, 24, hard=RED if not k else TEAL); ic("key-round", x - 100, 640, 120, p, RED if not k else TEAL); txt(l, x + 25, 765, 46, INK, "semi", "c", p); mark(x + 130, 640, k, P(at(c) + .5), 48)
@@ -289,7 +289,7 @@ def s_lock():
 
 # ---- j, a team
 def s_team():
-    e = 1 - P("j02", .5)
+    e = 1 - P("j02-0.4", .4)
     with grp(a=e):
         disc("cloud", 960, 330, 150, P("j01:the project"), "g"); [photo(700 + 520 * i, 330, .5, P(at("j01:already online") + .1 * i), PY[:2], "", -3 + 6 * i) for i in range(2)]
         for i, w_ in enumerate(("asha", "lucas", "nina")):
@@ -307,7 +307,7 @@ def s_interview():
     b = lambda s: (s, DEEP, "bold"); n = lambda s: (s, INK, "sans")
     interview("What's the difference between Git and GitHub?", [("l02:git is a tool", [b("Git"), n(" is a tool on my computer. It saves commits.")]), ("l02:github is", [b("GitHub"), n(" keeps a copy online, so others can review.")]), ("l03:i stage", [b("add, commit, push"), n(": stage it, save it, send it.")]), ("l03:i keep my", [b("Small commits"), n(", each with a clear message.")]), ("l03:and secrets", [b("Secrets"), n(" stay out, from the first commit on.")])], tail=None); hand("+ why deleting the file won't help", 1480, 1022, 62, RED, "r", P("l04:why deleting", 1.0))
 def s_end():
-    e = 1 - P("m03", .5)
+    e = 1 - P("m03-0.4", .4)
     with grp(a=e):
         for i, (n, s, c) in enumerate((("folder-open", "one folder of yours", "m01:take a folder"), ("clipboard-list", "the ignore list, first", "m01:write the ignore"), ("camera", "three photos, one idea each", "m01:then take three"), ("cloud-upload", "push it", "m01:and push"))): y = 270 + 160 * i; p = P(c); soon(148, y - 62, 760, 124, at("m01") + .8 + .12 * i, at(c) + .1, 62); disc(n, 210, y, 62, p, "taig"[i]); txt(s, 310, y + 19, 56, INK, "semi", a=p)
         p = P("m02", .7); o = wob(1, 5); card(1330 + o[0], 200 + o[1], 380, 720, "w", p, 54, sw=10, hard=DEEP); txt("your project", 1520 + o[0], 310 + o[1], 46, INK, "semi", "c", P("m02:open the page")); [fil(f, 1520 + o[0], 410 + 110 * i + o[1], P(at("m02:that's your work") + .12 * i), 310, h=86, size=32) for i, f in enumerate(["README.md", "expenses.py", "marks.py"])]; chip("send the link", 1520 + o[0], 830 + o[1], 34, "g", P("m02:you can send"), icon="send")

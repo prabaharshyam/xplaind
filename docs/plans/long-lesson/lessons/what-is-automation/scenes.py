@@ -58,7 +58,7 @@ def s_old():
         k = 1 + .12 * max(0, 1 - abs(act - i)) if act >= 0 else 1
         with grp(x, y, z=k): disc(n, x, y, 85, P(c), "tiyat"[i])
         txt(s, x, y + 140, 42, INK, "semi", "c", P(c))
-    e = 1 - P("b05", .5); f = V("b02:four minutes", None) * e; num("4 min", 330, 640, "y", f, 220, 110, 54); txt("×", 500, 662, 70, INK, "bold", "c", P("b02:forty of these") * e); num(str(int(40 * out3((G.t - at("b02:forty of")) / 1.2))) if G.t > at("b02:forty of") else "0", 640, 640, "t", P("b02:forty of these") * e, 170, 110, 60); txt("a day", 780, 660, 50, SOFT, "semi", a=P("b02:forty of these") * e)
+    e = 1 - P("b05-0.4", .4); f = V("b02:four minutes", None) * e; num("4 min", 330, 640, "y", f, 220, 110, 54); txt("×", 500, 662, 70, INK, "bold", "c", P("b02:forty of these") * e); num(str(int(40 * out3((G.t - at("b02:forty of")) / 1.2))) if G.t > at("b02:forty of") else "0", 640, 640, "t", P("b02:forty of these") * e, 170, 110, 60); txt("a day", 780, 660, 50, SOFT, "semi", a=P("b02:forty of these") * e)
     for i in range(40): p = P(at("b02:forty of these") + .03 * i, .3) * e; ic("mail", 1010 + 78 * (i % 10), 570 + 54 * (i // 10), 44, p, INDIGO) if p > 0 else None
     guess("b03", 640, 800); g = P("b04", .6) * e; txt("160 minutes", 330 - 110, 870, 90, INK, "head", a=g); txt("= 2 h 40 min", 220 + tw("160 minutes ", 90, "head"), 870, 90, RED, "head", a=P("b04:two hours") * e); G.c.drawRoundRect(rect(220, 914, 1480, 46), 25, 25, fill(0xFFEEF2F1, P("b04:two hours") * e)); bar(220, 914, 1480 * (160 / 480), 46, P("b04:two hours", 1.2), "r", e, 25); txt("a third of an 8-hour day", 1560, 1000, 36, SOFT, "sans", "r", P("b04:every day") * e)
     w = V("b05", "b06"); clockface(420, 720, 130, 9 + (G.t - at("b05")) * 1.3, w); txt("they wait for hours", 420, 930, 48, INK, "semi", "c", V("b05:wait for hours", "b06")); lost = V("b05:some of them", "b06")
@@ -69,13 +69,13 @@ def s_three():
     for i, (s, n, c, tn, l) in enumerate(A):
         x = 130 + 565 * i; ghost(x, 200, 530, 300, P(at("c01:three parts") + .15 * i) * (1 - P(at(c) + .2, .3)), 26); p = P(c, .6); w = wob(i, 4 * cl)
         with grp(dx=w[0], dy=w[1] + 120 * cl): card(x, 200, 530, 300, "w", p, 26, hard=TONES[tn][0] if tn != "y" else GOLD); disc(n, x + 110, 320, 66, p, tn); head(s, x + 205, 346, 72, INK, cue=c); txt(l, x + 60, 446, 42, SOFT, "semi", a=P(at(c) + .5)); num(str(i + 1), x + 478, 246, "g", p, 58, 58, 32, r=29)
-    e = 1 - P("c03", .4)
+    e = 1 - P("c03-0.4", .4)
     for i, (s, n, c) in enumerate((("an email", "mail", "c02:it's a new"), ("a form", "clipboard-list", "c02:a form"), ("a new row", "table", "c02:a new row"), ("9:00 AM", "clock", "c02:the clock"))): p = P(c) * e; disc(n, 330 + 420 * i, 700, 92, p, "y"); txt(s, 330 + 420 * i, 860, 48, INK, "semi", "c", p)
     if cur > 0:
         for x, l, l2, c in ((520, "it goes and looks", "every few minutes", "c03:sometimes it goes"), (1400, "the app rings the bell", "a webhook", "c03:the other app")): p = P(c) * cur; card(x - 360, 560, 720, 410, "w", p, 26, hard=HAIR); txt(l, x, 880, 46, INK, "semi", "c", p); txt(l2, x, 940, 44, TEAL, "head", "c", P("c03:every few" if x < 900 else "c03:called a webhook") * cur)
         p = P("c03:sometimes it goes") * cur; u = (G.t * .5) % 1; ic("inbox", 640, 700, 150, p, DEEP); person("new", 340 + 110 * math.sin(math.pi * u), 700, 120, p, "calm", .8); r = 14 * math.sin(G.t * 16) * max(0, math.sin(G.t * 2)); 
         with grp(1400, 640, r=r): ic("bell", 1400, 700, 160, P("c03:the other app") * cur, AMBER)
-    f = V("c04:each step", "c05"); [chip(s, 330 + 420 * i, 720, 52, "t", P(c) * (1 - P("c05", .4)), w=352) or (i and arrow(330 + 420 * i - 236, 720, 330 + 420 * i - 186, 720, P(c) * (1 - P("c05", .4)), DEEP, 6, fade=1 - P("c05", .4))) for i, (s, c) in enumerate((("read", "c04:read"), ("add a row", "c04:add a row"), ("reply", "c04:send a reply"), ("tell someone", "c04:tell somebody")))]
+    f = V("c04:each step", "c05"); [chip(s, 330 + 420 * i, 720, 52, "t", P(c) * (1 - P("c05-0.4", .4)), w=352) or (i and arrow(330 + 420 * i - 236, 720, 330 + 420 * i - 186, 720, P(c) * (1 - P("c05-0.4", .4)), DEEP, 6, fade=1 - P("c05-0.4", .4))) for i, (s, c) in enumerate((("read", "c04:read"), ("add a row", "c04:add a row"), ("reply", "c04:send a reply"), ("tell someone", "c04:tell somebody")))]
     d = V("c05", "c06"); 
     for i in range(3): disc(["mail-open", "table", "send"][i], 400 + 560 * i, 740, 84, d, "t"); 
     for i in range(2): u = clamp(((G.t * .6 + i * .5) % 1) * 1.4); x = lerp(510 + 560 * i, 850 + 560 * i, u); line(500 + 560 * i, 740, 860 + 560 * i, 740, d, HAIR, 5); num("data", x, 740, "i", d * min(1, 6 * u, 1), 120, 64, 34)
@@ -95,7 +95,7 @@ def s_record():
     f = P("d04"); hand("nobody reads the email again", 530, 960, 64, DEEP, "c", P("d04:nobody has", 1.0)); hand("who fills in the card?", 1415, 900, 72, RED, "c", P("d05:but who", .9))
 RU = [("we are 4 adults, want to do...", "4", True, "e02"), ("my wife and I, and the two kids", "—", False, "e03"), ("two adults, or maybe three, if my sister comes", "2", False, "e04")]
 def s_rule():
-    card(130, 180, 1200, 118, "n", P("e01"), 18); typed("travellers = the word before “adults”", 176, 254, 44, NTEXT, "mono", "e01:the word", 26) if G.t > at("e01:the word") else None; ic("scroll-text", 1560, 240, 120, P("e01"), DEEP); mv = 1 - P("e05", .5)
+    card(130, 180, 1200, 118, "n", P("e01"), 18); typed("travellers = the word before “adults”", 176, 254, 44, NTEXT, "mono", "e01:the word", 26) if G.t > at("e01:the word") else None; ic("scroll-text", 1560, 240, 120, P("e01"), DEEP); mv = 1 - P("e05-0.4", .4)
     for i, (m, v, ok, c) in enumerate(RU):
         y = 410 + 170 * i; ghost(130, y - 60, 1180, 124, P(at("e01") + .15 * i) * (1 - P(at(c) + .2, .3)) * mv, 18); p = P(c, .5) * mv; card(130, y - 60, 1180, 124, "w", p, 18, soft=False, hard=0xFFC9C5EC); ic("mail", 196, y, 60, p, INDIGO); X = 256
         for w in m.split(" "):
@@ -107,7 +107,7 @@ def s_rule():
         for i, s in enumerate(S_): p = P(at("e05") + .22 * i); w = wob(i, 7); x, y = 330 + 420 * (i % 4), 420 + 165 * (i // 3 if 0 else i // 4); chip("“" + s + "”", x + w[0], y + w[1], 40, "wtia"[i % 4], p)
         hand("people don't fill in forms, they talk", 960, 930, 76, DEEP, "c", P("e05:people don't fill", 1.1))
 def s_ai():
-    b = 1 - P("e07", .5)
+    b = 1 - P("e07-0.4", .4)
     with grp(a=b):
         disc("sparkles", 960, 520, 130, P("e06:an a i step"), "i"); txt("an AI step", 960, 710, 52, INDIGO, "head", "c", P("e06:an a i step"))
         for i, (s, c) in enumerate((("the wife", "e06:the wife"), ("the two kids", "e06:the kids"), ("the sister", "e06:the sister"))): p = P(c); chip(s, 400, 380 + 140 * i, 48, "w", p); arrow(580, 380 + 140 * i, 810, 480 + 40 * i, p, INDIGO, 6)
@@ -119,7 +119,7 @@ def s_ai():
         for i, (s, d, n, tn, c) in enumerate((("AI", "reads", "sparkles", "i", "e08:a i reads"), ("Rules", "decide", "scroll-text", "y", "e08:rules decide"), ("People", "check the risk", "user-round", "t", "e08:people check"))): x = 130 + 565 * i; p = P(c, .6); w = wob(i, 4); card(x + w[0], 260 + w[1], 530, 560, "w", p, 28, hard=TONES[tn][0] if tn != "y" else GOLD); disc(n, x + 265 + w[0], 440 + w[1], 110, p, tn); txt(s, x + 265 + w[0], 650 + w[1], 88, INK, "head", "c", p); txt(d, x + 265 + w[0], 730 + w[1], 52, TONES[tn][0] if tn != "y" else GOLDD, "semi", "c", p)
         hand("keep them apart", 960, 940, 76, DEEP, "c", P("e09:keep those", .8))
 def s_decide():
-    record(130, 250, 560, P("f01"), [("name", "Maria"), ("travellers", "4"), ("dates", "Dec, last week"), ("kind", "pilgrimage")], title="the card", hot=3 if G.t > at("f01:pilgrimage") else None, size=38); K_ = [("domestic", "new", "f01:domestic"), ("international", "sana", "f01:international"), ("pilgrimage", "desk", "f01:or pilgrimage")]; e = 1 - P("f03", .5)
+    record(130, 250, 560, P("f01"), [("name", "Maria"), ("travellers", "4"), ("dates", "Dec, last week"), ("kind", "pilgrimage")], title="the card", hot=3 if G.t > at("f01:pilgrimage") else None, size=38); K_ = [("domestic", "new", "f01:domestic"), ("international", "sana", "f01:international"), ("pilgrimage", "desk", "f01:or pilgrimage")]; e = 1 - P("f03-0.4", .4)
     for i, (s, w, c) in enumerate(K_): y = 320 + 200 * i; p = P(c) * e; hit = P("f02:tell the pilg") if i == 2 else 0; desk(1310, y, s, w, p, 480); arrow(1050, 520, 1290, y, p, TEAL if hit else HAIR, 7 if hit else 5, 0, fade=e); spark(1550, y, "f02:tell the pilg", 200, TEAL) if i == 2 and e > .5 else None
     d = P("f02:a plain rule") * e; chip("IF kind = ...", 890, 520, 46, "y", max(P("f01:one of three") * .999, 0) * e, hard=GOLD); arrow(705, 520, 745, 520, P("f01:one of three") * e, DEEP, 6, fade=e); hand("no guessing", 890, 660, 64, TEAL, "c", P("f02:no guessing", .7) * 1, e)
     if e < 1:
@@ -145,9 +145,9 @@ def machine(a, cues=None, run=True, dy=0, ends=True):
     if ends:
         for i, (w, y) in enumerate((("maria", 480), ("desk", 670), ("sana", 860))): p = a if cues is None else a * P(cues[i + 3]); arrow(1320, y + dy, 1440, y + dy, p, SOFT, 5); person(w, 1510, y + dy, 130, p, "glad"); txt(("Maria", "the right desk", "the front desk")[i], 1590, y + dy + 14, 36, SOFT, "semi", a=p)
 def s_machine():
-    machine(1, [at("f08") + .22 * i for i in range(6)]); loop(1110, 860, 250, 82, P("f08:remember the last", .9), RED, 7); hand("six boxes", 250, 280, 80, DEEP, "c", P("f08:six boxes", .7)); hand("this one will save them", 640, 900, 58, RED, "c", P("f08:going to save", .9))
+    machine(1, [at("f08") + .22 * i for i in range(6)]); loop(1110, 860, 250, 82, P("f08:remember the last", .9), RED, 7); hand("six boxes", 250, 280, 80, DEEP, "c", P("f08:six boxes", .7)); hand("this one will save them", 590, 960, 58, RED, "c", P("f08:going to save", .9))
 def s_cost():
-    e = 1 - P("g08", .5); z = V("g01", "g02"); disc("coins", 960, 420, 150, z, "y"); head("what does it cost to run?", 960, 720, 96, INK, "c", "g01", a=z) if z > 0 else None
+    e = 1 - P("g08-0.4", .4); z = V("g01", "g02"); disc("coins", 960, 420, 150, z, "y"); head("what does it cost to run?", 960, 720, 96, INK, "c", "g01", a=z) if z > 0 else None
     with grp(a=e):
         [ghost(130 + 850 * i, 430, 810, 440, P("g02") * (1 - P(at(["g03:in n eight", "g04"][i]) + .2, .3)), 26) for i in (0, 1)]
         num("40", 260, 260, "t", P("g02"), 170, 120, 70); txt("×", 400, 284, 70, INK, "bold", "c", P("g02:times")); num("30", 540, 260, "t", P("g02:times"), 170, 120, 70); txt("=", 680, 284, 70, INK, "bold", "c", P("g02:that's twelve")); txt("1,200 runs", 760, 290, 96, INK, "head", a=P("g02:that's twelve")); txt("emails a day", 260, 366, 36, SOFT, "sans", "c", P("g02")); txt("days", 540, 366, 36, SOFT, "sans", "c", P("g02:thirty days"))
@@ -178,7 +178,7 @@ def s_doors():
         with grp(dx=2600 * (1 - w)):
             txt("some doors have rules", 130, 250, 72, INK, "head"); y = 560; [soon(260 + 780 * i, 526, 760 - 120 * i, 68, at("h04") + .5 + .2 * i, "h04:twenty four hours", 12) for i in range(2)]; soon(195, 345, 130, 130, "h04+0.9", "h04:customer's last", 65); line(200, y, 1720, y, P("h04:on whatsapp"), INK, 6); p = P("h04:twenty four hours", 1.2, io); G.c.drawRoundRect(rect(260, y - 34, 760 * p, 68), 12, 12, fill(TEALF)); G.c.drawRoundRect(rect(260, y - 34, 760 * p, 68), 12, 12, stroke(TEAL, 4)); txt("24 hours", 640, y + 18, 50, TEAL, "bold", "c", p); person("maria", 260, y - 150, 130, P("h04:customer's last"), "glad"); txt("her last message", 350, y - 140, 40, INK, "semi", a=P("h04:customer's last")); txt("write freely", 640, y + 100, 50, TEAL, "semi", "c", P("h04:write freely")); q = P("h04:after that"); G.c.drawRoundRect(rect(1040, y - 34, 640 * q, 68), 12, 12, fill(REDF)) if q > .02 else None; txt("approved messages only", 1360, y + 100, 50, RED, "semi", "c", P("h04:only with")); ic("stamp", 1360, y - 110, 100, P("h04:approved"), RED); hand("check the rules first, then build", 960, 880, 76, DEEP, "c", P("h04:check the rules", 1.0))
 def s_test():
-    e = 1 - P("i05", .5)
+    e = 1 - P("i05-0.4", .4)
     head("switch it on?", 960, 480, 150, INK, "c", "i01", a=1 - P("i02:first", .4)) if G.t < at("i02:first") + .5 else None; hand("not yet", 960, 640, 110, RED, "c", V("i02:not yet", "i02:first", .6))
     if G.t > at("i02:first"):
         with grp(a=e):
@@ -189,32 +189,32 @@ def s_test():
             c = P("i03:in one"); card(1000, 540, 790, 170, "w", c, 18, hard=RED); txt("“1,5k”", 1050, 645, 66, INK, "semi", a=P("i03:one comma")); arrow(1270, 625, 1380, 625, P("i03:the machine read"), RED, 7); txt("$1.50", 1430, 648, 72, RED, "bold", a=P("i03:one and a half")); 
             c = P("i04"); card(1000, 750, 790, 170, "w", c, 18, hard=RED); ic("mail", 1060, 835, 64, P("i04:forwarded"), INDIGO); txt("Fwd: Fwd:", 1110, 850, 44, INK, "semi", a=P("i04:forwarded")); arrow(1330, 835, 1420, 835, P("i04:took that"), RED, 7); txt("a colleague's", 1445, 820, 40, RED, "semi", a=P("i04:phone number")); txt("number", 1445, 868, 40, RED, "semi", a=P("i04:phone number"))
         if e < 1:
-            o = 1 - P("i07", .4)
+            o = 1 - P("i07-0.4", .4)
             for i, (s, n, c) in enumerate((("old ones", "history", "i05:use old"), ("real ones", "mail", "i05:use real"), ("ugly ones", "shuffle", "i05:the ugly"))): x = 400 + 560 * i; disc(n, x, 420, 130, P(c) * o, "tia"[i]); txt(s, x, 640, 64, INK, "head", "c", P(c) * o)
             on_ = P("i06:switched it on", .5, io); s = P("i06") * o; G.c.drawRoundRect(rect(810, 760, 300, 150), 75, 75, fill(mix(0xFFB9C6C5, TEAL, on_), s)); G.c.drawCircle(lerp(885, 1035, on_), 835, 60, fill(WHITE, s)); spark(960, 835, "i06:switched it on", 240, TEAL)
             if G.t > at("i07"):
                 p = P("i07"); G.c.drawRoundRect(rect(650, 170, 620, 830), 60, 60, fill(NIGHT, p)); G.c.drawRoundRect(rect(650, 170, 620, 830), 60, 60, stroke(INK, 8, p)); txt("18:00", 960, 290, 84, NTEXT, "head", "c", P("i07:every evening")); m = P("i07:sends one"); card(690, 360, 540, 380, "w", m, 30, soft=False); txt("Daily count", 730, 430, 38, SOFT, "semi", a=m); txt("Emails today", 730, 520, 40, INK, "semi", a=P("i07:emails today")); txt("40", 1190, 524, 64, TEAL, "bold", "r", P("i07:forty")); txt("Sent to front desk", 730, 640, 40, INK, "semi", a=P("i07:sent to the")); txt("4", 1190, 644, 64, AMBER, "bold", "r", P("i07:four")); hand("two numbers", 1330, 560, 84, DEEP, a=P("i08", .7)); hand("that's all", 1330, 660, 84, TEAL, a=P("i08:that's all", .6)); hand("two minutes of work", 600, 560, 64, SOFT, "r", P("i07:two minutes", .8))
 DAY = [4, 5, 3, 4, 4, 22]
 def s_broke():
-    X0, B = 250, 850; S_ = 26; e = 1 - P("j07", .5); cues = ["j02:four", "j02:five", "j02:three", "j02:four#2", "j02:four#3", "j02:twenty two"]
+    X0, B = 250, 850; S_ = 26; e = 1 - P("j07-0.4", .4); cues = ["j02:four", "j02:five", "j02:three", "j02:four#2", "j02:four#3", "j02:twenty two"]
     with grp(a=e):
         txt("sent to the front desk, each day", 130, 230, 52, INK, "head", a=P("j01")); line(200, B, 1100, B, P("j01"), INK, 5); [soon(220 + 58 * i, B - 60 - 90 * [1, .7, 1.3, 1, 1, 1.3, .7, 1, 1.6, 1, .7, 1, 1.3, 1, 1][i], 40, 60 + 90 * [1, .7, 1.3, 1, 1, 1.3, .7, 1, 1.6, 1, .7, 1, 1.3, 1, 1][i], at("j01") + .3 + .05 * i, "j01:every day", 6) for i in range(15)]; n0 = clamp((G.t - at("j01:every day")) / 2.0)
         prev = P("j02", .4)
         for i in range(15): p = P(at("j01:for three weeks") + .12 * i, .4) * (1 - prev); vbar(220 + 58 * i, B, 40, S_ * [4, 3, 5, 4, 4, 5, 3, 4, 6, 4, 3, 4, 5, 4, 4][i], p, "t", p)
         for i, v in enumerate(DAY): p = P(cues[i], .6 if i < 5 else 1.0); x = 230 + 145 * i; vbar(x, B, 104, S_ * v * (1 if i < 5 else 1), p, "t" if i < 5 else "r", min(1, p * 3)); txt(str(v), x + 52, B - S_ * v - 22, 54, INK if i < 5 else RED, "bold", "c", p); txt(("Mon", "Tue", "Wed", "Thu", "Fri", "Mon")[i], x + 52, B + 54, 36, SOFT, "sans", "c", p)
-        spark(1007, B - S_ * 22, "j02:twenty two", 150, RED); v = 1 - P("j04", .4)
+        spark(1007, B - S_ * 22, "j02:twenty two", 150, RED); v = 1 - P("j04-0.4", .4)
         for i, (s, c) in enumerate((("no error", "j03:no error"), ("no alarm", "j03:no alarm"), ("still running", "j03:still running"))): tick(1260, 330 + 100 * i, 24, P(c) * v, SOFT, 8); txt(s, 1320, 348 + 100 * i, 54, INK, "semi", a=P(c) * v)
         hand("so what happened?", 1230, 690, 76, RED, a=P("j03:so what", .8), fade=v); guess("j03", 1480, 830)
-        f = P("j04") * (1 - P("j05", .4)); window(1200, 250, 590, 560, "website form", f); [ (card(1240, 350 + 100 * i, 510, 74, "w", f, 10, 2.5, soft=False, spring=False, edge=SOFT), txt(s, 1270, 400 + 100 * i, 38, INK if s != "special requests" else RED, "semi", a=f)) for i, s in enumerate(("name", "special requests", "travel dates", "phone")) if s != "special requests" or G.t > at("j04:special requests")]; hand("new!", 1660, 508, 60, RED, a=P("j04:special requests", .5) * 1, fade=f)
+        f = P("j04") * (1 - P("j05-0.4", .4)); window(1200, 250, 590, 560, "website form", f); [ (card(1240, 350 + 100 * i, 510, 74, "w", f, 10, 2.5, soft=False, spring=False, edge=SOFT), txt(s, 1270, 400 + 100 * i, 38, INK if s != "special requests" else RED, "semi", a=f)) for i, s in enumerate(("name", "special requests", "travel dates", "phone")) if s != "special requests" or G.t > at("j04:special requests")]; hand("new!", 1660, 508, 60, RED, a=P("j04:special requests", .5) * 1, fade=f)
         g = P("j05"); record(1200, 280, 590, g, [("name", "Tom"), ("dates", ""), ("phone", "0912...")], title="the card", blank=(1,), size=42, lh=86); arrow(1495, 640, 1495, 740, P("j05:goes to a person"), DEEP, 7); desk(1260, 820, "the front desk", "sana", P("j05:goes to a person"), 470); 
         hand("no booking lost", 1495, 960, 66, TEAL, "c", P("j06:nobody lost", .8))
     if e < 1:
-        o = 1 - P("j08", .5)
+        o = 1 - P("j08-0.4", .4)
         with grp(a=o): record(200, 260, 700, P("j07"), [("name", "Tom"), ("dates", "3 June"), ("phone", "0912...")], title="if it had guessed", size=50, lh=110); mark(860, 260 + 78 + 165, False, P("j07:a wrong one"), 40); ic("plane", 1340, 370, 170, P("j07:at the airport"), INDIGO); person("tom", 1340, 640, 300, P("j07:would be a customer"), "sad"); hand("“my flight is when?”", 1340, 890, 74, RED, "c", P("j07:at the airport", .8))
         if G.t > at("j08"): q = P("j08:a daily count"); hand("they go wrong, quietly", 960, 260, 84, DEEP, "c", P("j08:they go wrong", .9)); [G.c.drawCircle(960, 560, 150 + 170 * ((G.t * .5 + k / 3) % 1), stroke(RED, 7, q * (1 - (G.t * .5 + k / 3) % 1))) for k in range(3)]; disc("alarm-smoke", 960, 560, 150, q, "r"); txt("a daily count", 560, 590, 60, INK, "semi", "r", q) if 0 else None; txt("a daily count", 420, 580, 60, INK, "semi", "c", q); txt("someone who looks", 1510, 580, 60, INK, "semi", "c", P("j08:a person who")); head("your smoke alarm", 960, 900, 96, RED, "c", "j08:that's your smoke")
 Q5 = ["every week?", "the same?", "checkable?", "digital?", "painful?"]
 def s_score():
-    qc = ["k01:every week", "k01:the same", "k01:easy to check", "k01:on a computer", "k01:does it hurt"]; X = [900 + 170 * i for i in range(5)]; e = 1 - P("k06", .5)
+    qc = ["k01:every week", "k01:the same", "k01:easy to check", "k01:on a computer", "k01:does it hurt"]; X = [900 + 170 * i for i in range(5)]; e = 1 - P("k06-0.4", .4)
     with grp(a=e):
         txt("one point for every yes", 130, 250, 60, INK, "head", a=P("k01"))
         for i, s in enumerate(Q5): p = P(qc[i]); disc(["calendar-days", "repeat", "eye", "monitor", "flame"][i], X[i], 250, 52, p, "tiyar"[i]); txt(s, X[i], 344, 27, INK, "semi", "c", p)
@@ -235,7 +235,7 @@ def s_interview():
     b = lambda s: (s, DEEP, "bold"); n = lambda s: (s, INK, "sans")
     interview("What is workflow automation?", [("m02", [n("Software that does "), b("repeated steps"), n(" across your apps.")]), ("m02:a trigger", [n("A "), b("trigger"), n(" starts it. Each "), b("step"), n(" does one thing.")]), ("m02:passes its data", [n("Each step passes its "), b("data"), n(" to the next.")]), ("m02:a i steps can", [n("AI steps read messy text, but "), ("can be wrong", RED, "bold"), n(".")]), ("m02:so rules make", [n("So "), b("rules decide"), n(", and a person checks the risky ones.")])], tail=("m03:how you'd know", "+ how you'd know it broke"))
 def s_end():
-    e = 1 - P("n04", .5)
+    e = 1 - P("n04-0.4", .4)
     with grp(a=e):
         txt("your five jobs", 130, 250, 64, INK, "head", a=P("n01")); [soon(130, 330 + 118 * i, 620, 94, at("n01") + .3 + .1 * i, at("n01:write down") + .18 * i + .1, 16) for i in range(5)]
         for i in range(5): y = 330 + 118 * i; p = P(at("n01:write down") + .18 * i); win = i == 2; card(130, y, 620, 94, "y" if win and G.t > at("n01:take the winner") else "w", p, 16, soft=False, hard=GOLD if win else HAIR); bar(170, y + 38, [380, 300, 420, 260, 340][i], 18, 1, "d", p, 9, edge=False); num(str([3, 2, 5, 1, 4][i]), 690, y + 47, "g" if win else "d", P(at("n01:its points") + .1 * i), 70, 66, 40)

@@ -67,7 +67,7 @@ def s_rules():
     r = P("b02:write a rule", .6); card(130, 176, 1100, 128, "n", r, 18); typed('IF mail says "free"  →  throw it out', 176, 254, 44, NTEXT, "mono", "b02:if the mail", 22) if r > 0 else None
     txt("How would you catch a fake one?", 130, 260, 66, INK, "head", a=V("b01:how would", "b02:write a rule")); person("asha", 1690, 245, 150, P("b01"), "sad" if G.t > at("b05") else "calm", -.4)
     run = at("b04:run the rule"); sc = clamp((G.t - run) / 1.5); tj, tr = V("b03:four are junk", None), P("b03:four are real")
-    txt("junk", 130, 350, 34, RED, "semi", a=tj * (1 - P("b04", .3) * 0)); txt("real", 970, 350, 34, TEAL, "semi", a=tr)
+    txt("junk", 130, 350, 34, RED, "semi", a=tj * (1 - P("b04-0.4", .4) * 0)); txt("real", 970, 350, 34, TEAL, "semi", a=tr)
     for i in range(8):
         x, y = (JP + RP)[i]; e = P(at("b01") + .1 * i) * (1 - P("b03:eight mails", .3)); w = wob(i, 6); ghost(x, y, 820, 96, e, 14); ic("mail", x + 56 + w[0], y + 48 + w[1], 50, e, SOFT)
     for i in range(4):
@@ -332,9 +332,9 @@ def s_policy():
     m = P("g05:according to"); marker(180, 508, 760, 130, m, 0xFFFFE566, .8); txt("According to Section 14(2) of the", 190, 566, 44, INK, "semi", a=m); txt("Hybrid Workplace Rules,", 190, 622, 44, INK, "semi", a=m)
     for i, w in enumerate((730, 650, 700, 380)): bar(190, 690 + 44 * i, w, 16, clamp((G.t - at("g06")) * 2 - i), "d", 1, 8, edge=False)
     for i, q in enumerate(("clear", "friendly", "complete")): v = V(at("g05:well written") + .3 * i, "g06:one problem"); tick(1180, 380 + 120 * i, 24, v, TEAL, 9); txt(q, 1240, 398 + 120 * i, 64, INK, "semi", a=v)
-    out = 1 - P("g07", .4); s = P("g06:one problem"); card(1090, 230, 700, 110, "w", s * out, 55); ic("search", 1150, 285, 54, s * out, SOFT); typed("Hybrid Workplace Rules", 1200, 300, 42, INK, "sans", "g06:one problem", 24, a=out) if out > 0 else None
+    out = 1 - P("g07-0.4", .4); s = P("g06:one problem"); card(1090, 230, 700, 110, "w", s * out, 55); ic("search", 1150, 285, 54, s * out, SOFT); typed("Hybrid Workplace Rules", 1200, 300, 42, INK, "sans", "g06:one problem", 24, a=out) if out > 0 else None
     z = P("g06:don't exist"); txt("0 results", 1440, 480, 110, RED, "head", "c", z * out); hand("made up for this lesson,", 1440, 620, 54, SOFT, "c", P("g06:we made this", .7) * 1, out); hand("but real models do this", 1440, 684, 54, SOFT, "c", P("g06:real assistants", .7), out)
-    a = 1 - P("g08", .4); 
+    a = 1 - P("g08-0.4", .4); 
     for i, (l, v, c) in enumerate((("a section number", .86, "g07:section number"), ("\"see your manager\"", .5, "g07:is likely"), ("nothing", .12, "g07:is likely"))): y = 300 + 100 * i; p = P(c) * a; txt(l, 1100, y, 36, INK, "semi", a=p); bar(1480, y - 32, 300 * v, 42, P(c, .7), "y", a)
     txt("what often comes next", 1100, 216, 40, SOFT, a=P("g07") * a); head("hallucination", 1100, 720, 92, RED, cue="g07:called a hall", a=a) if G.t < at("g08") + .5 else None
     for i, (n, q, c) in enumerate((("names", "user-round", "g08:names"), ("numbers", "calculator", "g08:numbers"), ("dates", "calendar-days", "g08:dates"), ("rules", "scroll-text", "g08:rules"))): x, y = 1270 + 350 * (i % 2), 330 + 230 * (i // 2); disc(q, x, y, 66, P(c), "a"); txt(n, x, y + 116, 46, INK, "semi", "c", P(c))
@@ -352,10 +352,10 @@ def s_school():
         for i, (x, n, tone, c, l) in enumerate(ps):
             if i: flow(curve(ps[i - 1][0] + 110, 330, x - 110, 330), P(c), TEAL)
             i and soon(x - 92, 238, 184, 184, at("h03") + .15 * i, c, 92); disc(n, x, 330, 92, P(c), tone); txt(l, x, 480, 46, INK, "semi", "c", P(c))
-        e = 1 - P("h04", .3); bubble(420, 580, 560, 110, "w", P("h03:a request") * e, "r"); txt("a request", 465, 650, 46, INK, "semi", a=P("h03:a request") * e); bubble(980, 740, 620, 110, "t", P("h03:a good answer") * e); txt("a good answer", 1030, 810, 46, DEEP, "semi", a=P("h03:a good answer") * e); 
+        e = 1 - P("h04-0.4", .4); bubble(420, 580, 560, 110, "w", P("h03:a request") * e, "r"); txt("a request", 465, 650, 46, INK, "semi", a=P("h03:a request") * e); bubble(980, 740, 620, 110, "t", P("h03:a good answer") * e); txt("a good answer", 1030, 810, 46, DEEP, "semi", a=P("h03:a good answer") * e); 
         e2 = V("h04", "h05"); 
         for i in range(3): x = 520 + 440 * i; best = P("h04:which one is") * (i == 1); card(x - 180, 590 - 26 * best, 360, 230, "t" if best > .5 else "w", P(at("h04:several answers") + .15 * i) * e2, 16, soft=False); [bar(x - 140, 640 + 40 * k - 26 * best, 280 - 50 * ((i + k) % 3), 14, 1, "d", P(at("h04:several answers") + .15 * i + .2) * e2, 7, edge=False) for k in range(4)]; mark(x + 160, 590 - 26 * best, True, best * e2, 38)
-        g = P("h05:under the hood"); card(560, 590, 800, 130, "n", g * (1 - P("h06", .3)), 18); typed("still guessing the next word", 610, 670, 42, MARK, "monob", "h05:still guessing", 22, a=1 - P("h06", .3)) if g > 0 and G.t < at("h06") + .4 else None
+        g = P("h05:under the hood"); card(560, 590, 800, 130, "n", g * (1 - P("h06-0.4", .4)), 18); typed("still guessing the next word", 610, 670, 42, MARK, "monob", "h05:still guessing", 22, a=1 - P("h06-0.4", .4)) if g > 0 and G.t < at("h06") + .4 else None
         for i, (n, l, c) in enumerate((("search", "a search", "h06:lets it search"), ("paperclip", "your files", "h06:your files"))): disc(n, 640 + 640 * i, 690, 74, P(c), "a"); txt(l, 740 + 640 * i, 706, 50, INK, "semi", a=P(c))
         hand("without them, it writes from what it learnt", 960, 900, 68, DEEP, "c", P("h06:it writes from", 1.1))
 def s_sort():
@@ -370,7 +370,7 @@ def s_interview():
     b = lambda s: (s, DEEP, "bold"); n = lambda s: (s, INK, "sans")
     interview("What is AI?", [("k02", [b("AI"), n(" does tasks we thought needed human judgement.")]), ("k02:machine learning", [b("Machine learning"), n(" learns the pattern from examples.")]), ("k02:a large language", [b("A language model"), n(" is trained on text, to predict what's next.")]), ("k03:because it predicts", [n("So it can "), ("sound right, and still be wrong", RED, "bold"), n(".")]), ("k04:a fraud alert", [n("A fraud alert is machine learning, "), b("not a language model"), n(".")])], tail=("k04:an example", "always add an example"))
 def s_end():
-    v = 1 - P("l02", .5); 
+    v = 1 - P("l02-0.4", .4); 
     if v > 0:
         with grp(a=v):
             circles([P("l01")], False, .72, 1180, 580); head("your next five apps", 130, 240, 76, cue="l01")

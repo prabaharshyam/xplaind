@@ -40,7 +40,7 @@ def at(cue):
     t = TL.E(c) if e == "<" else TL.clips[c].t1 if e == ">" else TL.T(c, ph, int(n or 1)) if ph else TL.clips[c].t0 - EARLY.get(c, 0)
     _cue[cue] = t + s; return t + s
 def P(cue, d=0.5, f=out3): return f((G.t - at(cue)) / d)
-def V(a, b=None, d=0.5, o=0.32): return P(a, d) * (1 if b is None else 1 - io((G.t - at(b)) / o))
+def V(a, b=None, d=0.5, o=0.32): return P(a, d) * (1 if b is None else 1 - io((G.t - at(b) + .28) / o))          # gone just before its replacement comes
 def K(v0, *keys):
     """A value that moves: K(start, (cue, value, seconds), ...). Values are numbers or tuples; every move eases in and out."""
     v = v0
@@ -127,9 +127,12 @@ def card(x, y, w, h, tone="w", a=1.0, r=16, sw=3, hard=None, soft=True, fillc=No
     with (pop(x + w / 2, y + h / 2, a) if spring else grp()):
         if soft:
             for i, (d, k) in enumerate(((22, .018), (15, .022), (9, .026), (4, .03))): G.c.drawRoundRect(rect(x - d * .5, y + 8 - d * .2, w + d, h + d), r + d * .5, r + d * .5, fill(DEEP, a * k))
-        if hard: G.c.drawRoundRect(rect(x + 9, y + 9, w, h), r, r, fill(hard, a))
-        G.c.drawRoundRect(rect(x, y, w, h), r, r, fill(fl, a))
-        if sw: G.c.drawRoundRect(rect(x, y, w, h), r, r, stroke(st, sw, a))
+        lay = a < .995          # a fading card fades as one picture, so its dark edge never shows through it
+        if lay: G.c.saveLayerAlpha(rect(x - 8, y - 8, w + 28, h + 28), int(255 * a))
+        if hard: G.c.drawRoundRect(rect(x + 9, y + 9, w, h), r, r, fill(hard))
+        G.c.drawRoundRect(rect(x, y, w, h), r, r, fill(fl))
+        if sw: G.c.drawRoundRect(rect(x, y, w, h), r, r, stroke(st, sw))
+        if lay: G.c.restore()
         log("b", x, y, w, h, a)
 def chip(s, cx, cy, size=40, tone="w", a=1.0, w=None, hard=None, f="semi", icon=None, h=None, r=14):
     """A word on a tab. Returns its width."""
@@ -331,7 +334,7 @@ def guess(cid, x=1640, y=915, label="your guess?"):
     """A quiet countdown while the viewer thinks: from the end of the clip's speech to the end of its silence."""
     a, b = at(cid + "<") + .15, at(cid + ">") - .05
     if not a < G.t < b + .4: return
-    k = P(a, .4) * (1 - io((G.t - b) / .3)); p = clamp((G.t - a) / (b - a)); w = tw(label, 54, "pen") + 170; X = x - w / 2
+    k = P(a, .4) * (1 - io((G.t - b + .3) / .3)); p = clamp((G.t - a) / (b - a)); w = tw(label, 54, "pen") + 170; X = x - w / 2
     with pop(x, y, k): 
         G.c.drawRoundRect(rect(X, y - 52, w, 104), 52, 52, fill(WHITE, k)); G.c.drawRoundRect(rect(X, y - 52, w, 104), 52, 52, stroke(HAIR, 3, k)); hand(label, X + 116, y + 17, 54, DEEP, a=1, fade=k)
         G.c.drawCircle(X + 58, y, 29, stroke(HAIR, 8, k)); A = skia.Path(); A.addArc(rect(X + 29, y - 29, 58, 58), -90 + 360 * p, 359.9 * (1 - p)); G.c.drawPath(A, stroke(TEAL, 8, k))

@@ -97,11 +97,11 @@ def s_full():
         if bad: txt("to keep it fast.", 264, y + 58, 42, mix(INK, RED, h), "semi", a=1 * P(at("d01:numbered") + .25 * i - .8))
     for i, (s, c) in enumerate((("the right length", "d01:right length"), ("the right tone", "d01:right tone"), ("numbered steps", "d01:numbered"))): v = V(c, "d03"); tick(1160, 300 + 110 * i, 26, v, TEAL, 9); txt(s, 1220, 318 + 110 * i, 58, INK, "semi", a=v)
     person("sam", 1580, 850, 250, P("d02"), "glad" if G.t < at("d02:there it is") else "oh", -.5); hand("so where does this come from?", 1110, 420, 66, RED, a=V("d03:so where", "d04", .9)); arrow(1100, 440, 960, 690, V("d03:where does", "d04"), RED, 6, .15); guess("d03", 1400, 560)
-    r = P("d04", .5) * (1 - P("d05", .4))
+    r = P("d04", .5) * (1 - P("d05-0.4", .4))
     if r > 0:
         for i in range(18): x, y = 1130 + 215 * (i % 3), 210 + 74 * (i // 3); p = P(at("d04:something that many") + .06 * i, .3) * r; card(x, y, 200, 58, "w", p, 8, soft=False, sw=2); txt("once a week", x + 100, y + 38, 26, RED, "semi", "c", p, 0)
         hand("many people have written it", 1450, 710, 50, RED, "c", P("d04:written on the", .7), r)
-    n = P("d05", .5) * (1 - P("d06", .4)); bubble(1110, 230, 680, 250, "i", n); person("desk", 1190, 610, 180, n, "calm", .3); txt("the network team", 1300, 626, 42, INDIGO, "semi", a=n); [txt(s, 1156, 330 + 62 * i, 42, INDIGO, "semi", a=P(c) * n) for i, (s, c) in enumerate((("Please don't.", "d05:please"), ("Only when there's a problem.", "d05:only restart")))]
+    n = P("d05", .5) * (1 - P("d06-0.4", .4)); bubble(1110, 230, 680, 250, "i", n); person("desk", 1190, 610, 180, n, "calm", .3); txt("the network team", 1300, 626, 42, INDIGO, "semi", a=n); [txt(s, 1156, 330 + 62 * i, 42, INDIGO, "semi", a=P(c) * n) for i, (s, c) in enumerate((("Please don't.", "d05:please"), ("Only when there's a problem.", "d05:only restart")))]
     if G.t > at("d06"): 
         chip("mistake 2", 1300, 240, 50, "r", P("d06:mistake number"), hard=0xFFE3A79C); head("A good brief", 1110, 400, 68, cue="d06:a good brief"); head("makes it fit.", 1110, 480, 68, AMBER, cue="d06:makes the answer"); head("Not true.", 1110, 600, 88, RED, cue="d06:it doesn't make")
 def s_exam():
@@ -132,7 +132,7 @@ def s_guide():
             for i, (b, l, c) in enumerate((("5 GHz", "faster, close by", "e08:is faster"), ("2.4 GHz", "reaches further", "e08:reaches further"))): p = P(c); txt(b, 1200, 400 + 150 * i, 60, INK, "head", a=p); txt(l, 1200, 458 + 150 * i, 44, DEEP, "semi", a=p); 
             hand("the opposite!", 1470, 850, 76, RED, "c", P("e08:the opposite", .7))
         if o2 > 0 and G.t < at("e10") + .5:
-            z = o2 * (1 - P("e10", .4))
+            z = o2 * (1 - P("e10-0.4", .4))
             with grp(a=z):
                 G.c.drawRect(rect(1440, 190, 44, 600), fill(0xFFC9B7A6)); [G.c.drawLine(1440, 190 + 50 * k, 1484, 190 + 50 * k, stroke(0xFFA99480, 3)) for k in range(13)]; ic("music", 1240, 480, 0.1, 0)
                 for y, f, am, col_, c, thr, l in ((330, .11, 26, RED, "e09:the high notes", False, "5 GHz"), (610, .032, 48, TEAL, "e09:the bass", True, "2.4 GHz")):
@@ -171,12 +171,12 @@ def s_check():
     if G.t < at("g02") + .3: hand("faster to write it yourself", 130, 890, 76, RED, a=V("g01:you'd be faster", "g02", .9)); hand("so what do you check?", 1000, 890, 76, TEAL, a=V("g01:so what", "g02", .8))
     if G.t < at("g02"): [bar(130, 330 + 62 * i, [1100, 940, 1180, 860, 1020, 1120, 700, 980][i], 24, P(at("g01") + .08 * i), "d", 1, 12, edge=False) or tick(1420, 342 + 62 * i, 18, P(at("g01:every line") + .1 * i), SOFT if G.t < at("g01:you'd be faster") else HAIR, 6) for i in range(8)]
     R_ = [("A slow connection is annoying.", "g03:a slow", "g03:leave it", False, "leave it"), ("Hold the reset button for ten seconds.", "g04", "g04:check it", True, "check it"), ("Our support line is open until eight.", "g05", "g06", True, "check it"), ("Move the router away from thick walls.", "g07", "g07:a quick look", None, "a quick look")]
-    e = 1 - P("g08", .4) * 1
+    e = 1 - P("g08-0.4", .4) * 1
     for i, (s, c, d, ok, l) in enumerate(R_):
         y = 350 + 150 * i; a = P(c) * e; card(130, y, 1180, 122, "w", a, 18, soft=False, hard=HAIR); txt(s, 180, y + 78, 50, INK, "semi", a=a); chip(l, 1560, y + 61, 50, "r" if ok else "t" if ok is False else "y", P(d, .5) * e, w=400); spark(1560, y + 61, d, 190, [TEAL, RED, RED, GOLDD][i])
     guess("g05", 1560, 712)
     if G.t > at("g08"):
-        f = 1 - P("g09", .5); W_ = [("names", "user-round"), ("numbers", "calculator"), ("dates", "calendar-days"), ("prices", "tag"), ("rules", "scroll-text"), ("steps", "list-checks")]
+        f = 1 - P("g09-0.4", .4); W_ = [("names", "user-round"), ("numbers", "calculator"), ("dates", "calendar-days"), ("prices", "tag"), ("rules", "scroll-text"), ("steps", "list-checks")]
         for i, (s, n) in enumerate(W_): x = 300 + 264 * i; p = P(f"g08:{s}") * f; disc(n, x, 520, 84, p, "r"); txt(s, x, 670, 48, INK, "semi", "c", p)
         hand("nice words, you just edit", 960, 860, 72, TEAL, "c", P("g08:nice words", .8), f); g = P("g09")
         for x, c, l, t, k in ((520, "g09:the two disagree", "they disagree", "now you know where to look", True), (1400, "g09:they agree", "they agree", "it proves nothing", False)):
@@ -210,7 +210,7 @@ def s_table():
     head("the context window", 960, 240, 88, DEEP, "c", "i03:called the context", a=1 - fix) if G.t > at("i03:called") else None; hand("how much it can look at, at once", 960, 320, 56, SOFT, "c", V("i03:called the context", "i04", .9))
     a = P("i04"); 
     if a > 0:
-        o = 1 - P("i05", .5); y0 = lerp(300, 250, fix); x = lerp(1300, 960, fix) if G.t > at("i04:in five") else 1300; chip("Sum up what we agreed, in 5 points", 960, 220, 46, "t", P("i04:ask for a summary") * o)
+        o = 1 - P("i05-0.4", .4); y0 = lerp(300, 250, fix); x = lerp(1300, 960, fix) if G.t > at("i04:in five") else 1300; chip("Sum up what we agreed, in 5 points", 960, 220, 46, "t", P("i04:ask for a summary") * o)
         c_ = P("i04:in five"); xx = K(1330.0, ("i04:open a new", 960.0, .9)); 
         with grp(a=o):
             card(xx - 300, 320, 600, 420, "w", c_, 18, hard=TEAL); [(num(str(i + 1), xx - 240, 382 + 74 * i, "t", P(at("i04:in five") + .15 * i), 50, 50, 28, r=25), txt(("no brand names", "home customers", "250 words", "numbered steps", "our own guide")[i], xx - 190, 394 + 74 * i, 40, INK, "semi", a=P(at("i04:in five") + .15 * i))) for i in range(5)]
@@ -220,14 +220,14 @@ def off_(x): return P("j03:decide", .5, io)
 def grp_card(x, y, an, s, i, p):
     with grp(x + 110, y + 40, r=an): card(x, y, 230, 80, "wt"[i % 2], p, 8, soft=False, sw=2.5, spring=False); txt(s, x + 115, y + 52, 32, INK if i % 2 == 0 else TEAL, "semi", "c", p, 0)
 def s_private():
-    e = 1 - P("j03", .5); 
+    e = 1 - P("j03-0.4", .4); 
     with grp(a=e):
         head("am I allowed to?", 960, 250, 100, INK, "c", "j01:am i allowed"); G.c.drawRoundRect(rect(1180, 380, 560, 480), 30, 30, stroke(TEAL, 5, P("j01"), (20, 16), -G.t * 20)); txt("the chat", 1460, 930, 48, TEAL, "semi", "c", P("j01"))
         g = P("j02:the guide", 1.0, io); x = lerp(330, 1460, g); y = 470 - 90 * math.sin(math.pi * g); disc("book-open", x, lerp(500, 610, g), 90, P("j02"), "t"); txt("public guide", x, lerp(640, 760, g), 44, TEAL, "semi", "c", P("j02")); mark(1640, 480, True, P(at("j02:the guide") + .9), 40)
         t = P("j02:customer tickets"); s = pulse("j02:left the customer", 1.2); bx = 330 + 520 * s; disc("users", bx, 800, 90, P("j02"), "r"); txt("customer tickets", bx, 940, 44, RED, "semi", "c", P("j02")); line(1080, 360, 1080, 900, t, RED, 8, (26, 18)); hand("names, addresses", 640, 815, 58, RED, a=P("j02:there are names", .7) * (1 - s))
     a = P("j03")
     if a > 0:
-        o = 1 - P("j05", .5)
+        o = 1 - P("j05-0.4", .4)
         with grp(a=o):
             card(330, 210, 1260, 170, "w", a, 28, hard=DEEP); fl = V("j03", "j04:about"); disc("message-square-text", 560, 700, 110, fl, "t"); disc("brain", 1360, 700, 110, fl, "i"); flow(curve(690, 700, 1230, 700), fl, TEAL if off_(0) < .5 else HAIR, dots=off_(0) < .5, fade=fl); cross(960, 700, 44, V("j03:decide", "j04:about"), 11); txt("your chats", 560, 870, 46, INK, "semi", "c", fl); txt("the next model", 1360, 870, 46, INK, "semi", "c", fl); txt("Use my chats to train the next model", 390, 312, 48, INK, "semi", a=a); off = P("j03:decide", .5, io); G.c.drawRoundRect(rect(1390, 256, 150, 80), 40, 40, fill(mix(TEAL, 0xFFB9C6C5, off), a)); G.c.drawCircle(lerp(1500, 1430, off), 296, 32, fill(WHITE, a)); cx, cy = K((1700.0, 560.0), ("j03:find it", (1470.0, 330.0), .9)); ic("mouse-pointer", cx, cy, 64, P("j03:find it"), INK)
             for i, (s, k, c) in enumerate((("not used for training", True, "j04:about training"), ("can still be stored for a while", False, "j04:still be stored"), ("no permission to share work data", False, "j04:it doesn't give"))): p = P(c); y = 520 + 140 * i; (mark(420, y, True, p, 40) if k else (G.c.drawCircle(420, y, 40 * p, fill(AMBER)), txt("!", 420, y + 20, 56, WHITE, "bold", "c", p))); txt(s, 500, y + 20, 58, INK, "semi", a=p)
@@ -237,7 +237,7 @@ def s_interview():
     b = lambda s: (s, DEEP, "bold"); n = lambda s: (s, INK, "sans")
     interview("How do you use AI at work?", [("l02:i treat it", [n("I treat it like a "), b("capable new colleague"), n(".")]), ("l02:i start a new", [b("New chat"), n(" for each task. Who, what, context, format.")]), ("l02:if there's a source", [n("If there's a source, "), b("I attach it"), n(".")]), ("l03", [n("I check names, numbers, dates and steps "), b("before I use it"), n(".")]), ("l03:confidential data", [n("Confidential data "), ("stays out", RED, "bold"), n(", unless it's approved.")])], tail=("l04:one time you", "+ one mistake you caught"))
 def s_end():
-    e = 1 - P("m04", .5)
+    e = 1 - P("m04-0.4", .4)
     with grp(a=e):
         head("ask three times", 130, 240, 80, cue="m01"); [soon(130 + 560 * i, 300, 520, 420, at("m01") + .4 + .15 * i, c_) for i, c_ in enumerate(("m01:one line+0.2", "m01:then a full+0.2", "m01:then the brief+0.2"))]
         for i, (s, c, t) in enumerate((("one line", "m01:one line", "d"), ("a full brief", "m01:then a full", "a"), ("brief + your source", "m01:then the brief", "t"))): x = 130 + 560 * i; o = wob(i, 4); answer(i, x + o[0], 300 + o[1], 520, 420, P(c, .6), s, t, None); ic("search", x + 420 + o[0], 600 + o[1], 100, P(at("m02:pick one fact") + .2 * i), RED); mark(x + 60 + o[0], 760 + o[1], i > 0, 0)
