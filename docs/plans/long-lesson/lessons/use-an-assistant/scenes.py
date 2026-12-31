@@ -168,7 +168,8 @@ def s_layers():
 def s_check():
     head("check every line?", 130, 240, 80, cue="g01") if G.t < at("g02") + .3 else None; q = P("g02")
     for i, (s, n, c) in enumerate((("Will anyone rely on it?", "users", "g02:will anyone"), ("What if it's wrong?", "triangle-alert", "g02:what happens"))): x = 130 + 840 * i; card(x, 180, 800, 130, "at"[i], P(c), 22); ic(n, x + 76, 245, 66, P(c), TONES["at"[i]][0]); txt(s, x + 140, 262, 52, INK, "semi", a=P(c))
-    if G.t < at("g02"): [bar(130, 330 + 62 * i, [1100, 940, 1180, 860, 1020, 1120, 700, 980][i], 24, P(at("g01") + .08 * i), "d", 1, 12, edge=False) or tick(1420, 342 + 62 * i, 18, P(at("g01:every line") + .1 * i), SOFT, 6) for i in range(8)]
+    if G.t < at("g02") + .3: hand("faster to write it yourself", 130, 890, 76, RED, a=V("g01:you'd be faster", "g02", .9)); hand("so what do you check?", 1000, 890, 76, TEAL, a=V("g01:so what", "g02", .8))
+    if G.t < at("g02"): [bar(130, 330 + 62 * i, [1100, 940, 1180, 860, 1020, 1120, 700, 980][i], 24, P(at("g01") + .08 * i), "d", 1, 12, edge=False) or tick(1420, 342 + 62 * i, 18, P(at("g01:every line") + .1 * i), SOFT if G.t < at("g01:you'd be faster") else HAIR, 6) for i in range(8)]
     R_ = [("A slow connection is annoying.", "g03:a slow", "g03:leave it", False, "leave it"), ("Hold the reset button for ten seconds.", "g04", "g04:check it", True, "check it"), ("Our support line is open until eight.", "g05", "g06", True, "check it"), ("Move the router away from thick walls.", "g07", "g07:a quick look", None, "a quick look")]
     e = 1 - P("g08", .4) * 1
     for i, (s, c, d, ok, l) in enumerate(R_):
