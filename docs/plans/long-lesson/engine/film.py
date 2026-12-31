@@ -7,11 +7,75 @@ FPS = int(os.environ.get("FILM_FPS", 60))
 sys.path.insert(0, HERE); sp = importlib.util.spec_from_file_location("scenes", os.path.join(TL.DIR, "scenes.py")); L = importlib.util.module_from_spec(sp); sp.loader.exec_module(L)
 SC = L.SCENES                                  # [(first cue, function, direction it comes from)]
 START = [at(s[0]) - (0.55 if i else 9) for i, s in enumerate(SC)]; POS = [(0, 0)]
+kit.EARLY.update({s[0]: .55 if i else 1.6 for i, s in enumerate(SC)}); kit._cue.clear()
 for _, _, d in SC[1:]: x, y = POS[-1]; gx, gy = {"r": (2060, 0), "d": (0, 1220), "u": (0, -1220), "l": (-2060, 0)}[d]; POS.append((x + gx, y + gy))
 TR = 1.05                                      # seconds of camera travel, ending just after the new scene's first words
 PARTS = sorted({c.id[0] for c in TL.order}); PSTART = {p: next(c.t0 for c in TL.order if c.id[0] == p) - .5 for p in PARTS}; PSTART["a"] = 0.0
 LOGO = skia.Image.open(os.path.join(HERE, "../../../../public/brand/xplaind-wordmark.png")); URL = "xplaind.app"
 def logo(x, y, h, a=1.0): w = LOGO.width() / LOGO.height() * h; G.c.drawImageRect(LOGO, rect(x, y, w, h), skia.SamplingOptions(skia.CubicResampler.Mitchell()), skia.Paint(Alphaf=clamp(a))); return w
+# ---- the camera: it frames what is on the page, comes in close when there is little and pulls back as more arrives
+CAMDT, ZMAX, SAFE = .2, 1.9, (120, 150, 1800, 1000)
+def camera():
+    """Per scene: the time it starts and rows of (centre x, centre y, zoom), one every CAMDT seconds. Kept in /tmp/cam until a drawing or the voice changes."""
+    import hashlib
+    h = hashlib.md5("".join(open(os.path.join(d, f)).read() for d, f in ((HERE, "kit.py"), (HERE, "common.py"), (TL.DIR, "scenes.py"))).encode() + repr([(c.id, round(c.t0, 3), c.times[::9]) for c in TL.order] + [CAMDT, ZMAX, SAFE, 6]).encode()).hexdigest()[:12]
+    p = f"/tmp/cam/{os.path.basename(TL.DIR)}-{h}.npz"
+    if os.path.exists(p): z = np.load(p); return [(float(z[f"t{k}"]), z[f"c{k}"], z[f"e{k}"]) for k in range(len(SC))]
+    s = skia.Surface(W // 8, H // 8); c = s.getCanvas(); out = []; sx = W / 8 / W
+    for k in range(len(SC)):
+        a = max(START[k], 0); b = (START[k + 1] + TR if k + 1 < len(SC) else TL.END + .4); n = int((b - a) / CAMDT) + 2; B = np.full((n, 4), np.nan)
+        for i in range(n):
+            t = a + i * CAMDT
+            if t > (START[k + 1] if k + 1 < len(SC) else TL.END) - .1: break
+            G.c, G.t, G.alpha = c, t, 1.0; c.resetMatrix(); c.clear(0); c.scale(sx, sx); SC[k][1](); m = s.toarray()[:, :, 3] > 60; ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
+            if len(ys): B[i] = xs[0] * 8, ys[0] * 8, xs[-1] * 8 + 8, ys[-1] * 8 + 8
+        ok = np.where(~np.isnan(B[:, 0]))[0]
+        last = int(((START[k + 1] if k + 1 < len(SC) else TL.END) - a) / CAMDT); no = np.isnan(B[:last, 0]); E_ = []; i = 0          # moments with nothing at all on the page
+        while i < last:
+            j = i
+            while j < last and no[j]: j += 1
+            if j > i: E_.append((a + i * CAMDT - (.3 if i else 0), a + j * CAMDT))
+            i = j + 1
+        E_ = np.array(E_).reshape(-1, 2)
+        if len(ok) == 0: out.append((a, np.tile([960, 575, 1.0], (n, 1)), E_)); continue
+        idx = np.arange(n); near = ok[np.abs(idx[:, None] - ok[None]).argmin(1)]; B = B[near]; f, q = int(1.05 / CAMDT), int(1.9 / CAMDT); U = np.array([[B[max(0, i - q):i + f + 1, 0].min(), B[max(0, i - q):i + f + 1, 1].min(), B[max(0, i - q):i + f + 1, 2].max(), B[max(0, i - q):i + f + 1, 3].max()] for i in range(n)])
+        ww, hh = U[:, 2] - U[:, 0] + 60, U[:, 3] - U[:, 1] + 50; z = np.clip(np.minimum((SAFE[2] - SAFE[0]) / ww, (SAFE[3] - SAFE[1]) / hh), 1.0, ZMAX); x, y = (U[:, 0] + U[:, 2]) / 2, (U[:, 1] + U[:, 3]) / 2
+        # with no zoom the page stays as it was drawn, unless there is room to centre it
+        rx, ry = (SAFE[2] - SAFE[0]) / z, (SAFE[3] - SAFE[1]) / z; 
+        r = int(1.8 / CAMDT); g = np.exp(-.5 * (np.arange(-r, r + 1) * CAMDT / .5) ** 2); g /= g.sum(); sm = lambda v: np.convolve(np.pad(v, r, "edge"), g, "valid"); lz = np.exp(sm(np.log(z))); out.append((a, np.stack([sm(x), sm(y), lz], 1), E_))
+    os.makedirs("/tmp/cam", exist_ok=True); tmp = p + f".{os.getpid()}.npz"; np.savez(tmp, **{f"t{k}": o[0] for k, o in enumerate(out)}, **{f"c{k}": o[1] for k, o in enumerate(out)}, **{f"e{k}": o[2] for k, o in enumerate(out)}); os.replace(tmp, p); return out
+CAM = None
+def cam(k, t):
+    global CAM
+    if CAM is None: o = (G.c, G.t, G.log); G.log = None; CAM = camera(); G.c, G.t, G.log = o; G.alpha = 1.0
+    a, c, _ = CAM[k]; u = clamp((t - a) / CAMDT, 0, len(c) - 1.001); i = int(u); j = [max(0, min(len(c) - 1, i + d)) for d in (-1, 0, 1, 2)]; f = u - i; p0, p1, p2, p3 = (c[q] for q in j)
+    return .5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f ** 3)          # a smooth curve through the rows
+_say = {}
+def say(k):
+    """While a page is still empty, the words being said, big, one by one, until the first drawing arrives."""
+    for a, b in CAM[k][2]:
+        a, b = float(a), float(b)
+        if b - max(a, START[k] + .5) < .7 or not a <= G.t < b + .3: continue
+        if (k, a) not in _say:
+            ws = [w for w in TL.readable([w for c in TL.order for w in c.words]) if a - .1 <= w[1] < b - .55]; size = 118; rows = []; wd = 9e9; sp = tw(" ", size, "head"); q = 0; n = 0; S_ = [[]]
+            for w in ws:
+                S_[-1].append(w)
+                if w[0][-1] in ".?!": S_.append([])
+            if len(S_[-1]) < 3 and len(S_) > 1: S_.pop()          # no loose words from a sentence that the drawing takes over
+            for q, sn in enumerate(x for x in S_ if x):
+                wd = 9e9
+                for w in sn:
+                    x = tw(w[0], size, "head")
+                    if wd + x > 1480: rows.append([]); wd = 0
+                    rows[-1].append((w[0], w[1], wd, q)); wd += x + sp
+            _say[k, a] = rows if len(ws) > 1 else []
+        rows = _say[k, a]; o = 1 - io((G.t - b + .5) / .35); y = 575 + 40 - 70 * (len(rows) - 1)
+        for i, r in enumerate(rows):
+            w = r[-1][2] + tw(r[-1][0], 118, "head")
+            for s, t0, x, q in r:
+                p = back(clamp((G.t - t0 + .12) / .4))
+                if G.t > t0 - .12:
+                    with grp(960 - w / 2 + x, y + 140 * i, dy=26 * (1 - p), a=o * clamp(p)): txt(s, 960 - w / 2 + x, y + 140 * i, 118, INK if q % 2 == 0 else TEAL, "head", rise=0)
 _bg = None
 def paper(cx, cy):
     global _bg
@@ -44,7 +108,9 @@ def frame(c, t):
             if t > TL.END - .4: al = 1 - io((t - TL.END + .4) / .38)
             if al <= 0: continue
             hop = 1 - .035 * math.sin(math.pi * p) if p < 1 else 1.0
-            with grp(960, 540, dx, dy, z * hop, a=al): SC[k][1]()
+            x, y, Z = cam(k, min(t, e))
+            with grp(x, y, 960 - x + dx, 575 - y + dy, Z * z * hop, a=al): SC[k][1]()
+            with grp(960, 540, dx, dy, hop, a=al): say(k)
     if ta <= t < tb: title(t); G.t = t
     if t >= TL.END: endcard(t)
     # what stays put: the thin contents line, the part's name, the address
@@ -57,13 +123,20 @@ def frame(c, t):
     txt(URL, 1790, 1040, 26, mix(SOFT, PAPER, .15), "monob", "r", 1, 0)
 def image(t, scale=1.0): s = skia.Surface(int(W * scale), int(H * scale)); c = s.getCanvas(); c.scale(scale, scale); frame(c, t); return s
 def chunk(a, b, out):
-    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-threads", "1", out], stdin=subprocess.PIPE); s = skia.Surface(W, H)
     for f in range(a, b): c = s.getCanvas(); c.resetMatrix(); frame(c, f / FPS); p.stdin.write(s.toarray(colorType=skia.kRGBA_8888_ColorType).tobytes())
     p.stdin.close(); assert p.wait() == 0
+PIECE = 30          # seconds
+def piece(i, d):
+    import hashlib
+    n = int(TL.TOTAL * FPS); a, b = i * PIECE * FPS, min((i + 1) * PIECE * FPS, n); h = hashlib.md5(f"{FPS} {a} {b} 1".encode()); out = f"{d}/{i:02d}.mp4"
+    for f in range(a, b, FPS // 5): h.update(image(f / FPS, .25).toarray().tobytes())
+    if os.path.exists(out) and os.path.exists(out + ".sig") and open(out + ".sig").read() == h.hexdigest(): return
+    chunk(a, b, out); open(out + ".sig", "w").write(h.hexdigest())
 def check(step=.4, t0=0, t1=1e9):
     """Looks for words off the page, words on top of words, words cut by a panel, and still stretches."""
-    G.drift = False; seen, run = {}, {}; t = max(t0, .3); prev = None; still = t; S = []
+    G.drift = False; seen, run = {}, {}; thin, S2 = None, []; t = max(t0, .3); prev = None; still = t; S = []
     tr = [(START[k], START[k] + TR) for k in range(1, len(SC))]
     while t < min(TL.TOTAL, t1):
         G.log = []; im = image(t, .25); lg, G.log = G.log, None; busy = any(a <= t <= b for a, b in tr) or TL.TITLE_AT - .4 < t < TL.TITLE_AT + .9; q = .25
@@ -84,6 +157,12 @@ def check(step=.4, t0=0, t1=1e9):
                         elif k < i and mid and not ins and (l[1] < b[1] or l[3] > b[3]): now.add(("words spill out of a panel", l[5]))
         run = {k: run.get(k, 0) + 1 for k in now}; [seen.setdefault(k[:2], t) for k, n in run.items() if n == 3]          # it has to last about a second
         a = im.toarray()[27:-12, :, :3].astype(int)
+        cells = np.abs(a[:228] - np.array([250, 251, 251])).max(2)[: 228 // 19 * 19, :480] > 26; occ = (cells.reshape(12, 19, 24, 20).sum((1, 3)) > 6).mean()     # how much of the page has something on it
+        if occ < .13 and not busy:
+            thin = t if thin is None else thin
+        else:
+            if thin is not None and t - thin > .7: S2.append((round(thin, 1), round(t - thin, 1)))
+            thin = None
         if prev is not None and (np.abs(a - prev).max(2) > 24).sum() > 25: 
             if t - still > 5: S.append((round(still, 1), round(t - still, 1)))
             still = t
@@ -91,6 +170,7 @@ def check(step=.4, t0=0, t1=1e9):
     G.drift = True
     who = lambda t: next((c.id for c in TL.order if c.t0 <= t < c.t1), "-")
     for (k, s), t in sorted(seen.items(), key=lambda z: z[1]): print(f"{t:7.1f} {who(t)} {k}: {s}")
+    if S2: print("nearly empty:", [(a, who(a), d) for a, d in S2])
     print("still stretches over 5 s:", [(a, who(a), d) for a, d in S])
 if __name__ == "__main__":
     cmd = sys.argv[1]; num_ = lambda s: float(s) if re.fullmatch(r"[\d.]+", s) else at(s)
@@ -100,6 +180,12 @@ if __name__ == "__main__":
         n = 3; sc = .34; w, h = int(W * sc), int(H * sc); rows = -(-len(ts) // n); s = skia.Surface(w * n, h * rows); c = s.getCanvas(); c.clear(skia.ColorWHITE)
         for i, (d, t) in enumerate(ts): x, y = (i % n) * w, (i // n) * h; im = image(t, sc).makeImageSnapshot(); c.drawImage(im, x, y); c.drawString(f"{d} {t:.1f}", x + 6, y + 16, font("bold", 15), fill(RED)); c.drawRect(rect(x, y, w, h), stroke(INK, 1))
         s.makeImageSnapshot().save(sys.argv[3])
+    elif cmd == "at":               # at out.png t1 t2 ...: these moments side by side
+        ts = [num_(x) for x in sys.argv[3:]]; n = 4; sc = .25; w, h = 480, 270; s = skia.Surface(w * n, h * -(-len(ts) // n)); c = s.getCanvas(); c.clear(skia.ColorWHITE)
+        for i, t in enumerate(ts): c.drawImage(image(t, sc).makeImageSnapshot(), i % n * w, i // n * h); c.drawString(f"{t:.1f}", i % n * w + 6, i // n * h + 16, font("bold", 15), fill(RED)); c.drawRect(rect(i % n * w, i // n * h, w, h), stroke(INK, 1))
+        s.makeImageSnapshot().save(sys.argv[2])
     elif cmd == "chunk": chunk(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
+    elif cmd == "pieces": print(-(-int(TL.TOTAL * FPS) // (PIECE * FPS)))
+    elif cmd == "piece": piece(int(sys.argv[2]), sys.argv[3])
     elif cmd == "check": check(*[float(x) for x in sys.argv[2:]])
     elif cmd == "info": print(round(TL.TOTAL, 1), "s", {k: round(PSTART[k]) for k in PARTS}, "recorded", sum(c.real for c in TL.order), "of", len(TL.order), "scenes", len(SC))

@@ -42,7 +42,7 @@ def s_open():
     th = P("a03", .8, io); x0, y0, w, h = 640, 190, 1150, 640; de = P("a02:deletes the file", .7, io); up = V("a02:sends it again", at("a02:sends it again") + 1.5)
     window(x0, y0, w, h, "Lucas's project, on the internet", P("a01:just put", .7)); ic("globe", x0 + w - 60, y0 + 32, 36, P("a01:just put"), SOFT)
     person("lucas", 330, 400, 330, P("a01"), "oh" if at("a01:a mistake") < G.t < at("a02:sends") else "glad" if G.t < at("a03") else "calm", .6); txt("Lucas", 330, 640, 54, INK, "head", "c", P("a01:lucas"))
-    b = P("a01:just put")
+    b = P("a01:just put"); soon(x0, y0, w, h, "a01+0.4", "a01:just put+0.2", 20)
     for i, f in enumerate([KEYF] + PY):
         y = lerp(y0 + 150 + 130 * i, y0 + 150 + 130 * (i - 1), de) if i else y0 + 150; a = b * (1 if i else 1 - de); dx = 500 * de if not i else 0
         with grp(dx=dx): fil(f, x0 + 280, y, P(at("a01:just put") + .1 * i) * (1 if i else 1 - de), 440, h=96, size=42)
@@ -102,6 +102,7 @@ def s_copies():
     card(760 + o[0], 250 + o[1], 900, 400, "w", f1, 28, hard=TEAL); ic("folder-open", 850 + o[0], 330 + o[1], 90, f1, TEAL); txt("python-practice", 920 + o[0], 350 + o[1], 50, INK, "monob", a=f1); [fil(f, 1010 + (i % 2) * 400 + o[0], 460 + 110 * (i // 2) + o[1], P(at("c01:he's got a folder") + .2 + .12 * i) * f1, 350) for i, f in enumerate(PY)]
     hand("don't touch anything!", 1210, 780, 80, RED, "c", V("c01:afraid", "c02", .8))
     N = [("expenses.py", "c02:expenses"), ("expenses2.py", "c02:expenses two"), ("expenses_final.py", "c02:expenses final"), ("expenses_final_REALLY.py", "c02:really final")]; m = P("c03", .8, io)
+    [soon(870, 210 + 140 * i, 640, 100, at("c02") + .2 + .12 * i, at(N[i][1]) + .1, 14) for i in range(4)]
     for i, (n, c) in enumerate(N):
         with grp(dx=0): fil(n, 1190 + 70 * (i % 2) * (1 - m) + 6 * m * math.sin(G.t * 1.4 + i), 260 + 140 * i, P(c), 640, h=100, size=40, r=(-2, 1.5, -1, 2)[i] * m)
     for i, (s, c) in enumerate((("which one is right?", "c03:nobody knows"), ("what's different?", "c03:or what's"), ("why?", "c03:or why"))): hand(s, [420, 420, 1190][i], [760, 890, 900][i], 80, RED, "c", P(c, .7))
@@ -308,7 +309,7 @@ def s_interview():
 def s_end():
     e = 1 - P("m03", .5)
     with grp(a=e):
-        for i, (n, s, c) in enumerate((("folder-open", "one folder of yours", "m01:take a folder"), ("clipboard-list", "the ignore list, first", "m01:write the ignore"), ("camera", "three photos, one idea each", "m01:then take three"), ("cloud-upload", "push it", "m01:and push"))): y = 270 + 160 * i; p = P(c); disc(n, 210, y, 62, p, "taig"[i]); txt(s, 310, y + 19, 56, INK, "semi", a=p)
+        for i, (n, s, c) in enumerate((("folder-open", "one folder of yours", "m01:take a folder"), ("clipboard-list", "the ignore list, first", "m01:write the ignore"), ("camera", "three photos, one idea each", "m01:then take three"), ("cloud-upload", "push it", "m01:and push"))): y = 270 + 160 * i; p = P(c); soon(148, y - 62, 760, 124, at("m01") + .8 + .12 * i, at(c) + .1, 62); disc(n, 210, y, 62, p, "taig"[i]); txt(s, 310, y + 19, 56, INK, "semi", a=p)
         p = P("m02", .7); o = wob(1, 5); card(1330 + o[0], 200 + o[1], 380, 720, "w", p, 54, sw=10, hard=DEEP); txt("your project", 1520 + o[0], 310 + o[1], 46, INK, "semi", "c", P("m02:open the page")); [fil(f, 1520 + o[0], 410 + 110 * i + o[1], P(at("m02:that's your work") + .12 * i), 310, h=86, size=32) for i, f in enumerate(["README.md", "expenses.py", "marks.py"])]; chip("send the link", 1520 + o[0], 830 + o[1], 34, "g", P("m02:you can send"), icon="send")
     if e < 1:
         a = 1 - e; m4 = P("m04", .5); term(260, 220, 1400, 250, [("m03:git status", "git status", "$")], "terminal", a, 78, 1.4); ic("eye", 1560, 380, 110, a, 0xFF7FD6C6); hand("look one more time", 960, 700, 96, TEAL, "c", V("m03:look one more", "m04", .8)); 

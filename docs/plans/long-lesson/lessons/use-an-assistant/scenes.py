@@ -104,11 +104,11 @@ def s_full():
         chip("mistake 2", 1300, 240, 50, "r", P("d06:mistake number"), hard=0xFFE3A79C); head("A good brief", 1110, 400, 68, cue="d06:a good brief"); head("makes it fit.", 1110, 480, 68, AMBER, cue="d06:makes the answer"); head("Not true.", 1110, 600, 88, RED, cue="d06:it doesn't make")
 def s_exam():
     o = P("e03", .7, io)
-    with grp(dx=-1900 * o):
+    with grp(dx=-2600 * o):
         for x, t, n, c, q in ((520, "from memory", "brain", "e01:in one", "d"), (1400, "open book", "book-open", "e01:in the other", "t")): a = P(c, .6); card(x - 340, 230, 680, 560, "w", a, 28, hard=TEAL if q == "t" else SOFT); disc(n, x, 460, 140, a, q); txt(t, x, 720, 64, INK, "head", "c", a)
         person("new", 520, 270, 0.1, 0); b = P("e02:let's give", .9, io); hand("so far", 520, 900, 80, SOFT, "c", V("e02:so far", "e02:so let's", .6)); arrow(880, 520, 1040, 520, b, TEAL, 10, 0, 24); hand("give it the book", 1400, 900, 80, TEAL, "c", P("e02:so let's give", .8))
     if o > 0:
-        with grp(dx=1900 * (1 - o)):
+        with grp(dx=2600 * (1 - o)):
             y = K(0.0, ("e03:attaches", 1.0, .9)); person("sam", 480, 460, 340, 1, "calm", .5); gx, gy = lerp(740, 1240, y), lerp(300, 300, y) - 70 * math.sin(math.pi * y); 
             window(900, 190, 890, 640, "a new chat", 1); 
             with grp(gx, gy + 100, z=lerp(1.25, .62, y)): card(gx - 130, gy - 60, 260, 320, "t", P("e03:setup guide"), 14, hard=TEAL); ic("book-open", gx, gy + 60, 120, P("e03:setup guide"), TEAL); txt("setup guide", gx, gy + 210, 36, TEAL, "semi", "c", P("e03:setup guide"))
@@ -192,9 +192,10 @@ def s_buttons():
     guess("h07", 960, 930, "which button?"); guess("h09", 960, 930, "which button?")
 def s_table():
     n0 = at("i01"); n = clamp((G.t - at("i02:every question")) * 2.2, 0, 14); fix = P("i04:open a new", .9, io); T0, T1 = 380, 1540
-    with grp(dx=-1700 * fix):
+    with grp(dx=-2600 * fix):
         G.c.drawRoundRect(rect(T0, 760, T1 - T0, 34), 10, 10, fill(0xFFC49A6C)); [G.c.drawRect(rect(x, 794, 30, 190), fill(0xFFA97F55)) for x in (T0 + 60, T1 - 90)]
-        ck = V("i01", "i03:called the"); h_ = K(9.0, ("i01:and at eleven", 11.0, 1.4)); G.c.drawCircle(960, 340, 130 * back(ck), fill(WHITE, ck)); G.c.drawCircle(960, 340, 130 * back(ck), stroke(INK, 7, ck)); [G.c.drawLine(960 + 108 * math.sin(k * math.pi / 6), 340 - 108 * math.cos(k * math.pi / 6), 960 + 118 * math.sin(k * math.pi / 6), 340 - 118 * math.cos(k * math.pi / 6), stroke(SOFT, 5, ck)) for k in range(12)]; an = h_ * math.pi / 6; G.c.drawLine(960, 340, 960 + 64 * math.sin(an), 340 - 64 * math.cos(an), stroke(INK, 11, ck)); an = h_ * 2 * math.pi; G.c.drawLine(960, 340, 960 + 92 * math.sin(an), 340 - 92 * math.cos(an), stroke(TEAL, 7, ck))
+        ck = V("i01", "i03:called the"); h_ = K(7.0, (at("i01") + .6, 9.0, 3.2), ("i01:and at eleven", 11.0, 1.4)); G.c.drawCircle(960, 340, 130 * back(ck), fill(WHITE, ck)); G.c.drawCircle(960, 340, 130 * back(ck), stroke(INK, 7, ck)); [G.c.drawLine(960 + 108 * math.sin(k * math.pi / 6), 340 - 108 * math.cos(k * math.pi / 6), 960 + 118 * math.sin(k * math.pi / 6), 340 - 118 * math.cos(k * math.pi / 6), stroke(SOFT, 5, ck)) for k in range(12)]; an = h_ * math.pi / 6; G.c.drawLine(960, 340, 960 + 64 * math.sin(an), 340 - 64 * math.cos(an), stroke(INK, 11, ck)); an = h_ * 2 * math.pi; G.c.drawLine(960, 340, 960 + 92 * math.sin(an), 340 - 92 * math.cos(an), stroke(TEAL, 7, ck))
+        person("sam", 1290, 652, 190, V("i01", "i01:at eleven"), "glad", -.5); soon(450, 670, 260, 88, "i01+1.2", "i01:no brand names+0.1", 8)
         r = np.random.default_rng(2); fall = P("i03:fallen off", 1.0, lambda x: clamp(x) ** 2)
         with grp(560, 700, dx=-230 * fall, dy=330 * fall, r=-50 * fall): 
             sq = P("i01:no brand names"); card(450, 670, 260, 88, "y", sq, 8, hard=GOLD); txt("no brand names", 580, 726, 32, INK, "semi", "c", sq); txt("9:00", 580, 650, 30, SOFT, "semi", "c", sq * (1 - P("i02:every question")))
@@ -209,7 +210,7 @@ def s_table():
         with grp(a=o):
             card(xx - 300, 320, 600, 420, "w", c_, 18, hard=TEAL); [(num(str(i + 1), xx - 240, 382 + 74 * i, "t", P(at("i04:in five") + .15 * i), 50, 50, 28, r=25), txt(("no brand names", "home customers", "250 words", "numbered steps", "our own guide")[i], xx - 190, 394 + 74 * i, 40, INK, "semi", a=P(at("i04:in five") + .15 * i))) for i in range(5)]
             if fix > 0: G.c.drawRoundRect(rect(480, 790, 960, 34), 10, 10, fill(0xFFC49A6C, fix)); [G.c.drawRect(rect(x, 824, 30, 150), fill(0xFFA97F55, fix)) for x in (540, 1350)]; hand("a clean table", 1480, 780, 64, TEAL, a=P("i04:on top again", .8))
-        if G.t > at("i05"): disc("settings", 520, 520, 130, P("i05"), "t"); bubble(760, 380, 960, 230, "w", P("i05:who you are")); txt("I work in broadband support.", 820, 470, 50, INK, "semi", a=P("i05:who you are")); txt("Keep answers short and plain.", 820, 540, 50, INK, "semi", a=P("i05:how you like")); hand("save it once", 960, 800, 88, TEAL, "c", P("i05:save it once", .7))
+        if G.t > at("i05"): disc("settings", 520, 520, 130, P("i05"), "t"); soon(760, 380, 960, 230, "i05+0.4", "i05:who you are+0.2", 30); bubble(760, 380, 960, 230, "w", P("i05:who you are")); txt("I work in broadband support.", 820, 470, 50, INK, "semi", a=P("i05:who you are")); txt("Keep answers short and plain.", 820, 540, 50, INK, "semi", a=P("i05:how you like")); hand("save it once", 960, 800, 88, TEAL, "c", P("i05:save it once", .7))
 def off_(x): return P("j03:decide", .5, io)
 def grp_card(x, y, an, s, i, p):
     with grp(x + 110, y + 40, r=an): card(x, y, 230, 80, "wt"[i % 2], p, 8, soft=False, sw=2.5, spring=False); txt(s, x + 115, y + 52, 32, INK if i % 2 == 0 else TEAL, "semi", "c", p, 0)
@@ -233,7 +234,7 @@ def s_interview():
 def s_end():
     e = 1 - P("m04", .5)
     with grp(a=e):
-        head("ask three times", 130, 240, 80, cue="m01")
+        head("ask three times", 130, 240, 80, cue="m01"); [soon(130 + 560 * i, 300, 520, 420, at("m01") + .4 + .15 * i, c_) for i, c_ in enumerate(("m01:one line+0.2", "m01:then a full+0.2", "m01:then the brief+0.2"))]
         for i, (s, c, t) in enumerate((("one line", "m01:one line", "d"), ("a full brief", "m01:then a full", "a"), ("brief + your source", "m01:then the brief", "t"))): x = 130 + 560 * i; o = wob(i, 4); answer(i, x + o[0], 300 + o[1], 520, 420, P(c, .6), s, t, None); ic("search", x + 420 + o[0], 600 + o[1], 100, P(at("m02:pick one fact") + .2 * i), RED); mark(x + 60 + o[0], 760 + o[1], i > 0, 0)
         hand("one fact in each", 960, 850, 76, RED, "c", P("m02:pick one fact", .8)); hand("you'll never read them the same way again", 960, 960, 66, DEEP, "c", P("m03:you'll never", 1.2))
     if e < 1: router(960, 520, 1.7, P("m04")); head("Leave it on. It's fine.", 960, 860, 110, TEAL, "c", "m04:leave it")

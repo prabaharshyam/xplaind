@@ -31,13 +31,13 @@ def out5(x): x = clamp(x); return 1 - (1 - x) ** 5
 def io(x): x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10)
 def back(x): x = clamp(x); return 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2          # arrives a little past its place, then settles
 def lerp(a, b, p): return a + (b - a) * p
-_cue = {}
+_cue = {}; EARLY = {}          # a scene's own first cue comes a little early, so the camera never arrives at an empty page
 def at(cue):
     if isinstance(cue, (int, float)): return cue
     if cue in _cue: return _cue[cue]
     m = re.match(r"^([a-z]\d\d)([<>])?(?::(.*?))?(?:#(\d+))?([+-]\d*\.?\d+)?$", cue); assert m, cue
     c, e, ph, n, sh = m.groups(); s = float(sh or 0)
-    t = TL.E(c) if e == "<" else TL.clips[c].t1 if e == ">" else TL.T(c, ph, int(n or 1)) if ph else TL.clips[c].t0
+    t = TL.E(c) if e == "<" else TL.clips[c].t1 if e == ">" else TL.T(c, ph, int(n or 1)) if ph else TL.clips[c].t0 - EARLY.get(c, 0)
     _cue[cue] = t + s; return t + s
 def P(cue, d=0.5, f=out3): return f((G.t - at(cue)) / d)
 def V(a, b=None, d=0.5, o=0.32): return P(a, d) * (1 if b is None else 1 - io((G.t - at(b)) / o))
@@ -324,6 +324,9 @@ def person(who, cx, cy, s=200, a=1.0, mood="calm", look=0.0, talk=False, ring=Tr
 def ghost(x, y, w, h, a, r=18):
     """A dashed outline that says: something is coming here."""
     if a > .004: G.c.drawRoundRect(rect(x, y, w, h), r, r, stroke(mix(HAIR, SOFT, .25), 3, a, (14, 14), -G.t * 14))
+def soon(x, y, w, h, a, b, r=18):
+    """A place kept free from cue a until cue b, so the page never looks empty while the voice is on its way there."""
+    ghost(x, y, w, h, P(a, .6) * (1 - P(b, .3)), r)
 def guess(cid, x=1640, y=915, label="your guess?"):
     """A quiet countdown while the viewer thinks: from the end of the clip's speech to the end of its silence."""
     a, b = at(cid + "<") + .15, at(cid + ">") - .05

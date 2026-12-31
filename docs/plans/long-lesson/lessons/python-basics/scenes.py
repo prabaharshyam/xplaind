@@ -76,13 +76,13 @@ def s_types():
     e = P("c02:five in quotes"); card(560, 700, 800, 200, "n", e, 24); txt('"5" + 3', 960, 830, 110, NTEXT, "mono", "c", e); v = V("c03:eight", "c04"); chip("8 ?", 400, 800, 70, "w", v); chip("53 ?", 1540, 800, 70, "w", V("c03:fifty three", "c04")); guess("c03", 960, 965, "what comes out?")
 def s_strict():
     o = P("c06", .7, io)
-    with grp(dx=-1900 * o):
+    with grp(dx=-2600 * o):
         term(130, 190, 1660, 330, [(at("c04") - .1, 'print("5" + 3)', ">"), ("c04:type error", "TypeError: can only concatenate str (not \"int\") to str", "r")], "python", P("c04"), 46, 1.6, 60); 
         for x, t, tn, c in ((400, '"5"', "i", "c04:to a text"), (700, "3", "y", "c04:a number")): num(t, x + (18 * math.sin(G.t * 20) * V("c04:you can't", at("c04:you can't") + .6)) * (1 if x > 500 else -1), 680, tn, P("c04:you can't"), 190, 150, 90)
         txt("+", 550, 706, 80, RED, "bold", "c", P("c04:you can't")); hand("eight, or fifty three? it asks", 960, 700, 66, DEEP, a=P("c05:it asks", .8)); f = P("c05:int"); card(130, 830, 900, 130, "n", f, 18); typed('int("5") + 3', 180, 914, 60, NTEXT, "mono", "c05:int", 16) if f > 0 else None; arrow(1060, 895, 1200, 895, P("c05:whole number"), DEEP, 8); num("8", 1310, 895, "y", P("c05:whole number", .5), 170, 130, 84); spark(1310, 895, "c05:whole number", 140)
     if o > 0:
-        with grp(dx=1900 * (1 - o), dy=110 * (1 - P("c07", .5, io))):
-            u = 1 - P("c07", .4); person("new", 300, 370, 260, u, "calm", .5); card(520, 280, 640, 160, "w", P("c06:types into") * u, 18); typed("How many meals?  2", 560, 378, 52, INK, "mono", "c06:types into", 12, a=u); arrow(1180, 360, 1330, 360, P("c06:comes in as") * u, DEEP, 7, fade=u); num('"2"', 1470, 360, "i", P("c06:comes in as") * u, 200, 150, 90); hand("text, not a number", 1470, 540, 64, RED, "c", P("c06:even a number", .7), u)
+        with grp(dx=2600 * (1 - o), dy=110 * (1 - P("c07", .5, io))):
+            u = 1 - P("c07", .4); person("new", 300, 370, 260, u, "calm", .5); soon(520, 280, 640, 160, "c06+0.5", "c06:types into+0.1"); soon(1370, 285, 200, 150, "c06+0.8", "c06:comes in as+0.1"); card(520, 280, 640, 160, "w", P("c06:types into") * u, 18); typed("How many meals?  2", 560, 378, 52, INK, "mono", "c06:types into", 12, a=u); arrow(1180, 360, 1330, 360, P("c06:comes in as") * u, DEEP, 7, fade=u); num('"2"', 1470, 360, "i", P("c06:comes in as") * u, 200, 150, 90); hand("text, not a number", 1470, 540, 64, RED, "c", P("c06:even a number", .7), u)
             if G.t > at("c07"):
                 card(130, 250, 1300, 170, "n", P("c07"), 22); codeline('print(f"{name} owes ${amount}")', 180, 356, 56, 1, n=int((G.t - at("c07")) * 20)); loop(180 + 56 * .6 * 6.5, 338, 30, 46, P("c07:put an f", .6), RED, 6); vbox("name", '"Tom"', 420, 630, P("c07:drop a box"), 1.1, "i", size=64); vbox("amount", "2", 860, 630, P(at("c07:drop a box") + .2), 1.1); b = P("c07:curly", .7, io); arrow(420, 505, 480, 400, b, AMBER, 6, -.15); arrow(860, 505, 980, 400, b, AMBER, 6, -.1); r = P("c07:tom owes"); screen(1090, 640, 700, 280, "Tom owes $2", r, TEAL, 68)
 def s_if():
@@ -100,7 +100,7 @@ def s_if():
     hand("it'll matter soon!", 1790, 950, 72, RED, "r", P("d04:it'll matter", .8))
 def _dia(x, y, r): p = skia.Path(); p.moveTo(x, y - r * .72); p.lineTo(x + r, y); p.lineTo(x, y + r * .72); p.lineTo(x - r, y); p.close(); return p
 def s_grades():
-    sw = P("d06:swap", 1.0, io); txt("grades", 565, 250, 72, INK, "head", a=P("d05")); R_ = [("75 and up", "Distinction", "y", "d05:seventy five"), ("60 and up", "First class", "t", "d05:sixty"), ("everything else", "Pass", "d", "d05:everything else")]
+    sw = P("d06:swap", 1.0, io); txt("grades", 565, 250, 72, INK, "head", a=P("d05")); [soon(560, 294 + 200 * i, 1130, 152, at("d05") + .4 + .15 * i, ("d05:seventy five+0.1", "d05:sixty+0.1", "d05:everything else+0.1")[i]) for i in range(3)]; R_ = [("75 and up", "Distinction", "y", "d05:seventy five"), ("60 and up", "First class", "t", "d05:sixty"), ("everything else", "Pass", "d", "d05:everything else")]
     for i, (q, g, tn, c) in enumerate(R_):
         j = [sw, 1 - sw, 2][i]; dx = (-1 if i == 0 else 1) * 130 * math.sin(math.pi * sw) if i < 2 else 0; y = 370 + 200 * j; a = P(c); card(560 + dx, y - 76, 1130, 152, "w", a, 22, hard=mix(HAIR, TONES[tn][0], .6)); txt(q, 610 + dx, y + 20, 58, INK, "semi", a=a); chip(g, 1450 + dx, y, 52, tn, a, w=400)
     s = P("d06:somebody has"); fall = K(0.0, ("d07:python goes", 1.0, .8)); y = lerp(230, 370, fall); x = 330; person("nina", x, y + 0, 190, s, "calm" if fall < 1 else "glad", .5); num("80", x, y + 145, "i", s, 150, 90, 56); arrow(460, y, 545, y, P("d07:first yes"), TEAL, 9); spark(1450, 370, "d07:first yes", 230, TEAL); guess("d06", 960, 930, "which grade?"); q = P("d07:never gets"); cross(1450, 570, 70, q, 12); hand("never asked", 1120, 590, 60, RED, "c", 0); hand("put the strictest one first", 960, 960, 78, DEEP, "c", P("d07:put the strictest", 1.0))
@@ -137,7 +137,7 @@ def s_while():
     txt("for: go through a list", 130, 930, 46, INK, "semi", a=P("f08:for when")); txt("while: wait for something", 130, 992, 46, INK, "semi", a=P("f08:while when")); hand("something has to change!", 1790, 1000, 0.1, RED, "r", 0)
 def s_func():
     p2 = P("g05", .7, io)
-    with grp(dx=-1900 * p2):
+    with grp(dx=-2600 * p2):
         b_ = V("g01", "g02"); [chip(s, 480 + 480 * i, 440, 76, "w", V(at("g01:working out") + .3 * i, "g02"), w=380) for i, s in enumerate(("2 × 100", "1 × 140", "3 × 100"))]; hand("the same job, three times", 960, 610, 72, DEEP, "c", V("g01:a job of", "g02", .9)); chip("name:  bill", 960, 780, 84, "y", V("g01:give that", "g02"), f="monob", hard=GOLD)
         card(130, 200, 880, 480, "n", P("g02"), 22); [codeline(l, 168, 276 + 68 * i, 40, P(c)) for i, (l, c) in enumerate((("def bill(order):", "g02:def bill"), ('    if order["veg"]:', "g02:it picks the price"), ("        price = PRICE_VEG", at("g02:it picks the price") + .15), ("    else:", at("g02:it picks the price") + .3), ("        price = PRICE_MEAT", at("g02:it picks the price") + .45), ('    return order["meals"] * price', "g02:multiplies it")))]
         cx, cy = 1410, 560; a = P("g02:a small machine"); card(cx - 280, cy - 170, 560, 340, "t", a, 36, hard=TEAL); G.c.drawRoundRect(rect(cx - 140, cy - 214, 280, 52), 10, 10, fill(DEEP, a)); G.c.drawRoundRect(rect(cx - 90, cy + 164, 180, 46), 10, 10, fill(DEEP, a)); txt("bill", cx, cy - 86, 76, TEAL, "head", "c", a); r = G.t * 90 * (1 if G.t > at("g03") else .3)
@@ -147,7 +147,7 @@ def s_func():
         loop(168 + 40 * .6 * 7, 602, 92, 40, P("g04:the word return", .6), RED, 6); hand("the hand that gives it to you", 510, 780, 62, RED, "c", P("g04:that's the hand", .8)); chip("print", 330, 900, 50, "d", P("g04:print there"), f="monob"); txt("only shows it", 470, 918, 48, SOFT, "semi", a=P("g04:only shows"))
         hand("give the job a name", 960, 900, 0.1, DEEP, "c", 0)
     if p2 > 0:
-        with grp(dx=1900 * (1 - p2)):
+        with grp(dx=2600 * (1 - p2)):
             for x, n, who, c, tn in ((510, "print", "desk", "g05:print shouts", "d"), (1410, "return", "divya", "g05:return writes", "y")): p = P(c); card(x - 380, 220, 760, 620, "w", p, 28, hard=GOLD if tn == "y" else SOFT); txt(n, x, 320, 76, INK, "monob", "c", p); person(who, x - 170, 560, 260, p, "oh" if n == "print" else "glad", .5, talk=n == "print")
             for k in range(3): u = (G.t * .6 + k / 3) % 1; q = P("g05:print shouts"); A = skia.Path(); r = 60 + 190 * u; A.addArc(rect(400 - r, 570 - r, 2 * r, 2 * r), -28, 56); G.c.drawPath(A, stroke(RED, 7, q * (1 - u)))
             txt("$2.00!", 650, 480, 56, RED, "bold", "c", P("g05:print shouts") * (.6 + .4 * math.sin(G.t * 4))); u = P("g05:puts it in", .9, io); num("200", lerp(1310, 1560, u), 570 + 6 * math.sin(G.t * 2), "y", P("g05:writes it"), 200, 130, 76); ic("hand", 1580, 720, 130, P("g05:in your hand"), INK); hand("we need it in our hand", 960, 960, 76, TEAL, "c", P("g06", 1.0))

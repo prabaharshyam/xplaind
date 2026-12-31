@@ -19,7 +19,9 @@ for s in load(DIR):
         c.audio, words, u = None, [], 0.12
         for w in c.say.split(): d = 0.13 + 0.045 * len(w); words.append({"word": w, "start": u, "end": u + d}); u += d + (0.32 if w[-1] in ".?!" else 0.14 if w[-1] == "," else 0.02)
         c.dur = u
-    c.t0, c.chars, c.times = t, "", []
+    sw = c.say.split(); 
+    if [clean(x) for x in sw] == [clean(w["word"]) for w in words]: words = [dict(w, word=x) for w, x in zip(words, sw)]          # the script's own punctuation
+    c.punct = not words or words[-1]["word"][-1] in ".?!"; c.words = [(w["word"], t + w["start"], t + w["end"]) for w in words]; c.t0, c.chars, c.times = t, "", []
     for w in words: k = clean(w["word"]); c.chars += k; c.times += [t + w["start"]] * len(k)
     c.end = t + (words[-1]["end"] if words else c.dur); t += c.dur + c.gap; c.t1 = t; clips[c.id] = c; order.append(c)
 END, TOTAL = t, t + OUTRO
@@ -31,3 +33,13 @@ def T(cid, phrase, n=1, lead=0.12):
         if i < 0: raise KeyError(f"{cid}: '{phrase}' #{n} is not said")
     return c.times[i] - lead
 def E(cid): return clips[cid].end
+SPELT = {("a", "i"): "AI", ("a", "p", "i"): "API", ("r", "p", "a"): "RPA", ("n", "eight", "n"): "n8n", ("p", "w", "d"): "pwd", ("l", "s"): "ls", ("c", "d"): "cd", ("g", "h"): "gh"}
+def readable(words):
+    """[(word, start, end)] with what the voice spells out written the way people read it: "A I" becomes "AI"."""
+    out, i = [], 0; k = [clean(w[0]) for w in words]
+    while i < len(words):
+        for q, r in SPELT.items():
+            if tuple(k[i:i + len(q)]) == q and (q != ("a", "i") or words[i][0][0] == "A"):
+                j = i + len(q); tail = re.search(r"[^\w]*$", words[j - 1][0])[0]; out.append((r + tail, words[i][1], words[j - 1][2])); i = j; break
+        else: out.append(tuple(words[i])); i += 1
+    return out

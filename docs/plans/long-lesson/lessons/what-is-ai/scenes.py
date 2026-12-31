@@ -43,7 +43,7 @@ def s_morning():
     person("asha", 222, 268, 184, P("a01"), "glad", .4); head("Asha", 344, 262, 92, cue="a01"); txt("runs HR for 200 people", 346, 322, 42, SOFT, a=P("a01:a company"))
     clockt = P("a01:before lunch"); ic("clock", 1700, 262, 92, clockt, DEEP); txt("before lunch", 1630, 276, 42, SOFT, "sans", "r", clockt)
     build = P("a09:three of these", .7, io); cue = ["a02", "a03", "a04", "a05", "a06"]; sweep = V("a07", "a09")
-    for i, x in enumerate(CX): ghost(x - 150, 450, 300, 380, P(at("a01:five smart") + .1 * i) * (1 - P(at(cue[i]) + .25, .3)), 22)
+    for i, x in enumerate(CX): ghost(x - 150, 450, 300, 380, P(at("a01:company") + .12 * i) * (1 - P(at(cue[i]) + .25, .3)), 22)
     for i, x in enumerate(CX):
         q = pulse(at("a08") + .22 * i, .8) + pulse(at("a08<") + .5 + .3 * i, .9); keep = i in (0, 1, 3); w = wob(i, 5); a = back((G.t - at(cue[i])) / .6)
         if G.t < at(cue[i]): continue
@@ -136,8 +136,8 @@ def s_new_mail():
     A = [("free", 1), ("job", 1), ("offer", 1), ("claim", 2), ("now", 2)]; B = [("feel", -1), ("free", 1), ("to", -2), ("call", -2), ("about", -1), ("the", -1), ("job", 1)]
     ta = [at("c07:one two three")] + [at("c07:" + s) for s in ("two three five", "three five seven", "five seven", "seven seven")]
     sec = P("c08", .7, io); tot = 0
-    with grp(dx=-1900 * sec):
-        txt("a new mail", 130, 240, 60, INK, "head", a=P("c07"))
+    with grp(dx=-2600 * sec):
+        txt("a new mail", 130, 240, 60, INK, "head", a=P("c07")); [soon(165 + 330 * i, 321, 270, 118, at("c07") + .5 + .12 * i, at("c07:free job") + .28 * i + .15, 14) for i in range(5)]; soon(440, 640, 400, 250, "c07+1.1", ta[0], 120)
         for i, (w, v) in enumerate(A): x = 300 + 330 * i; chip(w, x, 380, 62, "w", P(at("c07:free job") + .28 * i), w=270); num(sg(v), x, 540, "r" if v > 0 else "t", P(ta[i], .4), 130, 104, 60); trim(curve(x, 442, x, 484), P(ta[i], .3), SOFT, 4)
         run = 0
         for i, (w, v) in enumerate(A):
@@ -145,8 +145,8 @@ def s_new_mail():
         if G.t > ta[0]: txt(str(run), 1270, 850, 210, RED, "head", "c", 1); txt("total", 1270, 935, 40, SOFT, "sans", "c", P(ta[0]))
         meter(640, 880, K(0.0, *[(ta[i], float(s), .5) for i, s in enumerate((1, 2, 3, 5, 7))]), P(ta[0])); chip("junk", 1590, 800, 72, "r", P("c07:it's junk", .5), hard=0xFFE3A79C); spark(1590, 800, "c07:it's junk", 150)
     if sec > 0:
-        with grp(dx=1900 * (1 - sec)):
-            txt("and the one the rule got wrong", 130, 240, 60, INK, "head", a=1); tb = [at("c08:feel free") + .2 * i for i in range(7)]; tv = [at("c08:minus five") - .5, at("c08:free pulls"), at("c08:and to"), at("c08:but call"), at("c08:pull it down") + .1, at("c08:pull it down") + .35, at("c08:minus five") - .25]; X = 130; run = 0
+        with grp(dx=2600 * (1 - sec)):
+            txt("and the one the rule got wrong", 130, 240, 60, INK, "head", a=1); tb = [at("c08:feel free") + .2 * i for i in range(7)]; tv = [at("c08:minus five") - .5, at("c08:free pulls"), at("c08:and to"), at("c08:but call"), at("c08:pull it down") + .1, at("c08:pull it down") + .35, at("c08:minus five") - .25]; X = 130; run = 0; soon(130, 325, 1500, 110, "c08+0.2", at("c08:feel free") + .1, 14); soon(440, 640, 400, 250, "c08+0.5", "c08:free pulls", 120)
             for i, (w, v) in enumerate(B):
                 ww = max(tw(w, 54, "semi") + 70, 150); x = X + ww / 2; chip(w, x, 380, 54, "w", P(tb[i]), w=ww); num(sg(v), x, 530, "r" if v > 0 else "t", P(tv[i], .4), 116, 96, 54); X += ww + 34; run += v if G.t > tv[i] else 0
             m = K(0.0, (tv[1], 1.0, .5), (tv[3], -2.0, .5), (tv[4], -5.0, .7)); meter(640, 880, m, P("c08:free pulls")); txt("−5", 1270, 850, 210, TEAL, "head", "c", P("c08:minus five")); chip("inbox", 1590, 800, 72, "t", P("c08:stays in", .5)); spark(1590, 800, "c08:stays in", 150, TEAL)
@@ -154,6 +154,7 @@ def s_model():
     pa, pb = curve(520, 470, 770, 470), curve(1150, 470, 1400, 470); f = 1
     for i in range(4): card(200 + 14 * i, 330 + 18 * i - 6 * math.sin(G.t + i), 270, 180, "w", P(at("c09:examples") + .1 * i), 14, hard=None); 
     ic("mail", 392, 474, 90, P("c09:examples"), INDIGO); mark(480, 566, True, P("c09:answers"), 32); txt("examples with answers", 350, 650, 42, INK, "semi", "c", P("c09:with the answers"))
+    soon(180, 330, 370, 270, "c09+0.3", "c09:examples+0.2"); soon(830, 340, 260, 260, "c09+0.5", "c09:finds the pattern+0.1", 130); soon(1420, 300, 290, 340, "c09+0.7", "c09:out comes+0.1")
     flow(pa, P("c09:finds the pattern"), TEAL); disc("cog", 960, 470, 130, P("c09:finds the pattern"), "t"); txt("finds the pattern", 960, 650, 42, INK, "semi", "c", P("c09:finds the pattern"))
     flow(pb, P("c09:out comes"), TEAL); o = P("c09:out comes"); card(1420, 300, 290, 340, "n", o, 18)
     for i, (w, v) in enumerate((("urgent", 2), ("free", 1), ("call", -2), ("claim", 2), ("to", -2))): txt(w, 1452, 368 + 54 * i, 34, NTEXT, "mono", a=P(at("c09:out comes") + .15 * i)); txt(sg(v), 1680, 368 + 54 * i, 34, MARK, "monob", "r", P(at("c09:out comes") + .15 * i))
@@ -168,7 +169,7 @@ def s_model():
 
 def s_sheet():
     out = P("d03", .7, io)
-    with grp(dx=-1900 * out):
+    with grp(dx=-2600 * out):
         rows = [("Ravi", 6, 20), ("Meera", 4, 20), ("Tom", 9, 20)]; head("overtime", 130, 240, 80, cue="d01:look at"); X = [330, 640, 950, 1300]
         for j, h in enumerate(("", "hours", "rate", "pay")): txt(h, X[j] + 110, 330, 38, SOFT, "semi", "c", P("d02"))
         for i, (n, h, r) in enumerate(rows):
@@ -177,7 +178,7 @@ def s_sheet():
         [[ghost(X[j], 360 + 110 * i, 280 if j != 3 else 300, 94, P(at("d01:look at") + .05 * (i + j)) * (1 - P(at("d02:hours") + .5, .3)), 8) for j in range(4)] for i in range(3)]; txt("$ 380", 1450, 770, 72, INK, "bold", "c", P("d02:added up", .5)); line(1300, 704, 1600, 704, P("d02:added up"), INK, 5); hand("one line, and right every time", 760, 860, 72, TEAL, "c", P("d02:one line", .9)); mark(1690, 746, True, P("d02:every time"), 42)
         chip("no training needed", 640, 960, 44, "d", P("d02:nobody should"))
     if out > 0:
-        with grp(dx=1900 * (1 - out)):
+        with grp(dx=2600 * (1 - out)):
             for x, tone, h, i, c, ls, cs in ((130, "n", "write rules", "scroll-text", "d03:if you can write", ("fits on one page", "hardly ever changes"), ("d03:one page", "d03:hardly ever")), (985, "t", "let it learn", "brain", "d03:if people just", ("you know it when you see it", "lots of old examples"), ("d03:know it when", "d03:lots of old"))):
                 a = P(c, .6); card(x, 220, 805, 620, "w", a, 26, hard=DEEP if tone == "t" else INK); disc(i, x + 110, 335, 62, a, "t" if tone == "t" else "d"); head(h, x + 210, 362, 82, TEAL if tone == "t" else INK, cue=at("d03:write rules") - .1 if tone == "n" else "d03:let it learn")
                 for k, (l, cc) in enumerate(zip(ls, cs)): tick(x + 90, 500 + 110 * k, 20, P(cc), TEAL, 8); txt(l, x + 140, 516 + 110 * k, 46, INK, "semi", a=P(cc))
@@ -226,7 +227,7 @@ def s_pixels():
         txt("dark", 1157, 950, 48, SOFT, "semi", "c", P("e03:it's dark")); txt("bright", 1585, 950, 48, SOFT, "semi", "c", P("e03:it's bright")); G.c.drawRect(rect(470 - 118, 520 - 10, 44, 44), stroke(RED, 7, z)); arrow(410, 530, 1030, 540, z, RED, 5, -.12)
 def s_worker():
     ch = P("e06", .7, io); A, B = [[1, 5, 9]] * 3, [[8, 8, 8]] * 3; W_ = [[-1, 0, 1]] * 3; g, e = face(); q = 118; out = P("e07:so this worker", .8, io)
-    with grp(dx=-1900 * out, dy=110):
+    with grp(dx=-2600 * out, dy=110):
         txt("the dots", 307, 250, 44, SOFT, "semi", "c", P("e04")); txt("the worker", 847, 250, 44, AMBER, "semi", "c", P("e04:tiny worker"))
         for r in range(3):
             for k in range(3):
@@ -241,13 +242,14 @@ def s_worker():
         txt("her cheek", 307, 720, 48, TEAL, "semi", "c", ch); txt("the side of her face", 307, 720, 44, SOFT, "semi", "c", P("e04") * f)
         z = P("e07"); txt("?", 1480, 560, 190, RED, "head", "c", V("e06:what does", "e07")); txt("−24  +  24", 1480, 380, 64, INK, "semi", "c", P("e07:minus twenty")); txt("0", 1480, 640, 200, TEAL, "head", "c", z); guess("e06", 1480, 860)
     if out > 0:
-        with grp(dx=1900 * (1 - out)):
+        with grp(dx=2600 * (1 - out)):
             S_ = 620; sc = clamp((G.t - at("e07:so this worker") - .5) / 4.2); pix(g, 180, 230, S_); G.c.drawRect(rect(180, 230, S_, S_), stroke(INK, 5)); pix(e, 1120, 230, S_, 1, sc, 0xFFFFFFFF, 0xFFB36B05); G.c.drawRect(rect(1120, 230, S_, S_), stroke(INK, 5)); arrow(830, 540, 1090, 540, out, DEEP, 7)
             if sc < 1: r, k = int(sc * 36), int((sc * 36 % 1) * 33); G.c.drawRect(rect(180 + k * S_ / 36, 230 + min(r, 33) * S_ / 36, S_ / 12, S_ / 12), stroke(RED, 6)); G.c.drawRect(rect(1120 + k * S_ / 36, 230 + min(r, 33) * S_ / 36, S_ / 12, S_ / 12), stroke(RED, 6))
             txt("the picture", 490, 915, 44, SOFT, "semi", "c"); txt("what the worker sees", 1430, 915, 44, AMBER, "semi", "c", 1); hand("edges!", 1430, 990, 70, RED, "c", P("e07:how to see an edge", .6))
 def s_layers():
     X = [330, 700, 1070, 1440]; nn = [6, 5, 4, 1]; cue = ["e08:many of them", "e08:first row", "e08:the next one", "e08:the later ones"]; tr = V("e09", "e10")
     P_ = [[(X[l], 545 + (i - (n - 1) / 2) * 108) for i in range(n)] for l, n in enumerate(nn)]
+    for l in range(1, 4): [soon(x - 40, y - 40, 80, 80, at("e08") + 1.4 + .2 * l + .04 * i, at(cue[l]) + .1, 40) for i, (x, y) in enumerate(P_[l])]
     for l in range(3):
         a = P(at(cue[l + 1]) - .3, .8)
         for i, p in enumerate(P_[l]):
@@ -348,7 +350,7 @@ def s_school():
     if a > 0:
         for i, (x, n, tone, c, l) in enumerate(ps):
             if i: flow(curve(ps[i - 1][0] + 110, 330, x - 110, 330), P(c), TEAL)
-            disc(n, x, 330, 92, P(c), tone); txt(l, x, 480, 46, INK, "semi", "c", P(c))
+            i and soon(x - 92, 238, 184, 184, at("h03") + .15 * i, c, 92); disc(n, x, 330, 92, P(c), tone); txt(l, x, 480, 46, INK, "semi", "c", P(c))
         e = 1 - P("h04", .3); bubble(420, 580, 560, 110, "w", P("h03:a request") * e, "r"); txt("a request", 465, 650, 46, INK, "semi", a=P("h03:a request") * e); bubble(980, 740, 620, 110, "t", P("h03:a good answer") * e); txt("a good answer", 1030, 810, 46, DEEP, "semi", a=P("h03:a good answer") * e); 
         e2 = V("h04", "h05"); 
         for i in range(3): x = 520 + 440 * i; best = P("h04:which one is") * (i == 1); card(x - 180, 590 - 26 * best, 360, 230, "t" if best > .5 else "w", P(at("h04:several answers") + .15 * i) * e2, 16, soft=False); [bar(x - 140, 640 + 40 * k - 26 * best, 280 - 50 * ((i + k) % 3), 14, 1, "d", P(at("h04:several answers") + .15 * i + .2) * e2, 7, edge=False) for k in range(4)]; mark(x + 160, 590 - 26 * best, True, best * e2, 38)
