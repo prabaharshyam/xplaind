@@ -14,11 +14,11 @@ PARTS = sorted({c.id[0] for c in TL.order}); PSTART = {p: next(c.t0 for c in TL.
 LOGO = skia.Image.open(os.path.join(HERE, "../../../../public/brand/xplaind-wordmark.png")); URL = "xplaind.app"
 def logo(x, y, h, a=1.0): w = LOGO.width() / LOGO.height() * h; G.c.drawImageRect(LOGO, rect(x, y, w, h), skia.SamplingOptions(skia.CubicResampler.Mitchell()), skia.Paint(Alphaf=clamp(a))); return w
 # ---- the camera: it frames what is on the page, comes in close when there is little and pulls back as more arrives
-CAMDT, ZMAX, SAFE = .2, 1.9, (120, 150, 1800, 1000)
+CAMDT, ZMAX, SAFE = .2, 1.9, (120, 150, 1800, 988)
 def camera():
     """Per scene: the time it starts and rows of (centre x, centre y, zoom), one every CAMDT seconds. Kept in /tmp/cam until a drawing or the voice changes."""
     import hashlib
-    h = hashlib.md5("".join(open(os.path.join(d, f)).read() for d, f in ((HERE, "kit.py"), (HERE, "common.py"), (TL.DIR, "scenes.py"))).encode() + repr([(c.id, round(c.t0, 3), c.times[::9]) for c in TL.order] + [CAMDT, ZMAX, SAFE, 6]).encode()).hexdigest()[:12]
+    h = hashlib.md5("".join(open(os.path.join(d, f)).read() for d, f in ((HERE, "kit.py"), (HERE, "common.py"), (TL.DIR, "scenes.py"))).encode() + repr([(c.id, round(c.t0, 3), c.times[::9]) for c in TL.order] + [CAMDT, ZMAX, SAFE, 7]).encode()).hexdigest()[:12]
     p = f"/tmp/cam/{os.path.basename(TL.DIR)}-{h}.npz"
     if os.path.exists(p): z = np.load(p); return [(float(z[f"t{k}"]), z[f"c{k}"], z[f"e{k}"]) for k in range(len(SC))]
     s = skia.Surface(W // 8, H // 8); c = s.getCanvas(); out = []; sx = W / 8 / W
@@ -37,9 +37,9 @@ def camera():
             if j > i: E_.append((a + i * CAMDT + (.1 if i else 0), a + j * CAMDT))
             i = j + 1
         E_ = np.array(E_).reshape(-1, 2)
-        if len(ok) == 0: out.append((a, np.tile([960, 575, 1.0], (n, 1)), E_)); continue
+        if len(ok) == 0: out.append((a, np.tile([960, 569, 1.0], (n, 1)), E_)); continue
         idx = np.arange(n); near = ok[np.abs(idx[:, None] - ok[None]).argmin(1)]; B = B[near]; f, q = int(1.55 / CAMDT), int(1.9 / CAMDT); U = np.array([[B[max(0, i - q):i + f + 1, 0].min(), B[max(0, i - q):i + f + 1, 1].min(), B[max(0, i - q):i + f + 1, 2].max(), B[max(0, i - q):i + f + 1, 3].max()] for i in range(n)])
-        ww, hh = U[:, 2] - U[:, 0] + 60, U[:, 3] - U[:, 1] + 50; z = np.clip(np.minimum((SAFE[2] - SAFE[0]) / ww, (SAFE[3] - SAFE[1]) / hh), 1.0, ZMAX); x, y = (U[:, 0] + U[:, 2]) / 2, (U[:, 1] + U[:, 3]) / 2
+        ww, hh = U[:, 2] - U[:, 0] + 60, U[:, 3] - U[:, 1] + 50; z = np.clip(np.minimum((SAFE[2] - SAFE[0]) / ww, (SAFE[3] - SAFE[1]) / hh), .93, ZMAX); x, y = (U[:, 0] + U[:, 2]) / 2, (U[:, 1] + U[:, 3]) / 2
         # with no zoom the page stays as it was drawn, unless there is room to centre it
         rx, ry = (SAFE[2] - SAFE[0]) / z, (SAFE[3] - SAFE[1]) / z; 
         r = int(1.8 / CAMDT); g = np.exp(-.5 * (np.arange(-r, r + 1) * CAMDT / .45) ** 2); g /= g.sum(); sm = lambda v: np.convolve(np.pad(v, r, "edge"), g, "valid"); lz = np.exp(sm(np.log(z))); out.append((a, np.stack([sm(x), sm(y), lz], 1), E_))
@@ -59,11 +59,15 @@ def say(k):
         if (k, a) not in _say:
             al = TL.readable([w for c in TL.order for w in c.words]); i0 = next((i for i, w in enumerate(al) if w[1] >= a - .1), len(al))
             while 0 < i0 < len(al) and al[i0 - 1][0][-1] not in ".?!" and al[i0 - 1][1] > a - 1.3: i0 -= 1          # from the start of the sentence
-            ws = [w for w in al[i0:] if w[1] < b - .55]; size = 118; rows = []; wd = 9e9; sp = tw(" ", size, "head"); q = 0; n = 0; S_ = [[]]
+            ws = [w for w in al[i0:] if w[1] < b - .5]; size = 118; rows = []; wd = 9e9; sp = tw(" ", size, "head"); q = 0; n = 0; S_ = [[]]
             for w in ws:
                 S_[-1].append(w)
                 if w[0][-1] in ".?!": S_.append([])
-            if len(S_[-1]) < 3 and len(S_) > 1: S_.pop()          # no loose words from a sentence that the drawing takes over
+            if S_[-1]:          # a sentence that the drawing takes over: up to its last comma, or not at all
+                j = max((i for i, w in enumerate(S_[-1]) if w[0][-1] == ","), default=-1)
+                if j >= 1: S_[-1] = S_[-1][:j] + [(S_[-1][j][0][:-1], *S_[-1][j][1:])]
+                else: S_.pop()
+            if os.environ.get("FILM_SAY"): print(f"{a:.1f}-{b:.1f}", " ".join(w[0] for x in S_ for w in x))
             for q, sn in enumerate(x for x in S_ if x):
                 wd = 9e9
                 for w in sn:
@@ -71,7 +75,7 @@ def say(k):
                     if wd + x > 1480: rows.append([]); wd = 0
                     rows[-1].append((w[0], w[1], wd, q)); wd += x + sp
             _say[k, a] = rows if len(ws) > 1 else []
-        rows = _say[k, a]; o = 1 - io((G.t - b + .5) / .35); y = 575 + 40 - 70 * (len(rows) - 1)
+        rows = _say[k, a]; o = 1 - io((G.t - b + .32) / .32); y = 575 + 40 - 70 * (len(rows) - 1)
         for i, r in enumerate(rows):
             w = r[-1][2] + tw(r[-1][0], 118, "head")
             for s, t0, x, q in r:
@@ -112,7 +116,7 @@ def frame(c, t):
             if al <= 0: continue
             hop = 1 - .035 * math.sin(math.pi * p) if p < 1 else 1.0
             x, y, Z = cam(k, min(t, e))
-            with grp(x, y, 960 - x + dx, 575 - y + dy, Z * z * hop, a=al): SC[k][1]()
+            with grp(x, y, 960 - x + dx, 569 - y + dy, Z * z * hop, a=al): SC[k][1]()
             with grp(960, 540, dx, dy, hop, a=al): say(k)
     if ta <= t < tb: title(t); G.t = t
     if t >= TL.END - .4: endcard(t)
@@ -194,4 +198,9 @@ if __name__ == "__main__":
     elif cmd == "pieces": print(-(-int(TL.TOTAL * FPS) // (PIECE * FPS)))
     elif cmd == "piece": piece(int(sys.argv[2]), sys.argv[3])
     elif cmd == "check": check(*[float(x) for x in sys.argv[2:]])
+    elif cmd == "says":             # the words that fill empty pages, one line per moment
+        os.environ["FILM_SAY"] = "1"; s = skia.Surface(480, 270); G.c = s.getCanvas(); G.t = 1; cam(0, 1); G.c = s.getCanvas()
+        for k in range(len(SC)):
+            for a, b in CAM[k][2]:
+                for t in (a + .75, (a + b) / 2, b - .8): G.t = float(max(t, START[k] + .55)); say(k)
     elif cmd == "info": print(round(TL.TOTAL, 1), "s", {k: round(PSTART[k]) for k in PARTS}, "recorded", sum(c.real for c in TL.order), "of", len(TL.order), "scenes", len(SC))

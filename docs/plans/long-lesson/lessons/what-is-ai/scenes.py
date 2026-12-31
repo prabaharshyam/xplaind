@@ -191,6 +191,7 @@ def circles(ps, lab=True, z=1.0, cx=960, cy=560):
             rr = r * back(p); G.c.drawCircle(x, y, rr, fill(fl, min(1, p * 1.5))); G.c.drawCircle(x, y, rr, stroke(st, 5)); 
             if lab: sz = 60 if r > 400 else 44 if r > 300 else 40 if r > 200 else 30; txt(n, x, y - r + (74 if r > 200 else 58 if 0 else 118 if r < 200 else 74), sz, st, "head" if r > 200 else "semi", "c", clamp(p * 2 - 1), 8)
 def s_circle1():
+    soon(530, 130, 860, 860, "d04", "d04:draw the first+0.1", 430)
     circles([P("d04:draw the first", .9), P("d06", .9)]); 
     for i, s in enumerate(("a job we thought", "needed a person's", "judgement")): txt(s, 1420, 380 + 58 * i, 44, INK if i == 2 else SOFT, "semi" if i == 2 else "sans", a=P(at("d04:any software") + .35 * i))
     a = P("d05:a chess program"); chip("chess, 1990s", 960, 246 + 0, 36, "w", 0); disc("crown", 700, 420, 52, a, "d"); txt("a chess program", 130, 380, 46, INK, "semi", a=a); txt("rules people wrote", 130, 440, 42, SOFT, a=P("d05:followed rules")); txt("learnt nothing", 130, 496, 42, SOFT, a=P("d05:learnt nothing")); hand("still AI", 130, 570, 64, TEAL, a=P("d05:still", .6)); arrow(430, 400, 635, 415, a, SOFT, 4, -.1)
@@ -240,7 +241,7 @@ def s_worker():
         rich([("−1 × 1", INK, "semi"), ("  three times", SOFT, "sans")], 1190, 356, 44, a=P("e05:left side") * f); txt("−3", 1760, 356, 56, INK, "bold", "r", P("e05:minus one") * f); rich([("+1 × 9", INK, "semi"), ("  three times", SOFT, "sans")], 1190, 446, 44, a=P("e05:right side") * f); txt("+27", 1760, 446, 56, INK, "bold", "r", P("e05:plus nine") * f)
         line(1190, 486, 1770, 486, P("e05:twenty seven"), INK, 4, fade=f); txt("24", 1480, 640, 150, RED, "head", "c", P("e05:is twenty four") * f); spark(1480, 590, "e05:is twenty four", 150) if f > .5 else None
         txt("her cheek", 307, 720, 48, TEAL, "semi", "c", ch); txt("the side of her face", 307, 720, 44, SOFT, "semi", "c", P("e04") * f)
-        z = P("e07"); txt("?", 1480, 560, 190, RED, "head", "c", V("e06:what does", "e07")); txt("−24  +  24", 1480, 380, 64, INK, "semi", "c", P("e07:minus twenty")); txt("0", 1480, 640, 200, TEAL, "head", "c", z); guess("e06", 1480, 860)
+        z = P("e07"); txt("?", 1480, 560, 190, RED, "head", "c", V("e06:what does", "e07-0.35")); txt("−24  +  24", 1480, 380, 64, INK, "semi", "c", P("e07:minus twenty")); txt("0", 1480, 640, 200, TEAL, "head", "c", z); guess("e06", 1480, 860)
     if out > 0:
         with grp(dx=2600 * (1 - out)):
             S_ = 620; sc = clamp((G.t - at("e07:so this worker") - .5) / 4.2); pix(g, 180, 230, S_); G.c.drawRect(rect(180, 230, S_, S_), stroke(INK, 5)); pix(e, 1120, 230, S_, 1, sc, 0xFFFFFFFF, 0xFFB36B05); G.c.drawRect(rect(1120, 230, S_, S_), stroke(INK, 5)); arrow(830, 540, 1090, 540, out, DEEP, 7)
@@ -249,7 +250,7 @@ def s_worker():
 def s_layers():
     X = [330, 700, 1070, 1440]; nn = [6, 5, 4, 1]; cue = ["e08:many of them", "e08:first row", "e08:the next one", "e08:the later ones"]; tr = V("e09", "e10")
     P_ = [[(X[l], 545 + (i - (n - 1) / 2) * 108) for i in range(n)] for l, n in enumerate(nn)]
-    for l in range(1, 4): [soon(x - 40, y - 40, 80, 80, at("e08") + 1.4 + .2 * l + .04 * i, at(cue[l]) + .1, 40) for i, (x, y) in enumerate(P_[l])]
+    for l in range(1, 4): [soon(x - 40, y - 40, 80, 80, at("e08") + .1 + .12 * l + .04 * i, at(cue[l]) + .1, 40) for i, (x, y) in enumerate(P_[l])]
     for l in range(3):
         a = P(at(cue[l + 1]) - .3, .8)
         for i, p in enumerate(P_[l]):
@@ -362,7 +363,7 @@ def s_sort():
     home = [(250, 250), (250, 420), (250, 590), (250, 760), (250, 930)]; tgt = [(945, 640), (1040, 700), (1515, 640), (1230, 782), (600, 930)]; cue = ["i02:inbox learnt", "i03:goes one circle", "i05", "i06:goes right into", "i07:stays outside"]; nm = ["mail", "scan-face", "shield", "message-square-text", "table"]; tone = ["t", "a", "t", "i", "d"]
     for i in range(5):
         p = P(cue[i], .9, io); x0, y0 = home[i]; x1, y1 = tgt[i]; x, y = lerp(x0, x1, p), lerp(y0, y1, p) - 120 * math.sin(math.pi * p); act = V(["i02", "i03", "i04", "i06", "i07"][i], cue[i]) if G.t > at("i02") else 0; w = wob(i, 3)
-        disc(nm[i], x + w[0], y + w[1], (62 + 10 * act) * lerp(1, .68 if i < 4 else .9, p), P(at("i01:five things") + .1 * i), tone[i] if p > .5 else "w"); txt(NAMES[i], x0 + 92, y0 + 14, 42, INK, "semi", a=P(at("i01:five things") + .1 * i) * (1 - p)); spark(x1, y1, at(cue[i]) + .75, 80)
+        disc(nm[i], x + w[0], y + w[1], (62 + 10 * act) * lerp(1, .68 if i < 4 else .9, p), P(at("i01:five things") + .1 * i), tone[i] if p > .5 else "w"); txt(NAMES[i], x0 + 92, y0 + 14, 42, INK, "semi", a=P(at("i01:five things") + .1 * i) * (1 - clamp(p * 6))); spark(x1, y1, at(cue[i]) + .75, 80)
     txt("just software", 520, 944, 42, SOFT, "semi", "r", P("i07:just software")); guess("i04", 420, 420, "which circle?"); hand("it made something up", 130, 560, 60, RED, a=V("i06:made something", "i07", .7)); hand("got both?", 130, 480, 90, TEAL, a=P("i08:got both", .6)); spark(270, 450, "i08:well done", 190)
 def s_quiz(): quiz([("j02", 1, ["The bank stops a payment that was fine.", "Did it hallucinate?"], "j03", "No", [("j03:it didn't make", "It didn't make anything up."), ("j03:it answered yes", "It said yes or no, and got it wrong: a false alarm.")], False), ("j04", 2, ["Is every language model machine learning?", "Is all machine learning a language model?"], "j05", "Yes, then no", [("j05:the small circle", "The small circle is inside the big one."), ("j05:never", "Never the other way round.")], True)])
 def s_interview():
