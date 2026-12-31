@@ -62,7 +62,7 @@ def s_newcol():
     person("new", 420, 480, 380, P("b06:new colleague"), "glad" if G.t < at("b07") else "oh", .4); chip("first day", 420, 740, 48, "y", P("b06:first morning"), hard=GOLD)
     for i, (n, s, c) in enumerate((("book-open", "has read almost everything", "b06:read almost"),)): disc(n, 800, 330, 70, P(c), "t"); txt(s, 900, 348, 56, INK, "semi", a=P(c))
     for i, (n, s, c) in enumerate((("building-2", "your company", "b06:your company"), ("users", "your customers", "b06:your customers"), ("package", "your products", "b06:your products"))): x = 860 + 340 * i; p = P(c); disc(n, x, 560, 78, p, "d"); txt(s, x, 700, 42, SOFT, "semi", "c", p); cross(x, 560, 40, P(at(c) + .3, .4), 10)
-    hand("so it can only guess", 800, 860, 80, RED, a=P("b07:only guess", .9)); 
+    hand("so it can only guess", 800, 860, 80, RED, a=V("b07:only guess", "b08:the mesh kit", .9)); hand("“buy a mesh kit”: right, for someone else", 800, 860, 70, RED, a=P("b08:it's good advice", 1.2)); 
     a = P("b07:average of everything"); b = P("b08")
     chip("the average of everything", 1400, 850, 0.1, "d", 0)
     if b > 0: chip("mistake 1: a hole you left open", 1230, 960, 50, "r", P("b08:mistake number one"), hard=0xFFE3A79C)
@@ -242,5 +242,5 @@ def s_end():
         head("ask three times", 130, 240, 80, cue="m01"); [soon(130 + 560 * i, 300, 520, 420, at("m01") + .4 + .15 * i, c_) for i, c_ in enumerate(("m01:one line+0.2", "m01:then a full+0.2", "m01:then the brief+0.2"))]
         for i, (s, c, t) in enumerate((("one line", "m01:one line", "d"), ("a full brief", "m01:then a full", "a"), ("brief + your source", "m01:then the brief", "t"))): x = 130 + 560 * i; o = wob(i, 4); answer(i, x + o[0], 300 + o[1], 520, 420, P(c, .6), s, t, None); ic("search", x + 420 + o[0], 600 + o[1], 100, P(at("m02:pick one fact") + .2 * i), RED); mark(x + 60 + o[0], 760 + o[1], i > 0, 0)
         hand("one fact in each", 960, 850, 76, RED, "c", P("m02:pick one fact", .8)); hand("you'll never read them the same way again", 960, 960, 66, DEEP, "c", P("m03:you'll never", 1.2))
-    if e < 1: router(960, 520, 1.7, P("m04")); head("Leave it on. It's fine.", 960, 860, 110, TEAL, "c", "m04:leave it")
+    if e < 1: router(960, 575, 1.35, P("m04")); head("Leave it on. It's fine.", 960, 860, 110, TEAL, "c", "m04:leave it")
 SCENES = [("a01", s_open, "r"), ("b01", s_oneline, "r"), ("b06", s_newcol, "d"), ("c01", s_brief, "r"), ("d01", s_full, "d"), ("e01", s_exam, "r"), ("e05", s_guide, "d"), ("f01", s_why, "r"), ("f04", s_layers, "u"), ("g01", s_check, "r"), ("h01", s_buttons, "d"), ("i01", s_table, "r"), ("j01", s_private, "u"), ("k01", s_quiz, "r"), ("l01", s_interview, "d"), ("m01", s_end, "r")]
