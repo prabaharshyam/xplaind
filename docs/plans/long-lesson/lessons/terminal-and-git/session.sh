@@ -1,6 +1,6 @@
 #!/bin/bash
-# The real terminal session behind the Git video. The key is made up. Usage: session.sh  (works in /tmp/lucas)
-rm -rf /tmp/lucas; mkdir -p /tmp/lucas/python-practice /tmp/lucas/photos-2026 && cd /tmp/lucas/python-practice; export HOME=/tmp/lucas GIT_AUTHOR_DATE="2026-12-01T10:00:00Z" GIT_COMMITTER_DATE="2026-12-01T10:00:00Z"
+# The real terminal session behind the Git video. The key is made up. Usage: session.sh  (works in /home/lucas)
+rm -rf /home/lucas; mkdir -p /home/lucas/python-practice /home/lucas/photos-2026 && cd /home/lucas/python-practice; export HOME=/home/lucas GIT_AUTHOR_DATE="2026-12-01T10:00:00Z" GIT_COMMITTER_DATE="2026-12-01T10:00:00Z"
 git config --global user.name "Lucas Ferreira"; git config --global user.email "lucas@example.com"; git config --global init.defaultBranch main
 r(){ echo "\$ $*"; eval "$*" 2>&1; echo; }
 mkdir -p .venv __pycache__; touch .venv/x __pycache__/x.pyc; echo 'WEATHER_API_KEY=made-up-key-7f3a' > .env
@@ -11,4 +11,4 @@ r git add .gitignore expenses.py; r git status; r "git commit -m 'Add expense to
 echo 'print("expenses", 0)' > expenses.py; git add expenses.py; r "git commit -m 'Handle empty amounts'"; git add marks.py; r "git commit -m 'Add marks calculator'"; git add weather.py; r "git commit -m 'Add weather fetcher'"; echo '# Python practice' > README.md; git add README.md; r "git commit -m 'Add README with examples'"; r git log --oneline
 echo 'print(totals["food"])' >> expenses.py; r git diff; r git restore expenses.py; r git status --short; r git status
 echo "=== the version where it went wrong"; rm -rf .git .gitignore README.md .venv __pycache__; git init -q; r git add .; r git status --short; r "git commit -m 'First version'"; rm .env; git add .; r "git commit -m 'Remove key'"; r ls -a; r git log --oneline; F=$(git log --format=%h | tail -1); r git show $F:.env
-echo 'WEATHER_API_KEY=made-up-key-new' > .env; git add .env; git commit -qm x; echo .env > .gitignore; r git status --short; r git rm --cached .env; cd /tmp/lucas/photos-2026; r git status
+echo 'WEATHER_API_KEY=made-up-key-new' > .env; git add .env; git commit -qm x; echo .env > .gitignore; r git status --short; r git rm --cached .env; cd /home/lucas/photos-2026; r git status
