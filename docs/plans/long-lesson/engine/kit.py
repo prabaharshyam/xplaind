@@ -109,11 +109,11 @@ def rich(parts, x, y, size=40, al="l", a=1.0, rise=14):
     ws = [tw(p[0], size, p[2]) for p in parts]; X = x if al == "l" else x - sum(ws) / 2 if al == "c" else x - sum(ws); xs = []
     for p, w in zip(parts, ws): txt(p[0], X, y, size, p[1], p[2], a=a, rise=rise); xs.append((X, w)); X += w
     return xs
-def typed(s, x, y, size=40, color=INK, f="mono", cue=0, cps=26, caret=True, a=1.0, hold=1.2):
+def typed(s, x, y, size=40, color=INK, f="mono", cue=0, cps=26, caret=True, a=1.0, hold=1.2, lead=.4):
     """Text typed letter by letter, with a caret."""
     n = int(clamp((G.t - at(cue)) * cps, 0, len(s))); w = font(f, size).measureText(s[:n])
     if n: G.c.drawString(s[:n], x, y, font(f, size), fill(color, a)); log("t", x, y - size * .72, w, size * .9, a, s[:n])
-    if caret and at(cue) - .4 < G.t < at(cue) + len(s) / cps + hold and (n < len(s) or int(G.t * 1.9) % 2 == 0): G.c.drawRect(rect(x + w + 3, y - size * .78, max(3, size * .09), size), fill(color, a))
+    if caret and at(cue) - lead < G.t < at(cue) + len(s) / cps + hold and (n < len(s) or int(G.t * 1.9) % 2 == 0): G.c.drawRect(rect(x + w + 3, y - size * .78, max(3, size * .09), size), fill(color, a))
     return w
 def lines(ls, x, y, size=40, lh=1.35, **k):
     for i, l in enumerate(ls): txt(l, x, y + i * size * lh, size, **k)

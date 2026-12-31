@@ -46,8 +46,8 @@ def s_open():
 def chatbox(x, y, w, h, a, name="assistant"): window(x, y, w, h, name, a)
 def s_oneline():
     person("sam", 270, 330, 230, P("b01"), "calm" if G.t < at("b04") else "sad", .5, talk=False); bubble(420, 230, 640, 130, "w", V("b01:his boss" if 0 else "b01:sam's boss", "b03", .5)); txt("Why is my Wi-Fi slow?", 470, 312, 50, INK, "semi", a=V("b01:why is my", "b03"))
-    m = V("b01", "b03"); person("desk", 270, 720, 200, m, "calm", .3); bubble(420, 620, 620, 130, "i", m); txt("A short help article, please", 466, 702, 44, INDIGO, "semi", a=m); txt("Sam's boss", 420, 830, 40, SOFT, "semi", a=m)
-    chatbox(1130, 190, 660, 780, P("b01:opens a chat")); bubble(1180, 300, 560, 110, "t", P("b02"), "r"); typed("Write an article about", 1216, 348, 38, DEEP, "semi", "b02:write", 20, hold=0); typed("slow Wi-Fi.", 1216, 392, 38, DEEP, "semi", at("b02:write") + 1.15, 20, hold=.4)
+    m = V("b01", "b03"); person("desk", 270, 720, 200, m, "calm", .3); bubble(420, 620, 660, 130, "i", m); txt("A short help article, please", 466, 702, 44, INDIGO, "semi", a=m); txt("Sam's boss", 420, 830, 40, SOFT, "semi", a=m)
+    chatbox(1130, 190, 660, 780, P("b01:opens a chat")); bubble(1180, 300, 560, 110, "t", P("b02"), "r"); typed("Write an article about", 1216, 348, 38, DEEP, "semi", "b02:write", 20, hold=0); typed("slow Wi-Fi.", 1216, 392, 38, DEEP, "semi", at("b02:write") + 1.15, 20, hold=.4, lead=0)
     dots = V("b02<", "b03:six hundred"); [G.c.drawCircle(1220 + 34 * i, 490 + 8 * math.sin(G.t * 7 - i), 9, fill(SOFT, dots)) for i in range(3)]
     n = clamp((G.t - at("b03:six hundred") + .2) * 6, 0, 24)
     with clip(1134, 440, 652, 520):
@@ -73,7 +73,7 @@ def s_brief():
         for i, (n, q, c, ls) in enumerate(SL):
             x, y = 130 + 840 * (i % 2), 290 + 275 * (i // 2); ghost(x, y, 810, 245, P(at("c01:four things") + .12 * i) * (1 - P(at(c) + .2, .3)), 22); a = P(c, .6); act = V(c, SL[i + 1][2] if i < 3 else "c06"); card(x, y, 810, 245, "w", a, 22, hard=mix(HAIR, TEAL, act)); disc(q, x + 80, y + 76, 46, a, "t"); txt(n, x + 146, y + 92, 42, TEAL, "semi", a=a); num(str(i + 1), x + 758, y + 56, "g", a, 60, 60, 34, r=30)
             for j, l in enumerate(ls): txt(l, x + 40, y + 168 + 50 * j, 40, INK, "sans", a=P(at(c) + .7 + .7 * j))
-        o = 1 - f; head("a prompt", 1790, 236, 72, AMBER, "r", "c06:called a prompt", a=o); hand("= a good handover", 960, 930, 70, DEEP, "c", P("c06:good handover", .8), o)
+        o = 1 - f; head("a prompt", 1790, 236, 72, AMBER, "r", "c06:called a prompt", a=o); hand("= a good handover", 960, 930, 70, DEEP, "c", P("c06:good handover", .8), 1 - P("c07-0.35", .35))
         if f > 0: card(130, 862, 1660, 124, "y", f, 22, hard=GOLD); typed("Before you start, ask me any questions you need answered.", 180, 940, 50, INK, "semi", "c07:before you start", 26); 
         h = P("c08:now it asks"); 
         if h > 0: ic("circle-help", 1700, 924, 74, h, RED)
@@ -90,9 +90,9 @@ def s_full():
     card(130, 180, 900, 810, "w", P("d01"), 22, hard=AMBER); txt("Why is my Wi-Fi slow?", 190, 280, 58, INK, "head", a=P("d01"))
     for i, s in enumerate(STEPS):
         a = P(at("d01:numbered") + .25 * i - .8); y = 380 + 118 * i; bad = i == 3; h = P("d02:restart your") if bad else 0
-        if bad: marker(256, y - 38, 660, 98, h, 0xFFF6B9AE)
+        if bad: marker(256, y - 34, 700, 106, h, 0xFFF6B9AE)
         num(str(i + 1), 210, y, "a", a, 62, 62, 34, r=31); txt(s, 264, y + 14, 42, mix(INK, RED, h), "semi", a=a)
-        if bad: txt("to keep it fast.", 264, y + 58, 42, RED, "semi", a=1 * P(at("d01:numbered") + .25 * i - .8))
+        if bad: txt("to keep it fast.", 264, y + 58, 42, mix(INK, RED, h), "semi", a=1 * P(at("d01:numbered") + .25 * i - .8))
     for i, (s, c) in enumerate((("the right length", "d01:right length"), ("the right tone", "d01:right tone"), ("numbered steps", "d01:numbered"))): v = V(c, "d03"); tick(1160, 300 + 110 * i, 26, v, TEAL, 9); txt(s, 1220, 318 + 110 * i, 58, INK, "semi", a=v)
     person("sam", 1580, 850, 250, P("d02"), "glad" if G.t < at("d02:there it is") else "oh", -.5); hand("so where does this come from?", 1110, 420, 66, RED, a=V("d03:so where", "d04", .9)); arrow(1100, 440, 960, 690, V("d03:where does", "d04"), RED, 6, .15); guess("d03", 1400, 560)
     r = P("d04", .5) * (1 - P("d05", .4))
@@ -119,7 +119,7 @@ def s_guide():
     op = P("e08", .8, io); x0 = 130; card(x0, 180, 980, 700, "w", P("e05", .5), 22, hard=TEAL); txt("Why is my Wi-Fi slow?", x0 + 60, 276, 56, INK, "head", a=P("e05"))
     for i, (s, n) in enumerate(S3):
         y = 370 + 100 * i; a = P(at("e05:the steps now") + .22 * i); bad = i == 3; h = P("e06:the five gigahertz") if bad else 0
-        if h: marker(x0 + 118, y - 36, 690, 72, h, 0xFFFFE566 if G.t < at("e08:the opposite") else 0xFFF6B9AE)
+        if h: marker(x0 + 118, y - 36, 712, 72, h, 0xFFFFE566 if G.t < at("e08:the opposite") else 0xFFF6B9AE)
         num(str(i + 1), x0 + 84, y, "t", a, 58, 58, 32, r=29); txt(s, x0 + 132, y + 14, 36, INK, "semi", a=a); q = P(at("e05:small number") + .12 * i); chip("§ " + n, x0 + 912, y, 32, "a", q, f="semi")
     v = V("e05:restart is gone", "e06"); txt("once a week", 1190, 330, 60, SOFT, "semi", a=v); line(1180, 312, 1190 + tw("once a week", 60, "semi") + 10, 312, v, RED, 7); hand("gone", 1600, 330, 76, TEAL, a=v); w = V("e06:every line has", "e06:then there's"); mark(1450, 470, True, w, 70); txt("looks finished", 1450, 620, 60, INK, "semi", "c", w)
     hand("would you send it?", 1150, 420, 82, RED, a=V("e07:would you", "e08", .7)); guess("e07", 1420, 560)
@@ -182,6 +182,7 @@ def s_check():
 BT = [("new chat", "plus", "h02", "a clean table", "h02:a clean"), ("web search", "globe", "h03", "things that change", "h03:for anything"), ("attach a file", "paperclip", "h04", "your own document", "h04:your own"), ("voice", "mic", "h05", "your own language", "h05:in your own"), ("thinking mode", "brain", "h06", "plans and sums", "h06:good for plans")]
 def s_buttons():
     qz = P("h07", .8, io); pick = 1 if G.t < at("h09") else 2; an = "h08" if pick == 1 else "h10"
+    head("which button?", 960, 245, 84, INK, "c", "h01:which button", a=1 - P("h02-0.3", .35))
     for i, (n, q, c, l, c2) in enumerate(BT):
         x = 298 + 331 * i; y = lerp(500, 400, qz); a = P(c, .6); act = V(c, BT[i + 1][2] if i < 4 else "h07"); w = wob(i, 4); hit = P(an, .5) if (i == pick and G.t > at("h07")) else 0; dim = 1 - .55 * P(an) * (i != pick) if G.t > at("h07") else 1
         ghost(x - 150, y - 190, 300, 380, P(at("h01") + .1 * i) * (1 - P(at(c) + .2, .3)), 24)
@@ -197,7 +198,7 @@ def s_table():
         ck = V("i01", "i03:called the"); h_ = K(7.0, (at("i01") + .6, 9.0, 3.2), ("i01:and at eleven", 11.0, 1.4)); G.c.drawCircle(960, 340, 130 * back(ck), fill(WHITE, ck)); G.c.drawCircle(960, 340, 130 * back(ck), stroke(INK, 7, ck)); [G.c.drawLine(960 + 108 * math.sin(k * math.pi / 6), 340 - 108 * math.cos(k * math.pi / 6), 960 + 118 * math.sin(k * math.pi / 6), 340 - 118 * math.cos(k * math.pi / 6), stroke(SOFT, 5, ck)) for k in range(12)]; an = h_ * math.pi / 6; G.c.drawLine(960, 340, 960 + 64 * math.sin(an), 340 - 64 * math.cos(an), stroke(INK, 11, ck)); an = h_ * 2 * math.pi; G.c.drawLine(960, 340, 960 + 92 * math.sin(an), 340 - 92 * math.cos(an), stroke(TEAL, 7, ck))
         person("sam", 1290, 652, 190, V("i01", "i01:at eleven"), "glad", -.5); soon(450, 670, 260, 88, "i01+1.2", "i01:no brand names+0.1", 8)
         r = np.random.default_rng(2); fall = P("i03:fallen off", 1.0, lambda x: clamp(x) ** 2)
-        with grp(560, 700, dx=-230 * fall, dy=330 * fall, r=-50 * fall): 
+        with grp(560, 700, dx=-230 * fall, dy=225 * fall, r=-20 * fall): 
             sq = P("i01:no brand names"); card(450, 670, 260, 88, "y", sq, 8, hard=GOLD); txt("no brand names", 580, 726, 32, INK, "semi", "c", sq); txt("9:00", 580, 650, 30, SOFT, "semi", "c", sq * (1 - P("i02:every question")))
         for i in range(int(n)): x, y = 430 + r.random() * 830, 640 - 38 * (i // 2) + r.random() * 30; an = (r.random() - .5) * 16; p = clamp((n - i)); \
             grp_card(x, y - 260 * (1 - out3(p)), an, "question" if i % 2 == 0 else "answer", i, p)

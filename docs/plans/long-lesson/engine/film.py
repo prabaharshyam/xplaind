@@ -92,7 +92,7 @@ def title(t):
         for i, s in enumerate(L.TITLE): head(s, 960, y0 + 160 * i, 150, INK, "c", a + .25 + .22 * i)
         under(960 - 330, y0 + 160 * n - 100, 660, out3((t - a - .95) / .7), GOLD, 12); txt(L.SUB, 960, y0 + 160 * n + 0, 46, SOFT, "sans", "c", out3((t - a - 1.1) / .6))
 def endcard(t):
-    a = TL.END; logo(960 - 214, 400, 70, out3((t - a - .1) / .6)); txt("Learn it, practise it, talk about it.", 960, 590, 52, INK, "semi", "c", out3((t - a - .5) / .6)); 
+    a = TL.END - .4; logo(960 - 214, 400, 70, out3((t - a - .1) / .6)); txt("Learn it, practise it, talk about it.", 960, 590, 52, INK, "semi", "c", out3((t - a - .5) / .6)); 
     if L.NEXT: chip("Next:  " + L.NEXT, 960, 710, 42, "w", back((t - a - 1.0) / .6))
 def frame(c, t):
     G.c, G.t, G.alpha = c, t, 1.0; ta, tb = TL.TITLE_AT, TL.TITLE_AT + TL.TITLE; i = max(k for k in range(len(SC)) if START[k] <= t); p = io((t - START[i]) / TR) if i else 1.0
@@ -112,7 +112,7 @@ def frame(c, t):
             with grp(x, y, 960 - x + dx, 575 - y + dy, Z * z * hop, a=al): SC[k][1]()
             with grp(960, 540, dx, dy, hop, a=al): say(k)
     if ta <= t < tb: title(t); G.t = t
-    if t >= TL.END: endcard(t)
+    if t >= TL.END - .4: endcard(t)
     # what stays put: the thin contents line, the part's name, the address
     n = len(PARTS); cur = max((PSTART[q], q) for q in PARTS if PSTART[q] <= t)[1]; j = PARTS.index(cur); g = 7; w = (W - 260 - g * (n - 1)) / n; sh = 1 - clamp((t - ta) / .3) * (1 - clamp((t - tb + .2) / .3)) if t < TL.END else 1 - clamp((t - TL.END + .3) / .3); sh = min(sh, clamp((t - .1) / .5))
     if sh > 0:

@@ -19,3 +19,21 @@ It uses no Vercel build, no paid voice and no paid tool.
 
 ## Another lesson
 New each time: the story and script, the numbers and any small experiment, the voice, and one `part_` function per part in `lesson.py`. Reused: the helpers, timing, sound, captions and renderer. What makes a long lesson easy to follow: one example carried all the way through, one new thing on screen at a time, arithmetic done in full by hand, short sentences, questions with a real pause, and the formula only after every piece of it has been met.
+
+## The free lessons (engine 2, from 31 Dec 2026)
+The owner asked for a long video for each of the 71 free lessons (B1 to B3), five at a time, so that he can sample each batch. The scripts, drawings and voice of each lesson are in `lessons/<lesson id>/`; what they share is in `engine/`.
+
+- `lessons/<id>/script.txt`: the words, one line per thought (`id gap | words`). `python engine/script.py lessons/<id>` writes `script.json` for the voice. Part a is a cold open that shows the puzzle first; the title card comes after it. Then the ideas one by one, a two-question quiz, an interview answer and something to try.
+- `lessons/<id>/numbers.py` or `session.sh`: every number, program and terminal the video shows, run for real.
+- `lessons/<id>/voice/`: a recording per line with the time of every word, and `heard.txt`.
+- `lessons/<id>/scenes.py`: the drawings, one function per scene, with `SCENES` giving the first line of each and the side the camera comes from. Cues are words: `"b04:look at this"` is the moment those words are said, so a new voice re-times everything.
+- `engine/film.py`: one big notebook page and a camera that travels between scenes. Inside a scene the camera frames whatever is on the page: close when there is little, back as more arrives. If a page is empty while the voice talks, the words being said fill it. The address stays in the bottom right corner on every frame.
+- `engine/kit.py`, `common.py`, `icons.json`: people, cards, code, terminals, quiz, interview and 152 lucide icons (ISC licence).
+
+### Making one
+1. Python 3 with skia-python, numpy, scipy and soundfile, ffmpeg, and the fonts in `/tmp/fonts` (Geist, Geist Mono, Caveat, Cabinet Grotesk).
+2. Before the voice exists the timing is estimated, so drawings can be made first: `engine/walk.sh <id> /tmp/w 0 700 3` shows the film as sheets, `engine/try.sh <id> still b04:look /tmp/x.png` one moment.
+3. `engine/check.sh <id>` looks for words off the page, words on words, words cut by a panel, anything on the corner address, nearly empty pages and stretches longer than 5 seconds where nothing moves.
+4. `engine/make.sh <id> <folder>` renders 1920x1080 at 60 frames a second on four cores with captions beside it. Pieces that would look the same are not drawn again.
+
+It costs nothing: no Vercel build, no paid voice, no paid tool.
