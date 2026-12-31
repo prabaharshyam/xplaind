@@ -95,6 +95,30 @@ describe("the choice (AN-4)", () => {
     expect(visit("Europe/Berlin", AD)).toBe("none");
   });
 
+  it("tells everyone who agreed to the earlier words once more, and asks again in Europe", () => {
+    const KEY = "xp-meta-pixel";
+    const before = JSON.stringify({ on: true, seen: true, until: Date.now() + 86_400_000 }); // Saved before the words changed.
+
+    store = { [KEY]: before };
+    expect(visit("Asia/Kolkata", "")).toBe("notice"); // On any page, not only from an ad.
+    expect(pixelOn()).toBe(true);
+    allowPixel();
+    expect(visit("Asia/Kolkata", "")).toBe("none");
+    expect(visit("Asia/Kolkata", AD)).toBe("none");
+
+    store = { [KEY]: before };
+    expect(visit("Europe/Berlin", "")).toBe("ask");
+    expect(pixelOn()).toBe(false); // The old yes was not to this.
+    allowPixel();
+    expect(pixelOn()).toBe(true);
+    expect(visit("Europe/Berlin", "")).toBe("none");
+
+    store = { [KEY]: JSON.stringify({ on: true, seen: true, until: Date.now() - 1 }) };
+    expect(visit("Asia/Kolkata", "")).toBe("none"); // Its 7 days are over.
+    store = { [KEY]: JSON.stringify({ on: false }) };
+    expect(visit("Asia/Kolkata", AD)).toBe("none"); // A no stays a no.
+  });
+
   it("obeys the browser's own privacy signal, and ends 7 days after the ad", () => {
     expect(visit("Asia/Kolkata", AD, true)).toBe("none");
     expect(store).toEqual({});
