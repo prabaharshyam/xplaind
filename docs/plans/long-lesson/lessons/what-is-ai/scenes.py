@@ -342,12 +342,12 @@ def s_policy():
 def s_school():
     b = V("h02", "h03"); 
     if G.t < at("h03") + .4:
-        w = 1 - P("h03", .35); person("asha", 250, 330, 170, P("h02") * w, "calm", .4); bubble(370, 260, 700, 130, "t", P("h02") * w); txt("Write me a leave policy", 420, 344, 50, DEEP, "semi", a=P("h02") * w); ic("brain", 1660, 330, 150, P("h02:raw model") * w, INDIGO); txt("a raw model", 1660, 460, 42, INDIGO, "semi", "c", P("h02:raw model") * w)
+        w = 1 - P("h03-0.4", .35); person("asha", 250, 330, 170, P("h02") * w, "calm", .4); bubble(370, 260, 700, 130, "t", P("h02") * w); txt("Write me a leave policy", 420, 344, 50, DEEP, "semi", a=P("h02") * w); ic("brain", 1660, 330, 150, P("h02:raw model") * w, INDIGO); txt("a raw model", 1660, 460, 42, INDIGO, "semi", "c", P("h02:raw model") * w)
         for i, s in enumerate(("Can I take leave in my first month?", "Who approves leave at your company?", "Does anyone have a template?")): y = 500 + 140 * i; p = P(at("h02:more questions") + .45 * i) * w; bubble(690, y, 950, 104, "i", p, "r"); txt(s, 735, y + 68, 44, INDIGO, "semi", a=p)
         hand("like a forum page", 420, 650, 60, RED, "c", P("h02:like a page", .8), w); v = V("h01:only finishes", "h02"); v2 = V("h01:answers questions", "h02")
         for x, n, t, l1, l2, q in ((560, "brain", "i", "our little model", "finishes sentences", v), (1360, "bot", "g", "yours", "answers questions", v2)): disc(n, x, 520, 130, q, t); txt(l1, x, 740, 46, SOFT, "sans", "c", q); txt(l2, x, 806, 60, INK, "semi", "c", q)
         hand("how come?", 960, 540, 80, RED, "c", V("h01:how come", "h02", .6))
-    a = P("h03"); ps = [(300, "brain", "i", "h03", "finishes text"), (760, "message-square-text", "t", "h03:good conversations", "good examples"), (1220, "thumbs-up", "y", "h04", "people choose"), (1640, "bot", "g", "h05", "an assistant")]
+    a = P("h03"); ps = [(300, "brain", "i", "h03+0.05", "finishes text"), (760, "message-square-text", "t", "h03:good conversations", "good examples"), (1220, "thumbs-up", "y", "h04", "people choose"), (1640, "bot", "g", "h05", "an assistant")]
     if a > 0:
         for i, (x, n, tone, c, l) in enumerate(ps):
             if i: flow(curve(ps[i - 1][0] + 110, 330, x - 110, 330), P(c), TEAL)
