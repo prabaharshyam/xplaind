@@ -248,7 +248,7 @@ def s_worker():
             if sc < 1: r, k = int(sc * 36), int((sc * 36 % 1) * 33); G.c.drawRect(rect(180 + k * S_ / 36, 230 + min(r, 33) * S_ / 36, S_ / 12, S_ / 12), stroke(RED, 6)); G.c.drawRect(rect(1120 + k * S_ / 36, 230 + min(r, 33) * S_ / 36, S_ / 12, S_ / 12), stroke(RED, 6))
             txt("the picture", 490, 915, 44, SOFT, "semi", "c"); txt("what the worker sees", 1430, 915, 44, AMBER, "semi", "c", 1); hand("edges!", 1430, 990, 70, RED, "c", P("e07:how to see an edge", .6))
 def s_layers():
-    X = [330, 700, 1070, 1440]; nn = [6, 5, 4, 1]; cue = ["e08:many of them", "e08:first row", "e08:the next one", "e08:the later ones"]; tr = V("e09", "e10")
+    X = [330, 700, 1070, 1440]; nn = [6, 5, 4, 1]; cue = [at("e08") - .1, "e08:first row", "e08:the next one", "e08:the later ones"]; tr = V("e09", "e10")
     P_ = [[(X[l], 545 + (i - (n - 1) / 2) * 108) for i in range(n)] for l, n in enumerate(nn)]
     for l in range(1, 4): [soon(x - 40, y - 40, 80, 80, at("e08") + .1 + .12 * l + .04 * i, at(cue[l]) + .1, 40) for i, (x, y) in enumerate(P_[l])]
     for l in range(3):
