@@ -1769,3 +1769,12 @@ The owner removed "See your roles and first month without signing up." It read a
 - **30 days** is the promise on the privacy page (Meta allows up to 180), so the audience in Ads Manager must be set to 30 days or fewer.
 - **Turning off does not empty Meta's list.** Our site stops sending at once, but Meta keeps a visitor in the audience until the period ends. The privacy page says so.
 - **Unchanged:** who the Pixel loads for, the 7 days, and Meta's 90-day cookies. So only people who came from a paid Meta ad can be shown ads again.
+
+## Long video lessons for the free lessons (VID-4, 31 December 2026)
+
+- **Why a second kind of video:** the owner wants one lesson taught in full, at the depth of the best long explainers. The 3 to 4 minute explainers stay as they are.
+- **A renderer of our own instead of Remotion.** Python and Skia draw straight into ffmpeg, four pieces at once: about 10 minutes for a 12-minute film at 60 frames a second, on a free machine, with nothing sent to Vercel.
+- **Words are the clock.** Every drawing waits for a spoken phrase, not for a time, so a new voice re-times the film by itself and a changed word stops the render.
+- **The camera frames what is on the page.** An early version left a small drawing on a large empty page while the voice went on. Now it comes close, and where a page has nothing yet, the words being said fill it. `check.sh` lists empty and still stretches.
+- **Encoding:** x264 veryfast at crf 19 took half the time of medium at crf 21 for the same size and nearly the same picture (SSIM 0.996 against 0.998 on six seconds, both at crf 21).
+- **The puzzle first, the title second.** Completion is the owner's first goal, so each film opens with a question that is only answered near the end.
