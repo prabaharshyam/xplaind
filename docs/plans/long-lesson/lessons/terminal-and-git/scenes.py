@@ -93,6 +93,7 @@ def s_lost():
             for i, kk in enumerate("cdph"): keycap(kk, 520 + 150 * i, 620, P(at("b08:type two") - .5 + .08 * i), pulse(at("b08:type two") + [0, .17, .5, .67][i], .3))
             keycap("Tab", 1260, 620, P(at("b08:type two") - .1), pulse(tb, .5) or (.2 if 0 else 0), 280, 110, 56); spark(1260, 620, tb + .1, 170); hand("the computer writes the rest", 960, 850, 88, TEAL, "c", P("b08:the computer writes", 1.0))
     if G.t > at("b09") - .1:
+        [num(str(i + 1), 395 + 565 * i, 510, "g", V(at("b09") + .05 + .12 * i, c), 150, 150, 92, r=75) for i, c in enumerate(("b09:where am i", "b09:what's here", "b09:and take me"))]
         for i, (q, s, l, c) in enumerate((("Where am I?", "pwd", "map-pin", "b09:where am i"), ("What's here?", "ls", "eye", "b09:what's here"), ("Take me there.", "cd", "door-open", "b09:and take me"))): x = 130 + 565 * i; p = P(c); o = wob(i, 5); ghost(x, 270, 530, 480, P("b09") * (1 - P(c, .3)), 26); card(x + o[0], 270 + o[1], 530, 480, "w", p, 26, hard=[GOLD, TEAL, INDIGO][i]); disc(l, x + 265 + o[0], 390 + o[1], 72, p, "yti"[i]); txt(q, x + 265 + o[0], 540 + o[1], 54, INK, "semi", "c", p); chip(s, x + 265 + o[0], 650 + o[1], 64, "n", p, f="monob", w=240)
         hand("that's most of what you need", 960, 880, 80, DEEP, "c", P("b09:that's most", .9))
 
@@ -219,6 +220,7 @@ def s_diff():
         if rst > 0 and u < 1: chip('print(totals["food"])', 530 + 60 * u, 690 + 300 * u * u, 42, "r", rst * (1 - u * u), f="monob"); 
         txt("never in a photo", 530, 830, 50, RED, "semi", "c", V("g04:was never", None) * (1 - .0)); hand("gone for good", 530, 940, 92, RED, "c", P("g04:gone for good", .7)); disc("triangle-alert", 1395, 860, 66, V("g04", None), "r"); txt("careful with this one", 1395, 980, 46, INK, "semi", "c", P("g04:be careful"))
     if e < 1:
+        photo(535, 560, 1.5, V("g05", "g05:what's in"), PY[:2], "in the album", -3); fil("expenses.py", 1385, 490, V(at("g05") + .25, "g05:what's in"), 480, h=110, size=48); txt("?", 1385, 760, 200, RED, "head", "c", V(at("g05") + .5, "g05:what's in")); head("the whole deal", 960, 200, 80, INK, "c", at("g05") + .1, a=V("g05", "g05:what's in"))
         for i, (s, l, k, c, n) in enumerate((("In a photo:", "safe", True, "g05:what's in", "shield-check"), ("Not in a photo:", "not safe", False, "g05:what isn't", "zap"))):
             x = 130 + 850 * i; p = P(c); o = wob(i, 5); ghost(x, 230, 810, 640, P("g05") * (1 - P(c, .3)), 30); card(x + o[0], 230 + o[1], 810, 640, "w", p, 30, hard=TEAL if k else RED); txt(s, x + 405, 350 + o[1], 64, INK, "semi", "c", p); head(l, x + 405, 790 + o[1], 120, TEAL if k else RED, "c", c + "+0.4")
             if k: photo(x + 405 + o[0], 530 + o[1], .85, p, PY[:2], "", -2)
