@@ -189,7 +189,7 @@ def circles(ps, lab=True, z=1.0, cx=960, cy=560):
         for (x, y, r, n, st, fl), p in zip(CIRC, ps):
             if p <= 0: continue
             rr = r * back(p); G.c.drawCircle(x, y, rr, fill(fl, min(1, p * 1.5))); G.c.drawCircle(x, y, rr, stroke(st, 5)); 
-            if lab: sz = 60 if r > 400 else 44 if r > 300 else 40 if r > 200 else 34; txt(n, x, y - r + (74 if r > 200 else 58 if 0 else 112 if r < 200 else 74), sz, st, "head" if r > 200 else "semi", "c", clamp(p * 2 - 1), 8)
+            if lab: sz = 60 if r > 400 else 44 if r > 300 else 40 if r > 200 else 30; txt(n, x, y - r + (74 if r > 200 else 58 if 0 else 118 if r < 200 else 74), sz, st, "head" if r > 200 else "semi", "c", clamp(p * 2 - 1), 8)
 def s_circle1():
     circles([P("d04:draw the first", .9), P("d06", .9)]); 
     for i, s in enumerate(("a job we thought", "needed a person's", "judgement")): txt(s, 1420, 380 + 58 * i, 44, INK if i == 2 else SOFT, "semi" if i == 2 else "sans", a=P(at("d04:any software") + .35 * i))

@@ -285,7 +285,7 @@ def s_lock():
             hand("the old one opens nothing now", 620, 930, 80, RED, "c", P("i08:the old one opens", 1.0))
         if s < 1:
             a = 1 - s; window(130, 220, 700, 330, ".gitignore", P("i09"), dark=True); codeline(".env", 190, 380, 60, P("i09:on the ignore")); term(130, 600, 1000, 290, [("i09:tells git to stop", "git rm --cached .env", "$"), (at("i09:tells git to stop") + 1.1, "rm '.env'", "o")], "terminal: the real one", P("i09:tells git"), 48, 1.6)
-            txt("1", 60, 400, .1); hand("add it to the list", 900, 390, 76, TEAL, a=P("i09:on the ignore", .8)); hand("stop following it", 1190, 760, 76, TEAL, a=P("i09:stop following", .8)); card(900, 440, 890, 110, "y", P("i09:because the list"), 18, hard=GOLD); txt("The list only works for files Git doesn't know yet.", 1345, 507, 35, INK, "semi", "c", P("i09:because the list"))
+            hand("add it to the list", 900, 390, 76, TEAL, a=P("i09:on the ignore", .8)); hand("stop following it", 1190, 760, 76, TEAL, a=P("i09:stop following", .8)); card(900, 440, 890, 110, "y", P("i09:because the list"), 18, hard=GOLD); txt("The list only works for files Git doesn't know yet.", 1345, 507, 35, INK, "semi", "c", P("i09:because the list"))
 
 # ---- j, a team
 def s_team():

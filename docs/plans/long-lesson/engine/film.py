@@ -38,11 +38,11 @@ def camera():
             i = j + 1
         E_ = np.array(E_).reshape(-1, 2)
         if len(ok) == 0: out.append((a, np.tile([960, 575, 1.0], (n, 1)), E_)); continue
-        idx = np.arange(n); near = ok[np.abs(idx[:, None] - ok[None]).argmin(1)]; B = B[near]; f, q = int(1.05 / CAMDT), int(1.9 / CAMDT); U = np.array([[B[max(0, i - q):i + f + 1, 0].min(), B[max(0, i - q):i + f + 1, 1].min(), B[max(0, i - q):i + f + 1, 2].max(), B[max(0, i - q):i + f + 1, 3].max()] for i in range(n)])
+        idx = np.arange(n); near = ok[np.abs(idx[:, None] - ok[None]).argmin(1)]; B = B[near]; f, q = int(1.55 / CAMDT), int(1.9 / CAMDT); U = np.array([[B[max(0, i - q):i + f + 1, 0].min(), B[max(0, i - q):i + f + 1, 1].min(), B[max(0, i - q):i + f + 1, 2].max(), B[max(0, i - q):i + f + 1, 3].max()] for i in range(n)])
         ww, hh = U[:, 2] - U[:, 0] + 60, U[:, 3] - U[:, 1] + 50; z = np.clip(np.minimum((SAFE[2] - SAFE[0]) / ww, (SAFE[3] - SAFE[1]) / hh), 1.0, ZMAX); x, y = (U[:, 0] + U[:, 2]) / 2, (U[:, 1] + U[:, 3]) / 2
         # with no zoom the page stays as it was drawn, unless there is room to centre it
         rx, ry = (SAFE[2] - SAFE[0]) / z, (SAFE[3] - SAFE[1]) / z; 
-        r = int(1.8 / CAMDT); g = np.exp(-.5 * (np.arange(-r, r + 1) * CAMDT / .5) ** 2); g /= g.sum(); sm = lambda v: np.convolve(np.pad(v, r, "edge"), g, "valid"); lz = np.exp(sm(np.log(z))); out.append((a, np.stack([sm(x), sm(y), lz], 1), E_))
+        r = int(1.8 / CAMDT); g = np.exp(-.5 * (np.arange(-r, r + 1) * CAMDT / .45) ** 2); g /= g.sum(); sm = lambda v: np.convolve(np.pad(v, r, "edge"), g, "valid"); lz = np.exp(sm(np.log(z))); out.append((a, np.stack([sm(x), sm(y), lz], 1), E_))
     os.makedirs("/tmp/cam", exist_ok=True); tmp = p + f".{os.getpid()}.npz"; np.savez(tmp, **{f"t{k}": o[0] for k, o in enumerate(out)}, **{f"c{k}": o[1] for k, o in enumerate(out)}, **{f"e{k}": o[2] for k, o in enumerate(out)}); os.replace(tmp, p); return out
 CAM = None
 def cam(k, t):
@@ -142,9 +142,12 @@ def check(step=.4, t0=0, t1=1e9):
         G.log = []; im = image(t, .25); lg, G.log = G.log, None; busy = any(a <= t <= b for a, b in tr) or TL.TITLE_AT - .4 < t < TL.TITLE_AT + .9; q = .25
         now = set(); T_ = [(i, l) for i, l in enumerate(lg) if l[0] == "t" and l[5].strip() not in ("", URL)]
         if not busy:
+            for l in lg:
+                if l[5] != URL and l[1] < 1794 * q and l[3] > 1612 * q and l[2] < 1046 * q and l[4] > 1016 * q: now.add(("touches the address", l[5] or "a panel"))
+                if l[2] < 106 * q and l[4] > 98 * q and l[5] not in L.CHAPTERS.values(): now.add(("touches the contents line", l[5] or "a panel"))
             for a_, (i, l) in enumerate(T_):
                 w = (l[3] - l[1])
-                if l[1] < 60 * q or l[3] > 1860 * q or l[4] > 1062 * q or (l[2] < 104 * q and l[1] > 200 * q and l[5] not in L.CHAPTERS.values()): now.add(("off page", l[5], round(l[1])))
+                if l[3] > 0 and l[1] < 1920 * q and l[4] > 0 and l[2] < 1080 * q and (l[1] < 60 * q or l[3] > 1860 * q or l[4] > 1062 * q or (l[2] < 104 * q and l[1] > 200 * q and l[5] not in L.CHAPTERS.values())): now.add(("off page", l[5], round(l[1])))
                 for j, m in T_[a_ + 1:]:
                     ix, iy = min(l[3], m[3]) - max(l[1], m[1]), min(l[4], m[4]) - max(l[2], m[2])
                     if ix > 1.0 and iy > 1.6 and not any(b[0] == "b" and i < k < j and b[1] <= l[1] + 1 and b[3] >= l[3] - 1 and b[2] <= l[2] + 1 and b[4] >= l[4] - 1 for k, b in enumerate(lg)): now.add(("words overlap", l[5] + " / " + m[5]))

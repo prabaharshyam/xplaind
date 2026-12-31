@@ -97,7 +97,7 @@ def s_if():
         y = 285 + 88 * i; [G.c.drawRoundRect(rect(180 + 33.6 * k + 3, y - 44, 27, 54), 6, 6, stroke(MARK, 3.5, P(at("d03:four spaces") + .1 * k))) for k in range(4)]; arrow(110 + 0, y - 20, 170, y - 20, 0)
     hand("four spaces: this belongs to the if", 130, 730, 66, AMBER, a=P("d03:this line", 1.0)); 
     for i, (n, t, l, c) in enumerate((("other languages", "d", "{   }", "d04:you use brackets"), ("Python", "y", "␣␣␣␣", "d04:it's the space"))): p = P(c); txt(n, 200 + 560 * i, 860, 46, INK if i else SOFT, "semi", a=p); (txt(l, 200, 950, 72, SOFT, "monob", a=p) if i == 0 else [G.c.drawRoundRect(rect(764 + 48 * k, 896, 38, 66), 8, 8, stroke(AMBER, 5, p)) for k in range(4)])
-    hand("it'll matter soon!", 1790, 950, 72, RED, "r", P("d04:it'll matter", .8))
+    hand("it'll matter soon!", 1540, 975, 72, RED, "r", P("d04:it'll matter", .8))
 def _dia(x, y, r): p = skia.Path(); p.moveTo(x, y - r * .72); p.lineTo(x + r, y); p.lineTo(x, y + r * .72); p.lineTo(x - r, y); p.close(); return p
 def s_grades():
     sw = P("d06:swap", 1.0, io); txt("grades", 565, 250, 72, INK, "head", a=P("d05")); [soon(560, 294 + 200 * i, 1130, 152, at("d05") + .4 + .15 * i, ("d05:seventy five+0.1", "d05:sixty+0.1", "d05:everything else+0.1")[i]) for i in range(3)]; R_ = [("75 and up", "Distinction", "y", "d05:seventy five"), ("60 and up", "First class", "t", "d05:sixty"), ("everything else", "Pass", "d", "d05:everything else")]
