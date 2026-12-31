@@ -106,6 +106,8 @@ def frame(c, t):
     if ta <= t < tb: i = next(k for k in range(len(SC)) if START[k] >= tb - .6) - 1; p = 1.0
     A, B = POS[max(i - 1, 0)], POS[i]; cx, cy = lerp(A[0], B[0], p), lerp(A[1], B[1], p); paper(cx * .55, cy * .55)
     if t < TL.END:
+        moving = 0 < p < 1
+        if moving: c.saveLayer(None, None)
         for k in ([i - 1, i] if p < 1 else [i]):
             if k < 0: continue
             dx, dy = POS[k][0] - cx, POS[k][1] - cy
@@ -118,6 +120,9 @@ def frame(c, t):
             x, y, Z = cam(k, min(t, e))
             with grp(x, y, 960 - x + dx, 569 - y + dy, Z * z * hop, a=al): SC[k][1]()
             with grp(960, 540, dx, dy, hop, a=al): say(k)
+        if moving:          # while a page slides past, it fades out just before the header and the address, so they always stay readable
+            m = skia.Paint(BlendMode=skia.BlendMode.kDstOut, Shader=skia.GradientShader.MakeLinear([(0, 108), (0, 150)], [0xFF000000, 0x00000000])); c.drawRect(rect(0, 0, W, 150), m)
+            c.drawRoundRect(rect(1612, 1014, 200, 42), 20, 20, skia.Paint(BlendMode=skia.BlendMode.kDstOut, Color=0xFF000000, MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 14))); c.restore()
     if ta <= t < tb: title(t); G.t = t
     if t >= TL.END - .4: endcard(t)
     # what stays put: the thin contents line, the part's name, the address
