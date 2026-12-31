@@ -59,7 +59,7 @@ def s_box():
     for i, (v, p_, c) in enumerate(((True, "$1.00", "b01:a vegetarian"), (False, "$1.40", "b01:one with meat"))): p = P(c); x = 520 + 380 * i; lunch(x, 420, .9, v, p); txt(p_, x + 96, 436, 52, INK, "bold", a=p)
     g_.__exit__()
     a = P("b03"); card(130, 620, 760, 130, "n", a, 18); typed("price = 100", 180, 705, 60, NTEXT, "mono", "b03", 14) if a > 0 else None; hand("a variable", 130, 860, 84, AMBER, a=P("b03:a variable", .7)); d = P("b03:something inside", .8, io)
-    ghost(1230, 420, 420, 330, V("b02:remember a price", at("b03") + .3), 24); vbox("price", "100", 1440, 590, P("b03:it's a box"), 1.5, drop=d); arrow(1700, 760, 1610, 690, V("b03:a name on it", "b03:something"), RED, 6, .2); hand("its name", 1640, 830, 60, RED, a=V("b03:a name on it", "b03:something", .5)); hand("what's inside", 1440, 370, 60, RED, "c", P("b03:something inside", .6))
+    ghost(1230, 420, 420, 330, V("b02:remember+1.0", at("b03") + .3), 24); vbox("price", "100", 1440, 590, P("b03:it's a box"), 1.5, drop=d); arrow(1700, 760, 1610, 690, V("b03:a name on it", "b03:something"), RED, 6, .2); hand("its name", 1640, 830, 60, RED, a=V("b03:a name on it", "b03:something", .5)); hand("what's inside", 1440, 370, 60, RED, "c", P("b03:something inside", .6))
 def s_cents():
     txt("$1.00", 420, 380, 130, INK, "head", "c", P("b04")); arrow(620, 340, 820, 340, P("b04:she counts"), DEEP, 8); txt("100 cents", 1180, 380, 130, TEAL, "head", "c", P("b04:she counts")); [ (G.c.drawCircle(860 + 34 * (i % 20), 460 + 34 * (i // 20), 13 * back(P(at("b04:a hundred cents") + .012 * i, .3)), fill(GOLD)), G.c.drawCircle(860 + 34 * (i % 20), 460 + 34 * (i // 20), 13 * back(P(at("b04:a hundred cents") + .012 * i, .3)), stroke(GOLDD, 2.5))) for i in range(100) if G.t > at("b04:a hundred cents") + .012 * i]
     term(230, 640, 1460, 300, [("b04:look at this", "0.1 + 0.2", ">"), ("b05", "0.30000000000000004", "r")], "python", P("b04:strange things"), 56, 1.5); loop(1020 - 40, 868, 120, 44, P("b05:quite", .6), RED, 6) if 0 else None
@@ -108,6 +108,8 @@ def s_cards():
     row = P("e03", .9, io); X = [440, 960, 1480]; y = 480
     hand("three today, forty tomorrow", 960, 250, 72, DEEP, "c", V("e01:three today", "e02", .8)); 
     [ghost(X[i] - 230, y - 130, 460, 260, P(at("e01") + .15 * i) * (1 - P(at(["e02", "e03:sana", "e03:leo"][i]) + .3, .3)), 20) for i in range(3)]
+    for i in range(3): person(WHO[i][1], X[i], y, 170, V(at("e01:three today") + .2 * i, ["e02", "e03:sana", "e03:leo"][i]), "calm", .5, talk=False)
+    [ic("clipboard-list", 340 + 65 * (k % 20), 730 + 84 * (k // 20), 50, V(at("e01:forty") + .035 * k, "e02"), TEAL) for k in range(40)]
     for i in range(3): c = ["e02", "e03:sana", "e03:leo"][i]; idx = P("e04:tom is number") if i == 0 else P("e06:zero one"); w = wob(i, 4); ordercard(i, X[i] + w[0], y + w[1], P(c, .6), 1, P("e06") if i == 2 else 0)
     txt("a dictionary", 430, 700, 54, AMBER, "head", "c", P("e02:a dictionary") * (1 - P("e04-0.4", .4))); b = P("e03:that's a list", .7); 
     for s, x in (("[", 152), ("]", 1768)): txt(s, x, y + 100, 330, AMBER, "sans", "c", b)
@@ -127,7 +129,7 @@ def s_loop():
 def s_while():
     card(130, 180, 780, 330, "n", P("f05"), 22); [codeline(l, 176, 262 + 74 * i, 48, P(c)) for i, (l, c) in enumerate((("while saved < 600:", "f05:while she"), ("    saved = saved + 70", "f05:add seventy"), ("    months = months + 1", "f05:count one")))]; 
     v_ = V("f04", "f05"); person("divya", 500, 420, 320, v_, "calm", .5); txt("saves $70 a month", 500, 680, 56, INK, "semi", "c", V("f04:seventy a month", "f05")); G.c.drawRoundRect(rect(166, 296, 700, 66), 8, 8, stroke(RED, 5, P("f08:something has"))); hand("this has to change", 520, 480, 56, 0xFFFF9C8C, "c", P("f08:something has", .7))
-    x0, B, S_ = 1010, 900, 1.05; a = P("f04"); line(x0, B, 1790, B, a, INK, 5); ty = B - 600 * S_; line(x0, ty, 1790, ty, P("f04:six hundred"), RED, 5, (18, 14)); txt("$600", x0, ty - 18, 44, RED, "semi", a=P("f04:six hundred")); ic("flame", 1700, ty - 70, 84, P("f04:second stove"), AMBER); txt("a second stove", 1640, ty - 60, 40, AMBER, "semi", "r", P("f04:second stove"))
+    x0, B, S_ = 1010, 900, 1.05; a = P("f04"); line(x0, B, 1790, B, a, INK, 5); ty = B - 600 * S_; line(x0, ty, 1790, ty, P("f04:six hundred"), RED, 5, (18, 14)); txt("$600", x0, ty - 18, 44, RED, "semi", a=P("f04:six hundred")); ic("flame", 1570, ty - 70, 84, P("f04:second stove"), AMBER); txt("a second stove", 1510, ty - 60, 40, AMBER, "semi", "r", P("f04:second stove"))
     st = at("f07") - .1; T_ = [st + .17 * i for i in range(8)] + [at("f07:it goes round")]; m = sum(G.t > q for q in T_); g = V("f04:seventy a month", "f07"); 
     for i in range(9): p = P(T_[i], .5, back); vbar(x0 + 20 + 82 * i, B, 62, 70 * (i + 1) * S_, p, "t" if i == 8 else "y", 1 if G.t > T_[i] else 0); txt(str(i + 1), x0 + 51 + 82 * i, B + 50, 36, INK if G.t > T_[i] else HAIR, "semi", "c", a)
     vbar(x0 + 20, B, 62, 70 * S_, g, "d", g); txt("$70", x0 + 100, B - 40, 40, SOFT, "semi", a=g)
