@@ -44,6 +44,7 @@ def s_morning():
     clockt = P("a01:before lunch"); ic("clock", 1700, 262, 92, clockt, DEEP); txt("before lunch", 1630, 276, 42, SOFT, "sans", "r", clockt)
     build = P("a09:three of these", .7, io); cue = ["a02", "a03", "a04", "a05", "a06"]; sweep = V("a07", "a09")
     for i, x in enumerate(CX): ghost(x - 150, 450, 300, 380, P(at("a01:company") + .12 * i) * (1 - P(at(cue[i]) + .25, .3)), 22)
+    for i, x in enumerate(CX): v = V(at("a01:company") + .35 + .22 * i, cue[i]); hp = pulse(at("a01:five smart") + .13 * i, .7); num("?", x, 640 - 34 * hp, "tiyad"[i], v, 130, 130, 88, r=65)
     for i, x in enumerate(CX):
         q = pulse(at("a08") + .22 * i, .8) + pulse(at("a08<") + .5 + .3 * i, .9); keep = i in (0, 1, 3); w = wob(i, 5); a = back((G.t - at(cue[i])) / .6)
         if G.t < at(cue[i]): continue

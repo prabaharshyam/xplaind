@@ -185,10 +185,12 @@ def s_check():
 BT = [("new chat", "plus", "h02", "a clean table", "h02:a clean"), ("web search", "globe", "h03", "things that change", "h03:for anything"), ("attach a file", "paperclip", "h04", "your own document", "h04:your own"), ("voice", "mic", "h05", "your own language", "h05:in your own"), ("thinking mode", "brain", "h06", "plans and sums", "h06:good for plans")]
 def s_buttons():
     qz = P("h07", .8, io); pick = 1 if G.t < at("h09") else 2; an = "h08" if pick == 1 else "h10"
+    for t_, x_, c_ in (("how to ask", 330, "h01:how to ask"), ("what to check", 1010, "h01:what to check")): v = V(c_, "h01:which button"); mark(x_, 225, True, v, 40); txt(t_, x_ + 70, 245, 62, INK, "semi", a=v)
     head("which button?", 960, 245, 84, INK, "c", "h01:which button", a=1 - P("h02-0.3", .35))
     for i, (n, q, c, l, c2) in enumerate(BT):
         x = 298 + 331 * i; y = lerp(500, 400, qz); a = P(c, .6); act = V(c, BT[i + 1][2] if i < 4 else "h07"); w = wob(i, 4); hit = P(an, .5) if (i == pick and G.t > at("h07")) else 0; dim = 1 - .55 * P(an) * (i != pick) if G.t > at("h07") else 1
         ghost(x - 150, y - 190, 300, 380, P(at("h01") + .1 * i) * (1 - P(at(c) + .2, .3)), 24)
+        ic(q, x, y - 20, 110, V(at("h01:which button") + .15 * i, at(c) - .05), HAIR)
         with grp(x, y, dx=w[0], dy=w[1] - 16 * act - 20 * hit, z=1 + .05 * act + .05 * hit, a=dim): card(x - 150, y - 190, 300, 380, "t" if hit > .5 else "w", a, 24, hard=mix(DEEP, TEAL, act)); disc(q, x, y - 62, 72, a, "tiayr"[i]); txt(n, x, y + 72, 40, INK, "semi", "c", a); txt(l, x, y + 128, 29, SOFT, "sans", "c", P(c2)); 
         spark(x, y, an, 260) if i == pick and G.t > at("h07") else None
     hand("check the names and numbers", 1290, 790, 54, RED, "c", V("h05:but read what", "h06", .8)); hand("not for a short email", 1500, 790, 54, SOFT, "c", V("h06:for a short", "h07", .7))
