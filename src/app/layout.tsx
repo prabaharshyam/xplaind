@@ -28,6 +28,8 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
 import "./globals.css";
+import { AdConsent } from "@/components/ad-consent";
+import { adTagsOn } from "@/lib/ads";
 import { JoinedPing } from "@/components/funnel-ping";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
@@ -142,6 +144,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           {proOpen() && <OfferPopup />}
         </Suspense>
+        {/* ADS-5: only once a Google Ads id is set in the host's settings; nothing loads before the visitor allows it. */}
+        {adTagsOn() && (
+          <Suspense fallback={null}>
+            <AdConsent />
+          </Suspense>
+        )}
         <MotionEffects />
         {/* These read the URL, so pages with dynamic URLs render them in the browser. */}
         {/* UX-2: its own boundary, because it reads the query string. */}

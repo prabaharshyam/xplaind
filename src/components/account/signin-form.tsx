@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { InAppNote } from "@/components/in-app-note";
+import { InAppNote, useInApp } from "@/components/in-app-note";
 import { ACCOUNT_OPENS } from "@/lib/account-opens";
 import type { SignUpReason } from "@/lib/browser/account-sync";
 import { primaryButton, textLink } from "@/components/ui";
@@ -87,6 +87,8 @@ export function SignInForm({
   modeHref?: (mode: "signup" | "signin") => string;
 }) {
   const [mode, setMode] = useState<"signup" | "signin">(initialMode);
+  // ADS-6: inside Instagram or Facebook, Google refuses to sign people in, so email comes first there.
+  const inApp = useInApp();
   const ids = { email: useId(), password: useId(), err: useId() };
 
   if (sent) {
@@ -100,55 +102,31 @@ export function SignInForm({
     );
   }
 
-  return (
-    <form action="/auth/password" method="post" className="flex flex-col gap-4">
-      {reason && !modeHref && <p className="text-lg leading-7 font-semibold">{REASONS[reason]}</p>}
-      {mode === "signup" && !modeHref && (
-        <ul aria-label="What a free account opens" className="grid gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-          {ACCOUNT_OPENS.map((p) => (
-            <li key={p} className="flex items-start gap-2">
-              <span aria-hidden="true" className="text-emerald-600">
-                ✓
-              </span>
-              {p}
-            </li>
-          ))}
-        </ul>
-      )}
-      {error && ERRORS[error] && (
-        <p id={ids.err} role="alert" className="rounded-2xl bg-rose-50 p-3 text-rose-900 dark:bg-rose-950 dark:text-rose-100">
-          {ERRORS[error]}
-        </p>
-      )}
-      <input type="hidden" name="next" value={next} />
-      <input type="hidden" name="mode" value={mode} />
-
-      {/* PV-2 (amended 2026-11-06): continuing is the 18+ confirmation; the line below says so. */}
-      <input type="hidden" name="adult" value="yes" />
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">By continuing, you confirm you are 18 or older.</p>
-
-      <InAppNote forWhat="signin" />
-      <div className="grid gap-2">
-        {/* AQ-11: Google is a plain post to /auth/oauth like GitHub (Google's code flow through xplaind.in, AC-1c), so the
-            two buttons match; Google's own script no longer loads. */}
-        <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="google" className={provider}>
-          <span className={providerLogo}>
-            <GoogleMark />
-          </span>
-          Continue with Google
-        </button>
-        <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="github" className={provider}>
-          <span className={providerLogo}>
-            <GitHubMark />
-          </span>
-          Continue with GitHub
-        </button>
-      </div>
-
-      <div className="my-2 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
-        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" /> or <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-      </div>
-
+  const providers = (
+    <div key="providers" className="grid gap-2">
+      {/* AQ-11: Google is a plain post to /auth/oauth like GitHub (Google's code flow through xplaind.in, AC-1c), so the
+          two buttons match; Google's own script no longer loads. */}
+      <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="google" className={provider}>
+        <span className={providerLogo}>
+          <GoogleMark />
+        </span>
+        Continue with Google
+      </button>
+      <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="github" className={provider}>
+        <span className={providerLogo}>
+          <GitHubMark />
+        </span>
+        Continue with GitHub
+      </button>
+    </div>
+  );
+  const or = (
+    <div key="or" className="my-2 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+      <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" /> or <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+    </div>
+  );
+  const emailWay = (
+    <div key="email" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label htmlFor={ids.email} className="font-medium">
           Email
@@ -177,6 +155,40 @@ export function SignInForm({
       <button type="submit" formAction="/auth/email-link" formNoValidate className="text-sm text-brand-800 underline underline-offset-2 dark:text-brand-300">
         {mode === "signup" ? "No password? Email me a sign-in link" : "Forgot your password? Email me a sign-in link"}
       </button>
+    </div>
+  );
+
+  return (
+    <form action="/auth/password" method="post" className="flex flex-col gap-4">
+      {reason && !modeHref && <p className="text-lg leading-7 font-semibold">{REASONS[reason]}</p>}
+      {mode === "signup" && !modeHref && (
+        <ul aria-label="What a free account opens" className="grid gap-1 text-sm text-zinc-700 dark:text-zinc-300">
+          {ACCOUNT_OPENS.map((p) => (
+            <li key={p} className="flex items-start gap-2">
+              <span aria-hidden="true" className="text-emerald-600">
+                ✓
+              </span>
+              {p}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && ERRORS[error] && (
+        <p id={ids.err} role="alert" className="rounded-2xl bg-rose-50 p-3 text-rose-900 dark:bg-rose-950 dark:text-rose-100">
+          {ERRORS[error]}
+        </p>
+      )}
+      {/* ADS-6: Enter, or Go on a phone keyboard, presses a form's first button, which was Google's. This one is the email's. */}
+      <button type="submit" tabIndex={-1} aria-hidden="true" className="sr-only" />
+      <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="mode" value={mode} />
+
+      {/* PV-2 (amended 2026-11-06): continuing is the 18+ confirmation; the line below says so. */}
+      <input type="hidden" name="adult" value="yes" />
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">By continuing, you confirm you are 18 or older.</p>
+
+      <InAppNote forWhat="signin" />
+      {inApp ? [emailWay, or, providers] : [providers, or, emailWay]}
 
       {modeHref ? (
         <p className="text-center text-card">

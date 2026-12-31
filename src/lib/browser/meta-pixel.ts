@@ -60,6 +60,11 @@ function save(value: Saved): void {
 
 const later = () => Date.now() + DAYS * 86_400_000;
 
+/** Whether AN-4's notice is this visitor's: they came from a Meta ad now or before. They are not asked about Google too (ADS-5). */
+export function metaVisitor(): boolean {
+  return fromMetaAd(window.location.search) || read() !== null || document.querySelector(".xp-pixel-notice") !== null;
+}
+
 export function pixelOn(): boolean {
   if (typeof window === "undefined") return false;
   const s = read();

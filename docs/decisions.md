@@ -1752,3 +1752,11 @@ The owner removed "See your roles and first month without signing up." It read a
 - **The design:** one line and two buttons in the bottom left corner, never over the page. In India "OK" is the filled button and "Turn off" sits next to it in plain sight. We did not hide the no: France fined Google and Facebook in 2022 for making refusal harder than acceptance.
 - **Limits:** Meta will count fewer sales than there are. PostHog (AN-3) stays the full count.
 - **Review before May 2027:** India's data protection law then needs consent first. Move India to the question by changing one word in `pixelMode`.
+## Ready for ads (ADS-1 to ADS-6, 30 December 2026)
+
+- **Why:** the owner is about to run social and Google ads. The walk from an ad to a payment showed the button below the first phone screen on job pages, an account asked for only after Pay, and no way to tell which ad brought a sale.
+- **Ads should point at `/switch/<field>`**, one page for each audience, not at the home page.
+- **Pixels, on the owner's word ("Just add pixels and re targeting").** Google's tag starts when his id is set. It asks first and loads nothing before a yes. No email or phone is sent, not even hashed.
+- **One Meta Pixel, not two.** This work first built its own, asking every visitor, with a sale event from the server. AN-4 was built the same day in another session. Both together would show two notices and count sales twice, so the owner chose AN-4 for Meta. The cost: Meta misses sales that an ad blocker hides, and retargeting on Meta needs new words in the notice and on the privacy page first.
+- **One question for each visitor.** Someone who came from a Meta ad is not asked about Google too.
+- **Left alone:** the struck prices, the sign-up wall on first lessons, where the price sits on the home page, emails to people who stop half-way, and the monthly AI cap.

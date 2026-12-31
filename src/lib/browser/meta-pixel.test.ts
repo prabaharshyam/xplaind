@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allowPixel, arrive, fromMetaAd, metaEvent, pixelEvent, pixelMode, pixelOn, pixelPage, refusePixel, safeAddress } from "./meta-pixel";
+import { allowPixel, arrive, fromMetaAd, metaEvent, metaVisitor, pixelEvent, pixelMode, pixelOn, pixelPage, refusePixel, safeAddress } from "./meta-pixel";
 
 const AD = "?utm_source=instagram&utm_medium=paid&utm_campaign=newyear2027";
 
@@ -47,7 +47,7 @@ describe("the choice (AN-4)", () => {
     store = {};
     win = { location: { search: "", pathname: `/p${Math.random()}`, hostname: "localhost" } };
     vi.stubGlobal("window", Object.assign(win, { localStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) } }));
-    vi.stubGlobal("document", { cookie: "" });
+    vi.stubGlobal("document", { cookie: "", querySelector: () => null });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -61,6 +61,16 @@ describe("the choice (AN-4)", () => {
     pixelEvent("signup");
     expect(win.fbq).toBeUndefined();
     expect(store).toEqual({});
+  });
+
+  it("marks who has this notice, so Google's question is not shown as well (ADS-5)", () => {
+    visit("Asia/Kolkata", "");
+    expect(metaVisitor()).toBe(false);
+    visit("Europe/Berlin", AD);
+    expect(metaVisitor()).toBe(true);
+    refusePixel();
+    visit("Europe/Berlin", "");
+    expect(metaVisitor()).toBe(true);
   });
 
   it("in India runs with the notice, and Turn off stops it for good", () => {

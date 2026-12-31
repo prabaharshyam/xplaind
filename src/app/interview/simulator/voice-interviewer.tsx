@@ -184,6 +184,7 @@ export function VoiceInterviewer({
         closeMic(micRef.current);
         micRef.current = null;
         setPhase({ kind: "report", report: data.report, readiness: data.readiness, reportId: data.reportId ?? null });
+        track("interview_report"); // ADS-3
         onReport?.(data.report);
         setStatus("Your interview report is ready.");
       } catch {

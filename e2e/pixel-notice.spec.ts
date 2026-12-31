@@ -45,6 +45,16 @@ test.describe("in India", () => {
     await expect.poll(() => sent(page)).toContain("CompleteRegistration");
   });
 
+  test("the notice sits above the button that follows down a job page (ADS-1)", async ({ page }) => {
+    await page.goto(`/switch/testing?${AD}`);
+    await expect(notice(page)).toBeVisible(); // The page is ready, so the scroll is seen.
+    await page.locator("#month-h").scrollIntoViewIfNeeded();
+    const bar = page.locator("[data-job-bar]");
+    await expect(bar).toBeVisible();
+    const [above, below] = [(await notice(page).boundingBox())!, (await bar.boundingBox())!];
+    expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+  });
+
   test("someone who finds the site another way sees nothing and is not counted", async ({ page }) => {
     await page.goto("/roadmap/ai-engineer?utm_source=linkedin&utm_medium=social");
     await page.waitForTimeout(2000);

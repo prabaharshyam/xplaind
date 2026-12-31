@@ -40,6 +40,10 @@ describe("broken bundles fail", () => {
     ["a path lists a lesson twice", (b) => b.goals[0].data.stages[1].lessons.push("stop-one"), /listed twice/],
     ["a level-laid path lists a lesson at the wrong level (RM-1)", (b) => (b.goals[0].data.stages = b.goals[0].data.stages.map((st) => ({ ...st, lessons: st.id === "B2" ? ["stop-one"] : [] }))), /B1 lesson, listed at B2/],
     ["a testimonial excerpt is not word for word (SO-1)", (b) => (b.testimonials = [entry("testimonials/testimonials.yaml", { name: "A", role: "B", quote: "I love this platform. It helps a lot.", excerpt: "I really love this platform … It helps a lot." })]), /not word for word/],
+    ["a job page's line is not word for word a learner's (ADS-1)", (b) => {
+      b.testimonials = [entry("testimonials/testimonials.yaml", { name: "A", role: "B", quote: "It helped me." })];
+      b.switches = [entry("switch/x.yaml", { id: "x", voice: { name: "A", words: "It got me a job." }, roles: [], known_lessons: [], sprint_projects: [] }) as never];
+    }, /not word for word in their testimonial/],
     ["a testimonial outcome has no confirmation date (OS-1)", (b) => (b.testimonials = [entry("testimonials/testimonials.yaml", { name: "A", role: "B", quote: "It helped.", outcome: "Placed as an AI engineer" })]), /needs outcome_on/],
     ["a translation's lesson does not exist (LT-1)", (b) => b.translations.push(entry("translations/ta/ghost.mdx", { id: "ghost", lang: "ta", title: "T", outcome: "O", answer: "A", why_it_matters: "W", flashcards: [], ask: [], translated_on: "2026-11-14", body: "" })), /lesson "ghost" does not exist/],
     ["a translation lacks the interview explanation its lesson has (LS-4)", (b) => {

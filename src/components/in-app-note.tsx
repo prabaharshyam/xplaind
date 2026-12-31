@@ -5,11 +5,14 @@ import { androidBrowserLink, inAppBrowser } from "@/lib/browser/in-app";
 
 const noop = () => () => {};
 const WHAT = {
-  signin: "Google sign-in may not work here.",
+  signin: "Google sign-in may not work here, so use your email.",
   pay: "UPI apps may not open from here.",
   mic: "The microphone may not work here.",
 } as const;
 const action = "mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
+
+/** Whether the page is inside another app's browser. False on the server and until the page is ready. */
+export const useInApp = (): boolean => useSyncExternalStore(noop, () => inAppBrowser(navigator.userAgent) !== null, () => false);
 
 /**
  * AC-14: shown only inside another app's browser (Instagram, Facebook, LinkedIn), at the three steps that can fail there.

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { InAppNote } from "@/components/in-app-note";
+import { useAccountState } from "@/components/account-link";
 import { track } from "@/lib/browser/analytics";
 import { rememberPass } from "@/lib/browser/pro-pass";
 import { useMyPass } from "@/components/billing/my-pass";
@@ -72,6 +73,8 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   const router = useRouter();
   // PAY-16: with a pass running, the button says it adds time, so it never reads as if nothing were owned.
   const owns = useMyPass()?.active === true;
+  // ADS-2: a signed-out buyer hears about the free account before tapping, instead of after ticking the box and pressing Pay.
+  const signedOut = useAccountState() === "out";
   const titleId = useId();
   const [phone, setPhone] = useState("");
   const [agree, setAgree] = useState(false);
@@ -112,6 +115,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // PAY-29: a signed-out buyer signs in and comes straight back to this pass's window, not to the top of the page. `busy`
   // is cleared because the router keeps this page alive: Back would otherwise find the button stuck on "Opening…".
   const toSignIn = () => {
+    track("pay_signed_out", { plan: planId }); // ADS-3
     setBusy(false);
     dialog.current?.close();
     router.push(`/signin?${new URLSearchParams({ reason: "pass", next: `/pricing?buy=${planId}` })}`);
@@ -193,7 +197,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           const body = (await v?.json().catch(() => null)) as { order?: string; error?: string } | null;
           // Verified or still being confirmed: the return page shows the outcome from our records.
           if (v && (v.ok || v.status === 202)) {
-            if (v.ok) track("purchase", { plan: planId, currency: order.currency, value: order.amount / 100 }); // AN-3
+            if (v.ok) track("purchase", { plan: planId, currency: order.currency, value: order.amount / 100 }, order.receipt); // AN-3
             rememberPass("pro"); // PAY-23: the next lesson opens behind a placeholder, not the pass card.
             return router.push(`/pricing/return?order_id=${encodeURIComponent(body?.order ?? order.receipt)}`);
           }
@@ -205,6 +209,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
       modal: {
         // Closing Razorpay's window: keep the last failure's reason if there was one.
         ondismiss: () => {
+          if (!failure) track("payment_closed", { plan: planId }); // ADS-3
           setError(failure ?? "The payment window was closed, so nothing was charged. You can try again.");
           setBusy(false);
           reopen();
@@ -214,9 +219,10 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
     // Razorpay keeps its window open after a failed attempt so the learner can retry there.
     let failure: string | null = null;
     checkout.on("payment.failed", (r) => {
+      track("payment_failed", { plan: planId }); // ADS-3
       failure = r.error?.description ? `The payment failed: ${r.error.description}` : "The payment failed. Please try again or use another method.";
     });
-    track("checkout_start", { plan: planId }); // AN-3
+    track("checkout_start", { plan: planId, currency: order.currency, value: order.amount / 100 }, order.receipt); // AN-3
     // Our dialog sits in the browser's top layer, above Razorpay's window, so it steps aside while
     // Razorpay is open and comes back with the message if the payment is cancelled or fails.
     dialog.current?.close();
@@ -225,6 +231,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
 
   const pay = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (signedOut) return toSignIn();
     setError(null);
     setBusy(true);
     try {
@@ -368,7 +375,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
               </button>
             ))}
 
-          {provider === "cashfree" && (
+          {provider === "cashfree" && !signedOut && (
             <label className="flex flex-col gap-1">
               <span className="text-sm font-medium">Mobile number</span>
               <span className="text-sm text-zinc-600 dark:text-zinc-400">The payment company needs it. We do not keep it.</span>
@@ -394,31 +401,41 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
             </p>
           )}
 
-          <div className="flex flex-col gap-3">
-            <label className="flex items-start gap-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-              <input type="checkbox" required checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
-              <span>
-                I am 18 or older and agree to the{" "}
-                <Link href="/terms" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                  terms
-                </Link>{" "}
-                and{" "}
-                <Link href="/refunds" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                  refund policy
-                </Link>
-                .
-              </span>
-            </label>
-            <button type="submit" disabled={busy} className={`${primaryButton} w-full gap-2 text-base disabled:opacity-60`}>
-              {!busy && <Icon name="lock" size={16} />}
-              {busy ? (promo?.amount === 0 ? "Starting your pass…" : "Opening secure payment…") : promo?.amount === 0 ? "Start my free pass" : `Pay ${toPay}`}
-            </button>
-            {!beta && <p className="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-              Full refund within 7 days · No auto-renewal
-              <br />
-              {currency === "INR" ? "UPI, cards and net banking" : "Cards from any country"}, secured by {provider === "razorpay" ? "Razorpay" : "Cashfree"}
-            </p>}
-          </div>
+          {signedOut ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm leading-6 text-zinc-700 dark:text-zinc-300">Your pass goes on a free account, so that comes first. Then you come straight back here to pay.</p>
+              <button type="submit" className={`${primaryButton} w-full text-base`}>
+                Sign up or sign in, then pay
+              </button>
+              <p className="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">Full refund within 7 days · No auto-renewal</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <label className="flex items-start gap-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                <input type="checkbox" required checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-700" />
+                <span>
+                  I am 18 or older and agree to the{" "}
+                  <Link href="/terms" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                    terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/refunds" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                    refund policy
+                  </Link>
+                  .
+                </span>
+              </label>
+              <button type="submit" disabled={busy} className={`${primaryButton} w-full gap-2 text-base disabled:opacity-60`}>
+                {!busy && <Icon name="lock" size={16} />}
+                {busy ? (promo?.amount === 0 ? "Starting your pass…" : "Opening secure payment…") : promo?.amount === 0 ? "Start my free pass" : `Pay ${toPay}`}
+              </button>
+              {!beta && <p className="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                Full refund within 7 days · No auto-renewal
+                <br />
+                {currency === "INR" ? "UPI, cards and net banking" : "Cards from any country"}, secured by {provider === "razorpay" ? "Razorpay" : "Cashfree"}
+              </p>}
+            </div>
+          )}
         </form>
       </dialog>
     </>

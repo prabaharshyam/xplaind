@@ -7,6 +7,7 @@ import { type Confirmed, confirmOrder } from "@/lib/billing/confirm";
 import { serviceClient } from "@/lib/supabase/server";
 import { OpenLessons } from "./open-lessons";
 import { NbLabel } from "@/components/notebook";
+import { arrowLink } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Your payment", robots: { index: false } };
 
@@ -51,8 +52,46 @@ async function Result({ searchParams }: { searchParams: PageProps<"/pricing/retu
       <NbLabel className="mb-3">Payment</NbLabel>
       <h1 className="text-3xl font-semibold tracking-[-0.03em]">{title}</h1>
       <p className="mt-3 text-lg leading-8 text-zinc-700 dark:text-zinc-300">{body}</p>
+      {(result === "granted" || result === "already") && <FirstSteps />}
+      {result === "failed" && (
+        <Link href="/pricing" className={`${arrowLink} mt-2`}>
+          Choose a pass again
+        </Link>
+      )}
       {orderId && <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Order number: {orderId}</p>}
     </>
+  );
+}
+
+const STEPS = [
+  { href: "/dashboard", title: "Open your roadmap", text: "Every lesson on it is open now, intermediate to expert." },
+  { href: "/interview/simulator", title: "Take an AI mock interview", text: "The report shows which lessons to do first." },
+  { href: "/ai/resume", title: "Check your resume against a job", text: "Paste a job post and see what to change." },
+];
+
+/** ADS-2: what to do with a new pass, so the first day is used and not only paid for. */
+function FirstSteps() {
+  return (
+    <section aria-labelledby="first-h" className="mt-8">
+      <h2 id="first-h" className="text-xl font-semibold tracking-tight">
+        Three good first steps
+      </h2>
+      <ol className="mt-3 border-t border-zinc-200 dark:border-zinc-800">
+        {STEPS.map((s, i) => (
+          <li key={s.href} className="flex gap-4 border-b border-zinc-200 py-4 dark:border-zinc-800">
+            <span aria-hidden="true" className="font-mono text-sm leading-7 text-brand-800 dark:text-brand-300">
+              {i + 1}
+            </span>
+            <div>
+              <Link href={s.href} prefetch={false} className={arrowLink}>
+                {s.title}
+              </Link>
+              <p className="leading-7 text-zinc-700 dark:text-zinc-300">{s.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

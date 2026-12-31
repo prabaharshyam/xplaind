@@ -1,3 +1,5 @@
+import { AdChoiceButton } from "@/components/ad-consent";
+import { adTagsOn } from "@/lib/ads";
 import { analyticsKey } from "@/lib/browser/analytics";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -104,6 +106,10 @@ const PROCESSORS: [string, string][] = [
     ? ([["PostHog", "Counts page visits and a few steps, such as starting the placement test, signing up or buying a pass, without cookies and without anything that identifies you or your device."]] as [string, string][])
     : []),
   ["Meta (Facebook and Instagram)", "Measures our ads there with its Pixel, only for people who come from one of those ads. Meta can link the visit to your Facebook or Instagram account and use it under its own privacy policy."],
+  // ADS-5: only while its id is set.
+  ...(adTagsOn()
+    ? ([["Google Ads", "Only if you press Allow: measures our ads and shows them again to people who visited. It receives the pages you open here, whether you signed up or bought a pass, what you paid and the order number, its own cookies, your network address and the kind of browser. We never send it your name, email, answers or anything you type."]] as [string, string][])
+    : []),
   ["jsDelivr", "Delivers the Python engine for the code playground the first time you press Run. Your code runs in your browser and is not sent anywhere."],
 ];
 
@@ -168,6 +174,13 @@ export default function PrivacyPage() {
           never loaded. If your browser sends the Global Privacy Control signal, it stays off.
         </p>
         <PixelSwitch />
+        {adTagsOn() && (
+          <p className={P}>
+            We also advertise with Google. It may set cookies here only if you press Allow when we ask. They tell us which ad brought someone who signed up or bought a pass, and let us show Xplaind again to
+            people who visited. Before you choose, and if you choose No thanks, nothing of Google&apos;s loads. Change your mind any time with <AdChoiceButton className={A} />: No thanks removes its cookies from this
+            site. If you are under 18, please choose No thanks.
+          </p>
+        )}
         <p className={P}>
           {analyticsKey()
             ? "We use PostHog in its cookie-free mode to count visits: which pages are read, which site sent you there, your country and the kind of device. It stores nothing in your browser, gets no name, account or device identifier, and keeps only the page address, without anything after the question mark except the name of the campaign that brought you here. "

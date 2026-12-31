@@ -779,7 +779,11 @@ export const CareerSwitch = z.strictObject({
   question: Text.max(160),
   /** CR-2: the page's title in search results, in the words people search with; shown in full (60 characters). */
   seo_title: Text.max(60),
-  /** The short, honest answer. */
+  /** ADS-1: the answer an ad visitor reads first, in one or two short sentences. */
+  short_answer: Text.max(150),
+  /** ADS-1: one line from a testimonial, in the person's own words; checked against the quote. */
+  voice: z.strictObject({ name: Text.max(60), words: Text.max(120) }),
+  /** The full, honest answer. */
   answer: Text.max(500),
   /** What they already know that carries over. */
   carry_over: z.array(Text.max(200)).min(3).max(6),

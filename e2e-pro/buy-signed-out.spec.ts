@@ -10,8 +10,10 @@ test("a signed-out buyer signs in and comes back to the pass they chose", async 
   await page.goto("/pricing");
   await page.getByRole("button", { name: /Mastery pass, 12 months, ₹/ }).click();
   const pay = page.getByRole("dialog", { name: "Mastery pass, 12 months" });
-  await pay.getByRole("checkbox").check();
-  await pay.getByRole("button", { name: /^Pay ₹/ }).click();
+  // ADS-2: told about the free account before tapping, with no terms to tick yet.
+  await expect(pay.getByText("Your pass goes on a free account, so that comes first.")).toBeVisible();
+  await expect(pay.getByRole("checkbox")).toHaveCount(0);
+  await pay.getByRole("button", { name: "Sign up or sign in, then pay" }).click();
   await expect(page).toHaveURL(/\/signin\?reason=pass&next=%2Fpricing%3Fbuy%3Dpass_year$/);
   await expect(page.getByText("Your pass goes on your account. You come straight back to pay.")).toBeVisible();
   await expect(page.locator('input[name="next"]').first()).toHaveValue("/pricing?buy=pass_year");
@@ -19,12 +21,13 @@ test("a signed-out buyer signs in and comes back to the pass they chose", async 
   // Back: the window can be used again, not stuck on "Opening secure payment…".
   await page.goBack();
   await page.getByRole("button", { name: /Mastery pass, 12 months, ₹/ }).click();
-  await expect(pay.getByRole("button", { name: /^Pay ₹/ })).toBeEnabled();
+  await expect(pay.getByRole("button", { name: "Sign up or sign in, then pay" })).toBeEnabled();
 
   // Signed in, the address they return to opens that pass, and the mark for a new account is gone.
   await signIn(page, undefined, BASE);
   await page.goto("/pricing?buy=pass_year&joined=1");
   await expect(page.getByRole("dialog", { name: "Mastery pass, 12 months" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^Pay ₹/ })).toBeVisible();
   await expect(page).toHaveURL(`${BASE}/pricing`);
 });
 
@@ -42,12 +45,25 @@ test("a normal browser sees no note about other apps", async ({ page }) => {
   await expect(page.getByText(/You are inside/)).toHaveCount(0);
 });
 
+test("Enter signs up with the email that was typed, not with Google (ADS-6)", async ({ page }) => {
+  await page.route(/\/auth\/(password|oauth)/, (r) => r.fulfill({ body: "ok" }));
+  await page.goto("/signin");
+  await page.getByLabel("Email", { exact: true }).fill("someone@example.com");
+  await page.getByLabel("Password").fill("a-long-password");
+  const sent = page.waitForRequest(/\/auth\//);
+  await page.getByLabel("Password").press("Enter");
+  expect(new URL((await sent).url()).pathname).toBe("/auth/password");
+});
+
 test.describe("inside Instagram on Android", () => {
   test.use({ userAgent: INSTAGRAM });
   test("one tap opens the page in the visitor's own browser", async ({ page }) => {
     await page.goto("/signin?reason=interview");
     const note = page.getByRole("note").filter({ hasText: "You are inside the Instagram app" });
     await expect(note).toBeVisible();
+    // ADS-6: Google refuses sign-in here, so email comes first.
+    const y = async (name: string) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.y;
+    expect(await y("Sign up")).toBeLessThan(await y("Continue with Google"));
     await expect(note.getByRole("link", { name: "Open in my browser" })).toHaveAttribute("href", /^intent:\/\/localhost:3300\/signin\?reason=interview#Intent;scheme=https/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     await page.goto("/interview/simulator");
