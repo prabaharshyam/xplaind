@@ -37,3 +37,10 @@ The owner asked for a long video for each of the 71 free lessons (B1 to B3), fiv
 4. `engine/make.sh <id> <folder>` renders 1920x1080 at 60 frames a second on four cores with captions beside it. Pieces that would look the same are not drawn again.
 
 It costs nothing: no Vercel build, no paid voice, no paid tool.
+
+### Checking a finished film
+
+- `python engine/allcues.py` with `FILM_LESSON` set to the lesson folder: every cue is really said.
+- `python engine/finished.py film.mp4 <lesson>`: size, lengths, and the corner address on five frames a second.
+- `python engine/blank.py film.mp4`: moments of almost bare paper, and pictures that hold still for over 4 seconds.
+- Then look at sheets cut from the finished file, not only from the drawings.
