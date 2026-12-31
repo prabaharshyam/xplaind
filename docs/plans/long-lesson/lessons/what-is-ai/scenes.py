@@ -240,7 +240,7 @@ def s_worker():
         f = 1 - ch
         rich([("−1 × 1", INK, "semi"), ("  three times", SOFT, "sans")], 1190, 356, 44, a=P("e05:left side") * f); txt("−3", 1760, 356, 56, INK, "bold", "r", P("e05:minus one") * f); rich([("+1 × 9", INK, "semi"), ("  three times", SOFT, "sans")], 1190, 446, 44, a=P("e05:right side") * f); txt("+27", 1760, 446, 56, INK, "bold", "r", P("e05:plus nine") * f)
         line(1190, 486, 1770, 486, P("e05:twenty seven"), INK, 4, fade=f); txt("24", 1480, 640, 150, RED, "head", "c", P("e05:is twenty four") * f); spark(1480, 590, "e05:is twenty four", 150) if f > .5 else None
-        txt("her cheek", 307, 720, 48, TEAL, "semi", "c", ch); txt("the side of her face", 307, 720, 44, SOFT, "semi", "c", P("e04") * f)
+        txt("her cheek", 307, 720, 48, TEAL, "semi", "c", clamp(2 * ch - 1)); txt("the side of her face", 307, 720, 44, SOFT, "semi", "c", P("e04") * clamp(2 * f - 1))
         z = P("e07"); txt("?", 1480, 560, 190, RED, "head", "c", V("e06:what does", "e07-0.35")); txt("−24  +  24", 1480, 380, 64, INK, "semi", "c", P("e07:minus twenty")); txt("0", 1480, 640, 200, TEAL, "head", "c", z); guess("e06", 1480, 860)
     if out > 0:
         with grp(dx=2600 * (1 - out)):

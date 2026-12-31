@@ -2,7 +2,7 @@
 from kit import *
 def quiz(items, title="Your turn"):
     """items: (question cue, number, [question lines], answer cue, "answer", [why lines], right?). One question at a time, each on its own card."""
-    y0 = 240; k0 = items[0][0][:1] + "01"; o = 1 - P(items[0][0], .45, io)
+    y0 = 240; k0 = items[0][0][:1] + "01"; o = 1 - P(items[0][0] + "-0.3", .3, io)
     if o > 0:
         with grp(960, 540, dy=-60 * (1 - o), a=o):
             for i in range(len(items)): d = (i - (len(items) - 1) / 2); q = P(k0 + f"+{.12 * i:.2f}", .7); w = wob(i, 6)
