@@ -155,11 +155,11 @@ def s_seal():
             for i, (amt, s, c, k) in enumerate((("$48.00", SEAL[0], "h04", TEAL), ("$48.01", SEAL[1], "h04:only one cent", RED))): y = 340 + 330 * i; letter(400, y, 360, P(c), amt, hard=k); arrow(620, y, 780, y, P(c), SOFT, 9); card(810, y - 100, 900, 200, "w", P("h04" if i == 0 else "h04:you get a"), 24, hard=k); txt(s, 1260, y + 30, 96, k, "monob", "c", P("h04" if i == 0 else "h04:you get a"))
             txt("nothing in common", 1260, 930, 72, INK, "semi", "c", P("h04:they've got"))
     for _ in on("h05"):
-        for _ in on("h05", "h06"): letter(470, 440, 440, P("h05:the letter's real"), "$48.00"); mark(690, 320, True, P("h05:nobody has"), 62); disc("stamp", 1380, 420, 170, P("h05:and the seal's"), "r"); cross(1380, 420, 120, P("h05:still wrong"), 20); txt("nobody changed it", 470, 720, 66, INK, "semi", "c", P("h05:nobody has")); txt("and it's wrong", 1380, 720, 66, RED, "semi", "c", P("h05:still wrong")); guess("h05", 960, 880, "how?")
+        for _ in on("h05", "h06"): letter(470, 440, 440, P("h05"), "$48.00"); mark(690, 320, True, P("h05:nobody has"), 62); disc("stamp", 1380, 420, 170, P("h05:and the seal's"), "r"); cross(1380, 420, 120, P("h05:still wrong"), 20); txt("nobody changed it", 470, 720, 66, INK, "semi", "c", P("h05:nobody has")); txt("and it's wrong", 1380, 720, 66, RED, "semi", "c", P("h05:still wrong")); guess("h05", 960, 880, "how?")
         for _ in on("h06"):
             r = P("h07:raw"); 
             for i, (t, l, s, c, k) in enumerate((("as it came", '{"id":"pay_771","amount":4800}', SEAL[0], "h06", TEAL), ("opened, and written again", '{"id": "pay_771", "amount": 4800}', SEAL[2], "h06:and then wrote", RED))):
-                y = 190 + 370 * i; p = P(c); editor(170, y, 1180, 320, t, p); codeline(l, 220, y + 180, 50, p); txt(s, 1550, y + 170, 48, k, "monob", "c", P(c + "+0.8" if i == 0 else "h06:but the seal")); mark(1550, y + 250, i == 0, P(c + "+1.0" if i == 0 else "h06:but the seal+0.3"), 36)
+                y = 190 + 370 * i; p = P(c); editor(170, y, 1180, 320, t, p); codeline(l, 220, y + 180, 50, p); txt(s, 1562, y + 170, 46, k, "monob", "c", P(c + "+0.8" if i == 0 else "h06:but the seal")); mark(1550, y + 250, i == 0, P(c + "+1.0" if i == 0 else "h06:but the seal+0.3"), 36)
                 if i: q = V("h06:with spaces"); cw = font("mono", 50).measureText("m"); [G.c.drawRoundRect(rect(220 + cw * j, y + 130, cw, 66), 6, 6, fill(0xFFFF9C8C, q * .8)) for j in (6, 17, 27)]
             head("raw", 1560, 660, 0.1, TEAL, "c", "h07:raw"); G.c.drawRoundRect(rect(154, 176, 1212, 348), 26, 26, stroke(GOLD, 11, r)); txt("check the raw one", 960, 955, 70, TEAL, "semi", "c", P("h07"))
 def s_out():
