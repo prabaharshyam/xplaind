@@ -223,7 +223,7 @@ def s_hour():
     v = V("i01", "i02"); window(560, 200, 1000, 500, "chat", v, dark=True); txt("KEY = made-up-7f3a91cc04e2", 620, 420, 48, MARK, "monob", a=V("i01:you see the key", "i02")); [bar(620, 340 + 160 * i, 560 - 90 * i, 18, 1, "d", .25 * P("i01") * v, 8, edge=False) for i in range(2)]; person("new", 360, 520, 300, v, "oh" if G.t > at("i01:you see") else "calm", .6); hand("oh no", 1060, 850, 110, RED, "c", V("i01:your stomach", "i02", .7))
     e = 1 - P("i05-0.3", .4); hit = P("i04")
     with grp(a=e):
-        for i, (t, n, c) in enumerate(HR): x = 340 + 413 * i; a = P(c); ht = hit * (i == 3); w = wob(i, 4); ghost(x - 185, 280, 370, 340, P(at("i02") + .1 * i) * (1 - P(at(c) + .2, .3)), 26); al = 1 - .55 * hit * (i != 3)
+        for i, (t, n, c) in enumerate(HR): x = 340 + 413 * i; a = P(c); ht = hit * (i == 3); w = wob(i, 4); ghost(x - 185, 280, 370, 340, P(at("i02") + .1 * i) * (1 - P(at(c) + .2, .3)), 26); txt(str(i + 1), x, 490, 110, HAIR, "bold", "c", P(at("i02") + .1 * i) * (1 - P(at(c), .2)))
         for i, (t, n, c) in enumerate(HR):
             x = 340 + 413 * i; a = P(c); ht = hit * (i == 3); w = wob(i, 4)
             with grp(x, 450, dx=w[0], dy=w[1] - 20 * ht, z=1 + .08 * ht, a=1 - .55 * hit * (i != 3)): card(x - 185, 280, 370, 340, "y" if ht > .5 else "w", a, 26, hard=GOLDD if ht > .5 else DEEP); disc(n, x, 410, 80, a, "iadt"[i]); txt(t, x, 560, 44, INK, "semi", "c", a)
