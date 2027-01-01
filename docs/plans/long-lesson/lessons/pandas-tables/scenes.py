@@ -20,21 +20,26 @@ def hbars(items, x, y, w, st, cue, mx, size=54, hot=None, fmt="${:,.0f}", each=N
 def cells(code_, x, y, size, a, n=None): codeline(code_, x, y, size, a, n=n)
 def s_open():
     for _ in on("a01", "a05"):
-        who("giulia", "Giulia", 260, 360, 230, "a01", "sad", .5); cone(260, 720, 150, P("a01:five ice cream"), TEAL); hbars([(k, CLEAN[k]) for k in SH], 800, 210, 760, 130, "a01:adds everything up", 90000, hot=None); q = P("a01:park"); loop(1010, 772, 470, 72, q, RED, 9); chip("has to close?", 960, 910, 58, "r", P("a01:it sold the least"))
+        who("giulia", "Giulia", 260, 360, 230, "a01", "sad", .5); cone(260, 720, 150, P("a01:five ice cream"), TEAL); hbars([(k, CLEAN[k]) for k in SH], 800, 210, 760, 130, "a01:adds everything up", 90000, hot=None); q = P("a01:park"); G.c.drawRoundRect(rect(636, 726, 884, 92), 20, 20, stroke(RED, 8, q)); chip("has to close?", 960, 910, 58, "r", P("a01:it sold the least"))
         chip("her best one?", 1440, 910, 58, "t", P("a03:it's her best")); guess("a04", 300, 900, "last, and first?")
     for _ in on("a05", "a06"):
         [(card(180 + 270 * i, 300, 230, 230, "w" if i < 5 else "d", P(at("a05:she's got five" if i < 5 else "a05:there are six") + .1 * i * (i < 5)), 22, hard=DEEP if i < 5 else None), ic("store", 295 + 270 * i, 415, 120, P(at("a05:she's got five" if i < 5 else "a05:there are six") + .1 * i * (i < 5)), TEAL if i < 5 else SOFT)) for i in range(6)]; head("5 shops, 6 in the table", 960, 760, 120, INK, "c", "a05:she's got five"); hand("? ", 1660, 360, 170, RED, "c", P("a05:there are six"))
     for _ in on("a06"): head("pandas", 960, 420, 230, TEAL, "c", "a06:called pandas"); txt("no bears, only tables", 960, 540, 66, SOFT, "semi", "c", P("a06:it has nothing")); ic("table", 760, 780, 190, P("a06:it's for tables"), INDIGO); arrow(900, 780, 1030, 780, P("a06:and most of"), SOFT, 9); ic("bot", 1170, 780, 190, P("a06:and most of"), INDIGO); txt("find the ghost, save the shop", 960, 320, 84, INK, "semi", "c", V("a06", "a06:called pandas"))
 ROWS = [("1", "07-01", "Harbour", "10.50"), ("2", "07-01", "Harbour", "2.50"), ("3", "07-01", "Harbour", "9.00"), ("4", "07-01", "Station", "4.00"), ("5", "07-01", "Park", "7.00")]
 def s_file():
-    for _ in on("b01", "b03"):
+    for _ in on("b01", "b02"):
         cone(290, 420, 240, P("b01"), TEAL); ic("receipt", 290, 740, 170, P("b01:the till writes"), SOFT); off = max(0, (G.t - at("b01:and at the end")) * 260); 
         table(520, 200, [210, 260, 360, 260], ["bill", "day", "shop", "amount"], [((), 1)] * 9, P("b01:the till writes"), 46, 72)
         with clip(520, 276, 1080, 650):
             for i in range(10):
                 k = i + int(off // 72); r = ROWS[k % 5]; p = P(at("b01:which bill") + .1 * i); yy = 276 + 72 * i - off % 72 * (off > 0); [txt(t, 544 + [0, 210, 470, 830][j], yy + 50, 46, INK, "semi", a=p, rise=0) for j, t in enumerate((str(k + 1),) + r[1:])]
         q = P("b01:thirty four"); card(560, 480, 1010, 210, "y", q, 24, hard=GOLDD); txt("34,641 lines", 1065, 620, 130, INK, "bold", "c", q); txt("how did you get this number?", 1060, 860, 56, RED, "semi", "c", 0)
-    for _ in on("b02", "b03"): pass
+    for _ in on("b02", "b03"):
+        window(170, 190, 860, 620, "a spreadsheet", P("b02")); u = max(0, G.t - at("b02:you'd start")); off = (u * 240) % 62
+        with clip(174, 256, 852, 550, 0):
+            for j in range(11): [bar(210 + 200 * i, 275 + 62 * j - off, [130, 170, 110, 150][(i + j) % 4], 26, P("b02"), "d", 1, 8, edge=False) for i in range(4)]; line(174, 318 + 62 * j - off, 1026, 318 + 62 * j - off, P("b02"), HAIR, 2)
+        ic("mouse-pointer-click", 900 + 30 * math.sin(G.t * 2), 560 + 60 * math.sin(G.t * 1.3), 120, P("b02:and clicking"), RED); ic("repeat", 300, 900, 84, P("b02:and next month"), AMBER); txt("next month, all of it again", 370, 920, 58, AMBER, "semi", a=P("b02:and next month"))
+        person("pk2", 1680, 330, 170, P("b02:and if somebody"), "calm", -.5); speak(["How did you get", "this number?"], 1560, 240, "b02:how did", "w", "r", 52); person("giulia", 1180, 720, 200, P("b02:you'd say"), "oh", .4); speak("Good question.", 1330, 640, "b02:you'd say", "t", size=58)
     for _ in on("b03", "b06"):
         for _ in on("b03", "b04"): [(num(str(i + 1), 400, 290 + 150 * i, "t", P(at("b03:one line for") + .2 * i), 90, 90, 50, r=45), bar(490, 266 + 150 * i, [820, 980, 700, 900][i], 50, P(at("b03:one line for") + .2 * i, .7), "t", 1, 14)) for i in range(4)]; txt("every step is written down", 960, 930, 62, TEAL, "semi", "c", P("b03:one line for")); head("write it down", 960, 540, 170, TEAL, "c", a=V("b03", "b03:one line for"))
         for _ in on("b04"):
@@ -90,8 +95,8 @@ def s_group():
         [txt(k, 295 + 334 * i, 420, 46, COL[k], "semi", "c", P(u0 + 1.8)) for i, k in enumerate(SH)]; [(txt("sum", 295 + 334 * i, 700, 46, SOFT, "semi", "c", P(at("g02:add it up") + .1 * i)), arrow(295 + 334 * i, 715, 295 + 334 * i, 770, P(at("g02:add it up") + .1 * i), SOFT, 7)) for i in range(5)]
         q = P("g02:put the answers"); card(150, 790, 1626, 110, "y", q, 18, hard=GOLDD); [txt(f"${CLEAN[k]:,}", 295 + 334 * i, 862, 54, INK, "bold", "c", P(at("g02:put the answers") + .1 * i)) for i, k in enumerate(SH)]
         q = P("g03:group by shop"); editor(150, 180, 1626, 160, "", q); codeline('df.groupby("shop")["amount"].sum()', 210, 292, 58, q); [txt(t, 480 + 480 * i, 985, 52, TEAL, "semi", "c", P(c)) for i, (t, c) in enumerate((("split", "g03:split"), ("calculate", "g03:calculate"), ("put together", "g03:put together")))]
-    for _ in on("g04", "g05"): hbars([(k, CLEAN[k]) for k in SH], 620, 210, 900, 140, "g04", 90000, 62, each=["g04:harbour", "g04:station", "g04:old town", "g04:university", "g04:and park"]); loop(905, 815, 500, 84, P("g04:at the very bottom"), RED, 9)
-    for _ in on("g05", "g06"): txt("before tidying up", 960, 220, 62, SOFT, "semi", "c", P("g05")); hbars(RAW, 620, 260, 900, 112, "g05:before we", 90000, 56, hot=None); txt("one day twice", 1745, 318, 44, RED, "semi", "r", 0); loop(970, 297, 790, 64, V("g05:the top of", "g05:and harbour"), RED, 8); [loop(560 + [330, 200][i], [633, 857][i], [470, 380][i], 58, P("g05:was in two", .8), RED, 8) for i in range(2)]
+    for _ in on("g04", "g05"): hbars([(k, CLEAN[k]) for k in SH], 620, 210, 900, 140, "g04", 90000, 62, each=["g04:harbour", "g04:station", "g04:old town", "g04:university", "g04:and park"]); G.c.drawRoundRect(rect(410, 752, 1060, 128), 22, 22, stroke(RED, 9, P("g04:at the very bottom")))
+    for _ in on("g05", "g06"): txt("before tidying up", 960, 220, 62, SOFT, "semi", "c", P("g05")); hbars(RAW, 620, 260, 900, 112, "g05:before we", 90000, 56, hot=None); txt("one day twice", 1745, 318, 44, RED, "semi", "r", 0); G.c.drawRoundRect(rect(318, 249, 1432, 96), 18, 18, stroke(RED, 8, V("g05:the top of", "g05:and harbour"))); [G.c.drawRoundRect(rect(318, [585, 809][i], [1162, 882][i], 96), 18, 18, stroke(RED, 8, P("g05:was in two"))) for i in range(2)]
     for _ in on("g06"): who("giulia", None, 560, 480, 340, "g06", "sad", .4); cone(1240, 380, 260, P("g06"), RED); head("Park: last", 1240, 680, 130, RED, "c", "g06"); txt("so the bank was right?", 1240, 800, 64, INK, "semi", "c", P("g06:so the bank"))
 def s_merge():
     for _ in on("h01", "h02"): who("giulia", None, 420, 480, 340, "h01", "calm", .5); speak(["What isn't", "in it?"], 720, 300, "h01:what isn't", "g", "l", 150)
