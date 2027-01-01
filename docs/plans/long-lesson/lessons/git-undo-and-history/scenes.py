@@ -6,7 +6,7 @@ from kit import *
 from common import *
 TITLE = ["Undoing things in Git: restore,", "reset, revert and reflog"]; SUB = "three commits gone, one line to get them back"; SIGNS = ["pen-line", "mail", "images", "undo-2"]; NEXT = "Git with a team"
 CHAPTERS = dict(a="friday, three o'clock", b="three places", c="desk and envelope", d="reset", e="the rescue", f="the limits", g="already sent", h="undoing a merge", i="the password", j="on one page", k="your turn", l="in an interview", m="do it on purpose")
-kit.PEOPLE.update(lina=(0xFFE8B690, 0xFF3A2418, INDIGO, "bob"), col1=(0xFFC98E68, 0xFF241A1C, TEAL, "short"), col2=(0xFFEDC09C, 0xFF8A5A2B, 0xFFC9674E, "bun"))
+kit.PEOPLE.update(lina=(0xFFE8B690, 0xFF3A2418, INDIGO, "long"), col1=(0xFFC98E68, 0xFF241A1C, TEAL, "short"), col2=(0xFFEDC09C, 0xFF8A5A2B, 0xFFC9674E, "bun"))
 GRN, PINK, NOTE = 0xFF8FE0B5, 0xFFFF9C8C, 0xFFFFE566
 H5 = (("map", "Draw the map", "0102342"), ("map-pin", "Show bus stops", "3d1ba5b"), ("clock", "Timetable", "7118e6d"), ("bus", "Night buses", "3319f1d"), ("check-check", "Tests", "8170c6d"))
 def photo(n, t, x, y, a, s=1.0, k=INK, lost=0.0, rot=0.0, num_=""):
