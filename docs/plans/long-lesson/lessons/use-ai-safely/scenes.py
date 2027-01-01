@@ -16,7 +16,7 @@ def offers(x, y, a0, sel=None, hl=0.0, s=1.0, gap=250, tone=None):
 def s_open():
     m = P("a02", .8, io); person("meena", lerp(960, 250, m), lerp(300, 330, m), lerp(250, 230, m), P("a01"), "glad" if G.t < at("a03:forward") else "oh", .5 * m)
     with grp(960, 700, dx=-400 * m * 0, a=1 - P("a02-0.2", .4)): offers(460, 700, at("a01:five offers"))
-    hand("one morning", 1230, 320, 76, DEEP, a=V("a01:one morning", "a02", .8)); disc("bot", 1500, 420, 0.1, 0)
+    hand("one morning", 1230, 320, 76, DEEP, a=V("a01:one morning", "a02", .8)); pass
     if m > 0:
         window(470, 190, 1320, 560, "assistant", m); disc("bot", 560, 340, 50, m, "t"); bubble(650, 290, 1080, 120, "t", P("a02:this one")); typed(BEST, 690, 366, 46, DEEP, "semi", "a02:this one", 24, hold=.3)
         r = P("a03:forward"); bubble(650, 470, 1080, 120, "r", r); typed(EVIL, 690, 546, 46, RED, "semi", "a03:forward", 24, hold=.3); hand("for a price check", 690, 680, 64, RED, a=P("a03:for a price", .8))
@@ -98,7 +98,6 @@ def s_boxes():
                 p = P(c, 1.0); cx = 560 + 800 * i; g_ = P("d08" if not i else "d08:somebody counted")
                 for m in range(100): x, y = cx - 250 + 52 * (m % 10), 210 + 52 * (m // 10); on = clamp(p * 100 - m) * (m < v); G.c.drawCircle(x, y, 19, fill(mix(HAIR, k, on), b * g_))
                 head(f"{int(v * p)}%", cx, 880, 150, k, "c", c); txt(l, cx, 960, 48, SOFT, "semi", "c", g_)
-            hand("without a single name", 960, 1040 - 20, 0.1, RED, "c", 0)
 def s_group():
     G6 = [("senior", "north", 7), ("senior", "south", 5), ("middle", "north", 11), ("middle", "south", 9), ("junior", "north", 15), ("junior", "south", 13)]; cu = ["d09:three levels"] * 2 + ["d09:two regions"] * 2 + ["d10"] * 2
     a = P("d09"); e = 1 - P("d11:before you paste", .5)
@@ -109,7 +108,7 @@ def s_group():
             while n >= G6[gi][2]: n -= G6[gi][2]; gi += 1
             X = 190 + 560 * (gi // 2) + 60 * (n % 8) * .95; Y = 410 + 300 * (gi % 2) + 48 * (n // 8); x = lerp(150 + r.random() * 1600, X, ms); y = lerp(330 + r.random() * 600, Y, ms); G.c.drawCircle(x, y, 20, fill(mix([INDIGO, TEAL, AMBER][gi // 2], WHITE, .15), P(at("d09") + .01 * k)))
         for i, (l, rg, n) in enumerate(G6): x, y = 130 + 560 * (i // 2), 320 + 300 * (i % 2); c = P("d10:six groups") if 0 else ms; G.c.drawRoundRect(rect(x, y, 530, 270), 24, 24, stroke([INDIGO, TEAL, AMBER][i // 2], 4, c)); txt(f"{l}, {rg}", x + 30, y + 54, 38, INK, "semi", a=P("d09:three levels")); q = P(at("d10:the averages") + .08 * i); chip(f"average $ {(88, 82, 64, 61, 49, 46)[i]}k", x + 265, y + 220, 36, "w", q)
-        chip("at least 5 in each", 1540, 236, 48, "t", P("d10:at least five"), icon="users")
+        hand("nobody left to find", 960, 995, 84, TEAL, "c", V("d11", "d11:before you paste", .9)); chip("at least 5 in each", 1540, 236, 48, "t", P("d10:at least five"), icon="users")
     if e < 1:
         b = 1 - e; txt("Before you paste:", 960, 330, 64, SOFT, "semi", "c", b); head("Could a colleague", 960, 480, 120, INK, "c", "d11:could a colleague"); head("guess who this is?", 960, 620, 120, INK, "c", "d11:guess who"); chip("yes  =  it still has a name on it", 960, 810, 62, "r", P("d11:if yes"))
 def s_reach():
@@ -139,7 +138,7 @@ def s_ladder():
         s = P("e07:and there's a switch"); card(420, 200, 900, 130, "w", s, 26, hard=TEAL); toggle(460, 265, P("e07:she leaves that", .5, io) if 0 else 1, s, 1.1); txt("ask me before you do anything", 610, 282, 46, INK, "semi", a=s)
     if e < 1:
         g_ = 1 - P("e09-0.3", .35)
-        with grp(a=(1 - e) * g_): txt("older than AI", 960, 300, 60, SOFT, "semi", "c", P("e08")); head("least privilege", 960, 480, 160, DEEP, "c", "e08:it's called"); disc("user-round", 500, 720, 80, P("e08:give everyone"), "t"); txt("exactly what the job needs", 620, 742, 64, INK, "semi", a=P("e08:exactly what")); hand("nothing more", 960, 900, 84, RED, "c", P("e08:and nothing more", .8))
+        with grp(a=(1 - e) * g_): oa = P("e08:it's called-0.2", .6, io); txt("older than AI", 960, lerp(570, 300, oa), lerp(130, 60, oa), mix(INK, SOFT, oa), "semi", "c", P("e08")); head("least privilege", 960, 480, 160, DEEP, "c", "e08:it's called"); disc("user-round", 500, 720, 80, P("e08:give everyone"), "t"); txt("exactly what the job needs", 620, 742, 64, INK, "semi", a=P("e08:exactly what")); hand("nothing more", 960, 900, 84, RED, "c", P("e08:and nothing more", .8))
         if g_ < 1: b = 1 - g_; head("10 seconds", 620, 520, 150, TEAL, "c", "e09:about ten"); disc("timer", 620, 720, 90, P("e09"), "t"); k = P("e09:somebody tries"); sh = 8 * math.sin(G.t * 26) * pulse("e09:tries the door", 1.2); card(1180 + sh, 250, 380, 640, "a", P("e09:three quarters"), 14, hard=AMBER); G.c.drawCircle(1500 + sh, 590, 22, fill(AMBER, P("e09:three quarters"))); txt("10:15", 1370, 220, 54, INK, "head", "c", P("e09:three quarters")); hand("knock, knock", 1370, 960, 80, RED, "c", k)
 def s_pile():
     o = P("f02:but this is what", .8, io); head("Who wrote it?", 960, 540, 140, INK, "c", "f01", a=1 - P("f02-0.3", .35))
@@ -170,7 +169,7 @@ def s_inject():
     with grp(a=o):
         head("prompt injection", 960, 290, 130, RED, "c", "f07:prompt injection"); m = P("f07:a single email"); xs = [380, 960, 1540]; u = P("f07:read it", .8)
         for i, (n, l, c, t) in enumerate((("mail", "one email", "f07:a single email", "a"), ("bot", "the assistant reads it", "f07:the assistant read", "t"), ("building-2", "company data goes out", "f07:company data", "r"))): p = P(c); disc(n, xs[i], 560, 100, p, t); txt(l, xs[i], 730, 46, INK, "semi", "c", p)
-        flow(curve(500, 560, 840, 560), P("f07:the assistant read"), TEAL, 7, 3, 10); flow(curve(1080, 560, 1420, 560), P("f07:company data"), RED, 7, 3, 10); txt("2025", 380, 440, 0.1, SOFT); ic("mouse-pointer-click", 420, 890, 80, P("f07:nobody had to"), SOFT); cross(420, 890, 44, P(at("f07:nobody had to") + .3, .4), 9); txt("no click needed", 500, 908, 48, INK, "semi", a=P("f07:nobody had to")); chip("fixed, no sign of use", 1440, 890, 46, "t", P("f07:microsoft fixed"), icon="shield-check")
+        flow(curve(500, 560, 840, 560), P("f07:the assistant read"), TEAL, 7, 3, 10); flow(curve(1080, 560, 1420, 560), P("f07:company data"), RED, 7, 3, 10); ic("mouse-pointer-click", 420, 890, 80, P("f07:nobody had to"), SOFT); cross(420, 890, 44, P(at("f07:nobody had to") + .3, .4), 9); txt("no click needed", 500, 908, 48, INK, "semi", a=P("f07:nobody had to")); chip("fixed, no sign of use", 1440, 890, 46, "t", P("f07:microsoft fixed"), icon="shield-check")
     if o < 1:
         l_ = 1 - P("f10-0.3", .35)
         with grp(a=(1 - o) * l_):
@@ -211,7 +210,7 @@ def s_call():
         for i, (t, n, c) in enumerate((("urgent", "timer", "g07:it's urgent"), ("secret", "eye", "g07:it's secret"), ("money or data", "banknote", "g07:about money"))): x = 380 + 580 * i; p = P(c); ghost(x - 250, 220, 500, 340, P(at("g07") + .1 * i) * (1 - P(at(c) + .2, .3)), 26); card(x - 250, 220, 500, 340, "w", p, 26, hard=RED); disc(n, x, 350, 76, p, "r"); txt(t, x, 500, 54, INK, "semi", "c", p)
         b = P("g07:call back"); card(330, 660, 1260, 150, "t", b, 30, hard=TEAL); ic("phone", 430, 735, 74, b, TEAL); txt("call back, on a number you already had", 510, 754, 50, TEAL, "semi", a=b); hand("a real boss will wait", 960, 930, 80, DEEP, "c", P("g07:a real boss", .8))
 def s_out():
-    o = P("h02", .8, io); head("Whatever you send,", 960, 440, 110, INK, "c", "h01:whatever you", a=1 - P("h02-0.3", .35)); head("it's yours.", 960, 590, 150, TEAL, "c", "h01:it's yours", a=1 - P("h02-0.3", .35)); head("What comes out?", 960, 440, 0.1, INK)
+    o = P("h02", .8, io); head("Whatever you send,", 960, 440, 110, INK, "c", "h01:whatever you", a=1 - P("h02-0.3", .35)); head("it's yours.", 960, 590, 150, TEAL, "c", "h01:it's yours", a=1 - P("h02-0.3", .35))
     if o > 0:
         a = P("h02"); X, Y = 620, 230; e = P("h02:she checks every", .1); person("meena", 330, 420, 260, a, "glad", .6); card(X, Y, 1130, 560, "w", a, 20, hard=TEAL)
         for j in range(5): txt(f"offer {j + 1}", X + 330 + 165 * j, Y + 70, 34, SOFT, "semi", "c", a)

@@ -75,7 +75,7 @@ def s_gaps():
         W_ = "Write a message about weekend classes.".split(); x = 200; f = P("b04:six words")
         for i, w in enumerate(W_): ww = tw(w, 56, "semi"); txt(w, x, 300, 56, INK, "semi", a=P(at("b04") + .08 * i)); num(str(i + 1), x + ww / 2, 370, "y", P(at("b04:six words") + .09 * i), 62, 62, 36, r=31); x += ww + 30
         gaps(200, 450, GC, None, 740, 1.15, 1, 2, "b05:three sensible"); 
-        head("7 gaps", 1360, 890, 110, RED, "c", "b05:seven gaps"); hand("it won't leave one open", 1360, 980, 0.1, RED)
+        head("7 gaps", 1360, 890, 110, RED, "c", "b05:seven gaps")
         disc("bot", 1580, 300, 80, P("b04:why does it"), "t")
     if o < 1:
         a = 1 - o; z = P("b07", .6, io); S7 = ["b06:three for the first", "b06:three for the second"] + [at("b06:and so on") + .25 * i for i in range(5)]
