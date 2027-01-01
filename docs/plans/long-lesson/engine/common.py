@@ -167,6 +167,7 @@ def grey(x, y, w, n, a, st=60, h=18, seed=0):
 def fit(s, x, y, w, size=52, color=INK, f="semi", al="c", a=1.0): txt(s, x, y, min(size, size * w / max(1, tw(s, size, f))), color, f, al, a)
 def tile(x, y, w, h, show, cue, icon, tone, title, sub=None, scue=None, size=52, ssize=42, scolor=None, until=None):
     """A standing card: a dashed place with a pale icon from `show`, then the card with icon, title and a line under it from `cue`."""
+    n = 0 if not sub else 1 if isinstance(sub, str) else len(sub); need = h * (.33 if sub else .42) + min(w, h) * (.18 if sub else .2) + 22; k = min(1, (h - need) / max(1, size * 1.45 + n * ssize * 1.45)); size *= k; ssize *= k
     f = 1 if until is None else 1 - P(until, .3, io); p = P(cue) * f; q = P(show, .6) * (1 - P(cue, .2)) * f; r = min(w, h) * (.18 if sub else .2); cy = y + h * (.33 if sub else .42); ghost(x, y, w, h, q, 24); ic(icon, x + w / 2, cy, r * 1.1, q, HAIR)
     if p > 0: card(x, y, w, h, "w", p, 24, hard=TONES[tone][0]); disc(icon, x + w / 2, cy, r, p, tone); fit(title, x + w / 2, cy + r + size * 1.45, w - 50, size, a=p)
     if sub: [fit(s, x + w / 2, cy + r + size * 1.45 + ssize * 1.45 + i * ssize * 1.3, w - 50, ssize, scolor or TONES[tone][0], a=P(scue or cue) * f) for i, s in enumerate([sub] if isinstance(sub, str) else sub)]
