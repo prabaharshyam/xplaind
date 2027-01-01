@@ -136,6 +136,7 @@ def card(x, y, w, h, tone="w", a=1.0, r=16, sw=3, hard=None, soft=True, fillc=No
         log("b", x, y, w, h, a)
 def chip(s, cx, cy, size=40, tone="w", a=1.0, w=None, hard=None, f="semi", icon=None, h=None, r=14):
     """A word on a tab. Returns its width."""
+    if w: size = min(size, (w - 30) / (tw(s, 1, f) + (1.5 if icon else 0)))
     iw = size * 1.5 if icon else 0; w = w or tw(s, size, f) + size * 1.3 + iw; h = h or size * 1.9
     if a <= 0.004: return w
     if hard is None and tone == "w": hard = DEEP
