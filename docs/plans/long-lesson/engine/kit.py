@@ -289,7 +289,8 @@ def disc(name, cx, cy, r=56, a=1.0, tone="t", color=None):
 # ---- people
 PEOPLE = dict(asha=(0xFFC98E68, 0xFF2B2024, TEAL, "bun"), sam=(0xFFE8B690, 0xFF6A4329, 0xFF3E6FA8, "short"), maria=(0xFFDDA57C, 0xFF4A2B1F, 0xFFC9674E, "long"), divya=(0xFFB87A55, 0xFF1E1A1D, 0xFFB36B05, "braid"),
     lucas=(0xFFEDC09C, 0xFF3A2A22, 0xFF0F4B50, "curly"), tom=(0xFFF0C8A6, 0xFFB5793B, 0xFF5D6B6C, "short"), nina=(0xFF8E5B3F, 0xFF201719, INDIGO, "long"), leo=(0xFFA86F4B, 0xFF221A1A, 0xFF2F7F6A, "curly"), sana=(0xFFD49C74, 0xFF2A1C1A, 0xFF8A4B86, "bun"),
-    desk=(0xFFCB9470, 0xFF55443A, 0xFF524BA6, "short"), new=(0xFFE3B48E, 0xFF2D2A33, 0xFFE2B800, "curly"))
+    desk=(0xFFCB9470, 0xFF55443A, 0xFF524BA6, "short"), new=(0xFFE3B48E, 0xFF2D2A33, 0xFFE2B800, "curly"),
+    meena=(0xFFBE8860, 0xFF1F1719, INDIGO, "long"), ravi=(0xFFA9714C, 0xFF1C1716, 0xFFB36B05, "short"), imran=(0xFFC08A62, 0xFF241A18, 0xFF2F7F6A, "short"), priya=(0xFFB57B54, 0xFF1B1517, 0xFFC9674E, "braid"), jonas=(0xFFF1CBAA, 0xFFC79A4B, 0xFF3E6FA8, "short"), boss=(0xFFB98560, 0xFF8E9496, 0xFF33424A, "short"))
 def person(who, cx, cy, s=200, a=1.0, mood="calm", look=0.0, talk=False, ring=True, bg=None, glasses=None, tilt=0):
     """A bust in a round window. mood: calm, glad, oh, sad. look: -1 left to 1 right."""
     if a <= .004: return

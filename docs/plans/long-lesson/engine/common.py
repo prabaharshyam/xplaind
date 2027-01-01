@@ -79,3 +79,21 @@ def term(x, y, w, h, rows, title="terminal", a=1.0, size=36, lh=1.48, cps=22, sc
                 if k == "y": marker(x + 36, yy - size * .86, tw(r[1], size, "mono"), size * 1.2, p, MARK, 1)
                 txt(r[1], x + 36, yy, size, {"o": 0xFFBFD0CF, "r": 0xFFFF9C8C, "g": 0xFF8FE0B5, "y": INK, "d": NDIM}[k], "mono", a=p * a)
     return Y
+
+# ---- things on a desk, used by several lessons
+def doc(x, y, w, h, a, title="", tone=None, seed=0, n=None, tsize=36, fade=1.0, top=None):
+    """A page with a title and grey lines of text."""
+    if a <= .004: return
+    card(x, y, w, h, "w", a, 14, hard=tone or mix(DEEP, PAPER, .5)); r = np.random.default_rng(seed + 1); y0 = y + (top or (84 if title else 44)); st = 36
+    if title: txt(title, x + 30, y + 56, tsize, INK, "semi", a=a)
+    for i in range(n if n is not None else int((h - (y0 - y) - 24) / st)): bar(x + 30, y0 + st * i, (w - 60) * (.62 + .38 * r.random()), 13, 1, "d", a * fade, 6, edge=False)
+def clockface(cx, cy, r, h, m, a=1.0, color=INK):
+    """A clock showing h:m; both may be fractions, so the hands can sweep."""
+    if a <= .004: return
+    with pop(cx, cy, a):
+        G.c.drawCircle(cx, cy, r, fill(WHITE, a)); G.c.drawCircle(cx, cy, r, stroke(color, max(5, r * .06), a))
+        for k in range(12): u = k * math.pi / 6; G.c.drawLine(cx + r * .8 * math.sin(u), cy - r * .8 * math.cos(u), cx + r * .88 * math.sin(u), cy - r * .88 * math.cos(u), stroke(SOFT, max(3, r * .03), a))
+        for u, l, k, w in (((h + m / 60) * math.pi / 6, .5, INK, .085), (m * math.pi / 30, .7, TEAL, .055)): G.c.drawLine(cx, cy, cx + r * l * math.sin(u), cy - r * l * math.cos(u), stroke(k, r * w, a))
+def toggle(x, y, on, a=1.0, s=1.0):
+    """A switch; on runs from 0 to 1."""
+    if a > .004: G.c.drawRoundRect(rect(x, y - 30 * s, 110 * s, 60 * s), 30 * s, 30 * s, fill(mix(HAIR, TEAL, on), a)); G.c.drawCircle(x + lerp(30, 80, on) * s, y, 23 * s, fill(WHITE, a))
