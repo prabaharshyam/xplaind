@@ -50,7 +50,7 @@ def s_open():
     b = P("a04")
     if b > 0:
         with grp(a=1 - P("a05-0.3", .35)):
-            for i, (n, t, c) in enumerate((("wallet", "a better tool", "a04:a better tool"), ("lock", "a secret trick", "a04:a secret trick"), ("sparkles", "a magic word", "a04:a magic word"))): x = 400 + 560 * i; soon(x - 220, 320, 440, 420, "a04", at(c), 28); p = P(c); card(x - 220, 320, 440, 420, "w", p, 28, hard=mix(HAIR, SOFT, .4)); disc(n, x, 480, 96, p, "d"); txt(t, x, 670, 56, INK, "semi", "c", p); cross(x, 480, 70, P(at(c) + .35, .5), 14)
+            for i, (n, t, c) in enumerate((("wallet", "a better tool", "a04:a better tool"), ("lock", "a secret trick", "a04:a secret trick"), ("sparkles", "a magic word", "a04:a magic word"))): x = 400 + 560 * i; soon(x - 220, 320, 440, 420, "a04", at(c), 28); p = P(c); txt("?", x, 590, 170, HAIR, "bold", "c", V("a04", c)); card(x - 220, 320, 440, 420, "w", p, 28, hard=mix(HAIR, SOFT, .4)); disc(n, x, 480, 96, p, "d"); txt(t, x, 670, 56, INK, "semi", "c", p); cross(x, 480, 70, P(at(c) + .35, .5), 14)
     if G.t > at("a05") - .1:
         with grp(a=1 - P("a06-0.3", .35)): head("So what did he change?", 960, 560, 130, INK, "c", "a05"); guess("a05", 960, 760)
     d = P("a06")
@@ -183,7 +183,7 @@ def s_number():
                 txt(t, x + 195, 810, 54, INK, "semi", "c", p * (1 - .6 * hit * (i != 0)))
             ic("phone" if 0 else "smartphone", 420, 940, 90, P("e03:on a phone"), DEEP); txt("in the evening, with a hungry child", 500, 958, 54, DEEP, "semi", a=P("e03:in the evening"))
 def s_format():
-    o = 1 - P("e07-0.3", .35); L_ = [("Under 80 words.", "e04:under eighty"), ("Friendly.", "e04:friendly"), ("One emoji at most.", "e04:one emoji"), ("Start with the date.", "e04:start with"), ("English, then simple Tamil.", "e04:write it in english")]
+    o = 1 - P("e07:under eighty-0.4", .35); L_ = [("Under 80 words.", "e04:under eighty"), ("Friendly.", "e04:friendly"), ("One emoji at most.", "e04:one emoji"), ("Start with the date.", "e04:start with"), ("English, then simple Tamil.", "e04:write it in english")]
     with grp(a=o):
         card(130, 200, 760, 640, "w", P("e04"), 24, hard=TEAL); [G.c.drawCircle(190, 300 + 110 * i, 11, fill(TEAL, P(c))) or grey(224, 300 + 110 * i, 480 - 90 * (i % 2), 1, V("e04", c), 44, 20) or txt(t, 224, 316 + 110 * i, 47, INK, "semi", a=P(c)) for i, (t, c) in enumerate(L_)]
         x0, y0, p = 980, 210, 10.2; C = [1] * 6 + [P("e05", .8, io)]; dots(x0, y0, p, C, P("e04")); tx, ty = target(x0, y0, p); loop(tx, ty, 52, 52, P("e05:there's one", .8), RED, 7); head("1", 1390, 770, 250, TEAL, "c", "e05+0.7"); head("3", 1390, 770, 250, TEAL, "c", a=P("e04") * (1 - P("e05+0.4", .3))); guess("e06", 1390, 900, "which three?")
@@ -252,6 +252,7 @@ def s_cant():
     o = 1 - P("j03-0.3", .35)
     with grp(a=o):
         for i, (t, n, c, tn) in enumerate((("It can't make it true.", "scale", "j01:it can't make", "a"), ("It can't keep a secret.", "lock-open", "j02", "r"))):
+            txt(str(i + 1), 540 + 850 * i, 590, 200, HAIR, "bold", "c", V("j01", c))
             x = 130 + 860 * i; p = P(c); soon(x, 210, 800, 640, "j01", at(c), 28); card(x, 210, 800, 640, "w", p, 28, hard=[AMBER, RED][i]); disc(n, x + 400, 370, 92, p, tn); txt(t, x + 400, 540, 60, INK, "semi", "c", p)
         txt("his facts: right", 530, 650, 50, TEAL, "semi", "c", P("j01:ravi's facts")); txt("not sure? check it", 530, 740, 50, RED, "semi", "c", P("j01:you have to check")); [(txt(t, 1390, 630 + 78 * i, 50, RED, "semi", "c", P(c)), line(1390 - tw(t, 50, "semi") / 2 - 12, 615 + 78 * i, 1390 + tw(t, 50, "semi") / 2 + 12, 615 + 78 * i, P(at(c) + .5), RED, 6)) for i, (t, c) in enumerate((("passwords", "j02:passwords"), ("bank details", "j02:no bank"), ("company secrets", "j02:nothing from work")))]
     if o < 1:
