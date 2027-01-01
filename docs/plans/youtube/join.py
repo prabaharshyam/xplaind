@@ -1,10 +1,9 @@
 """Joins the pieces around a lesson. plan: where the Subscribe card goes and where the lesson ends. join: one MP4, one sound track, one captions file."""
 import json, os, re, subprocess, sys
 import numpy as np
+from join_times import caps, parts
 cmd, F, V, D = sys.argv[1:5]; FPS = 60; SR = 48000; W, H = 1920, 1080
 run = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
-sec = lambda s: sum(float(x) * 60 ** i for i, x in enumerate(reversed(s.split(":"))))
-def caps(p): return [(sec(a), sec(b), c.strip()) for a, b, c in re.findall(r"([\d:.]+) --> ([\d:.]+)[^\n]*\n((?:[^\n]+\n?)+)", open(p, encoding="utf8").read())]
 probe = lambda p, e: subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", *e, "-of", "csv=p=0", p], capture_output=True, text=True).stdout.replace(",", "").split()
 length = lambda p: int(probe(p, ["-count_packets", "-show_entries", "stream=nb_read_packets"])[0])
 def grey(t): return np.frombuffer(subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", F, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout, np.uint8).reshape(H, W)
@@ -14,8 +13,7 @@ if cmd == "plan":
     # the card comes in with the new part of the lesson that starts nearest to the middle, and never in a pause left for thinking
     if len(sys.argv) > 5: at = float(sys.argv[5])
     else:
-        L = [l.split(" | ", 1) for l in open(os.path.join(os.environ["YT_ENGINE"], "../lessons", os.environ["YT_LESSON"], "script.txt"), encoding="utf8") if " | " in l]; cl = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
-        new = [cl(b[1])[:16] for a, b in zip(L, L[1:]) if a[0][0] != b[0][0]]; g = [a[1] for a, b, c in zip(C, C[1:], C[2:] + C[-1:]) if any(cl(b[2] + c[2]).startswith(s) for s in new) and not a[2].endswith(("?", "..."))]; at = min(g, key=lambda v: abs(v - mid)) + .1
+        S = parts(os.environ["YT_LESSON"], C); before = lambda s: max((c for c in C if c[1] <= s + .01), default=(0, 0, "?"))[2]; at = min((s for s in S.values() if s > 60 and not before(s).endswith(("?", "..."))), key=lambda v: abs(v - mid)) - .95
     open(f"{D}/at.txt", "w").write(f"{at:.3f}"); end = None
     for f in range(int(C[-1][1] * FPS), n):          # the lesson's own end card starts after a moment of empty paper: cut there, the outro takes over
         z = grey(f / FPS)[130:1000]
@@ -42,4 +40,4 @@ else:
     for v, o, lim in ((caps(f"{D}/front.vtt"), 0, nf / FPS), (C, nf / FPS, end / FPS), (caps(f"{D}/back.vtt"), (nf + end) / FPS, nb / FPS)): rows += [(p + o, min(e, lim) + o, w) for p, e, w in v if p < lim]
     open(out[:-4] + ".vtt", "w", encoding="utf8").write("WEBVTT\n\n" + "\n".join(f"{f(p)} --> {f(e)}\n{w}\n" for p, e, w in rows)); g = lambda t: "%02d:%02d:%06.3f" % (t // 3600, t % 3600 // 60, t % 60)
     open(out[:-4] + ".srt", "w", encoding="utf8").write("\n".join(f"{i}\n{f(p).replace('.', ',')} --> {f(e).replace('.', ',')}\n{w}\n" for i, (p, e, w) in enumerate(rows, 1)))
-    print(out, length(out) / FPS, "s: front", nf / FPS, "lesson", end / FPS, "outro", nb / FPS)
+    P = json.load(open(f"{D}/plan.json")); P["front"] = nf / FPS; json.dump(P, open(f"{D}/plan.json", "w")); print(out, length(out) / FPS, "s: front", nf / FPS, "lesson", end / FPS, "outro", nb / FPS)

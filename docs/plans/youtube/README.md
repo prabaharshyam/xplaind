@@ -1,0 +1,17 @@
+# YouTube versions of the long lessons (VID-5)
+
+What the owner asked for, the final copy and what is open: `docs/HANDOVER.md`, section 16. This folder makes one upload-ready file per lesson: opening, intro, the lesson with the Subscribe card on top of its middle, outro, and captions that fit the joined film.
+
+- `openings.txt`: the spoken opening of all 71 videos. `parts/front/script.txt` (intro) and `parts/back/script.txt` (outro) are the same in every video.
+- `lessons/<id>/opening.py` and `opening.txt`: the drawings and words of one opening. `lessons/<id>/meta.json`: title, description, chapter names, tags.
+- `parts/front/scenes.py`, `parts/back/scenes.py`: the drawings of the intro and outro. `yt.py` renders them with the kit of `docs/plans/long-lesson/engine`; `join.py` joins; `describe.py` writes the title, description with chapter times, and tags.
+- `thumb.py` and `lessons/<id>/thumb.json`: a first thumbnail layout, left here as a start for the owner's own thumbnail session.
+
+## Make one
+1. Set up the long-lesson engine (its README: Python with skia-python, numpy, scipy, soundfile, ffmpeg, fonts in `/tmp/fonts`). `export YT_ENGINE=<long-lesson>/engine`.
+2. The recordings stay outside this repo: one folder with `a01…` (opening), `b01…` (intro) and `o01…` (outro), each a FLAC or WAV with a JSON of word times. `export FILM_VOICE=<that folder>`. Without it, everything is drawn on guessed timing.
+3. `./make.sh <lesson id> <lesson film.mp4> <lesson captions.vtt> <out folder> [second for the Subscribe card]`. About two minutes on four cores.
+
+The lesson's pictures are copied, not encoded again, except under the card and in the last second. The lesson's own end card is cut, because the outro takes its place. The card comes in with the part of the lesson that starts nearest to the middle, never in a pause left for thinking. `YT_PHOTO` and `YT_CROP` change the owner's photo (now the one from the site's About page).
+
+Look at it: `YT_LESSON=what-is-ai YT_SIDE=front python yt.py sheet out.png 1`.

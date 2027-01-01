@@ -9,3 +9,4 @@ export YT_GRID=$(cat "$W/grid.txt")
 YT_SIDE=front $PY yt.py sound "$W/front.wav" 2>/dev/null & YT_SIDE=back $PY yt.py sound "$W/back.wav" 2>/dev/null & wait
 for s in front back; do YT_SIDE=$s $PY yt.py captions "$W/$s.vtt" 2>/dev/null; done
 $PY join.py join "$F" "$V" "$W" "$O/$1.mp4"
+$PY describe.py "$1" "$O/$1.mp4" "$V" "$W"

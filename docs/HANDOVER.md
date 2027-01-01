@@ -1125,7 +1125,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 
 ## 16. YouTube versions of the 71 basics lessons (VID-5)
 
-Started 2 Jan 2027. **Status: one version of the intro and outro, from the owner's own words, waits for their yes. No visuals, voice, thumbnail or upload yet.** Keep this section current until the last video is handed over.
+Started 2 Jan 2027. **Status: the intro and outro copy is final. Their visuals, the Subscribe card and the joining are made; the sample, What AI is, waits for the owner's recorded voice.** Keep this section current until the last video is handed over.
 
 ### What the owner asked for (2 Jan 2027, their words)
 
@@ -1145,19 +1145,23 @@ Started 2 Jan 2027. **Status: one version of the intro and outro, from the owner
 
 Then: "Also, mention all these in the handover document, every single thing, so the context doesn't get diluted/missed."
 
+Also: "so when giving me the final video, give the video with the intro and outro attached with the lesson video." And on thumbnails: "for creating a thumbnail for all these videos, I'll create a separate session in CLaude code so that I can have that dedicatedly for the thumbnails going forward."
+
 ### Each YouTube video, start to end
 
+One file per lesson, everything joined and ready to upload, with a captions file that fits the joined video. How it is made: `docs/plans/youtube/README.md`.
+
 1. **Intro**, new, in the owner's cloned voice with its own visuals: what this video gives you, a short intro of the owner, then "let's dive into the video".
-2. **The lesson video**, exactly as made for the app. It opens on the lesson's title, and that stays.
-3. **Subscribe animation**, simple and attractive, about halfway through the lesson. Planned without voice, at a pause between two parts, so it doesn't talk over the lesson.
+2. **The lesson video** as made for the app. It opens on the lesson's title, and that stays. Only its own 5-second end card is cut, because the outro follows.
+3. **Subscribe animation**, simple and attractive, about halfway through the lesson. It has no voice, only a soft click and a bell, and comes in where a new part starts, never in a pause left for thinking.
 4. **Outro**, new, in the cloned voice with its own visuals: a card that asks people to subscribe to master AI and move into an AI role, then a short pitch for xplaind.app (the AI mock interview with Zarina, interview questions and answers, papers, projects, roadmaps).
 
-With each video: a **thumbnail** with the owner's picture, a **title**, and a **description** built on keywords that were really checked. The owner uploads. Nothing is published to YouTube from a session, and nothing changes on the site.
+With each video: a **title**, and a **description** built on keywords that were really checked. The owner uploads. Nothing is published to YouTube from a session, and nothing changes on the site.
 
 ### Order of work
 
-1. Intro and outro copy. The owner finalises it. **We are here.**
-2. Visuals, voice and thumbnail, only after that, with one finished sample first (suggested: What AI is).
+1. Intro and outro copy. Final since 2 Jan.
+2. Visuals and voice, with What AI is as the finished sample the owner approves first. **We are here.**
 3. Titles and descriptions for all 71.
 4. The rest in batches, as each lesson is finished in the owner's voice.
 
@@ -1178,10 +1182,10 @@ With each video: a **thumbnail** with the owner's picture, a **title**, and a **
 - Promise only what the site has. Spoken lines carry no counts or prices, because they go out of date and the recording can't be changed. Checked on the live site on 2 Jan 2027: 11 roadmaps, 500 interview questions with model answers, 27 guided projects, a papers and books library, and Zarina's mock interview with a detailed report (2 questions to try, the full one in Pro).
 - An opening line never gives away the lesson's puzzle. What AI is asks which of five things isn't AI, so its intro can't say "a spreadsheet isn't AI".
 - Spoken aloud, "xplaind.app" sounds like "explained.app". The owner doesn't want the spelling spoken ("no need to mention Without 2 Es"), so the address must be large and clear on screen while it is said.
-- Thumbnails: the owner's real photo with face, body and expression unchanged; background, text and layout are ours. Don't copy another creator's thumbnail.
+- Thumbnails (made in the owner's own Claude Code session since 2 Jan, not in this task): the owner's real photo with face, body and expression unchanged; background, text and layout are ours. Don't copy another creator's thumbnail.
 - Creators the owner looks up to: Varun Mayya, Ali Abdaal, Tina Huang, 100xEngineers, Rishi Udapurkar.
 
-### Copy, 2 Jan 2027: one version, waiting for the owner's yes
+### Final copy (owner, 2 Jan 2027: "Yes, it's final")
 
 The first two drafts (Intro 1 and 2, Outro 1 and 2) are dropped. The owner answered with their own words:
 
@@ -1193,13 +1197,15 @@ The first two drafts (Intro 1 and 2, Outro 1 and 2) are dropped. The owner answe
 
 **Order of the intro:** opening lines for this lesson, then the intro below. Never add the company's name to it.
 
-**Intro (waiting for a yes):** "Hi there! I'm Shyam. I've been working in AI for the past couple of years, and I'm now at one of the world's top automobile companies. My mission is to make AI simple and less intimidating, and help you move into an AI role before AI replaces yours, without wasting months, and lakhs of rupees, on the wrong courses. Let's dive into the video."
+**Intro:** "Hi there! I'm Shyam. I've been working in AI for the past couple of years, and I'm now at one of the world's top automobile companies. My mission is to make AI simple and less intimidating, and help you move into an AI role before AI replaces yours, without wasting months, and lakhs of rupees, on the wrong courses. Let's dive into the video."
 
-**Outro (waiting for a yes):** "If this was helpful, please consider subscribing. It encourages me to make more videos like this and help everyone learn AI. And when you're ready to go further, everything you need is on xplaind.app. See you in the next one."
+**Outro:** "If this was helpful, please consider subscribing. It encourages me to make more videos like this and help everyone learn AI. And when you're ready to go further, everything you need is on xplaind.app. See you in the next one."
 
 **Outro visuals:** the features are shown, not spoken. The Subscribe button first, then quick looks at roadmaps, interview Q&As, projects, papers, and the mock interview with Zarina and its report, ending on xplaind.app written out.
 
 **Opening lines**, two or three sentences, 35 words at most: the question the learner already has, then what they can do by the end.
+
+All 71 are in `docs/plans/youtube/openings.txt`. Three of them:
 
 - What AI is: "AI, machine learning, ChatGPT. What's really the difference? In this video, we'll build three tiny versions by hand, on paper. After that, you won't mix them up again."
 - Python basics: "Never written a line of code? That's fine. In this video, you'll build your first small program from nothing, and catch a mistake that Python itself won't tell you about."
@@ -1207,12 +1213,24 @@ The first two drafts (Intro 1 and 2, Outro 1 and 2) are dropped. The owner answe
 
 **Subscribe moment, on screen only:** "Subscribe. Master AI, one lesson at a time."
 
+### Titles and descriptions
+
+Made by `describe.py` from `lessons/<id>/meta.json`, with chapter times taken from the joined video. Rules from YouTube Help, read 2 Jan 2027: a description of its own for every video, the one or two main search terms in both the title and the first lines, at most 5,000 characters, chapters from 00:00 with at least three of 10 seconds or more.
+
+Checked on YouTube for What AI is (2 Jan 2027): its search box suggests "ai vs machine learning", "ai vs machine learning vs generative ai" and "artificial intelligence and machine learning (ai/ml)". The top videos for the first have 1.5 million and 4 million views, so people do search for it, and a new channel will find it hard to rank for. That is why the title adds "LLMs" and "explained by hand". No search volumes were available.
+
+### Thumbnails: notes for the owner's session
+
+- A first layout is in `docs/plans/youtube/thumb.py` with the words in `lessons/what-is-ai/thumb.json`; it needs a cut-out photo (`YT_CUT`, plus the same file ending in `-rim.png` for the white line around the person).
+- Idea: dark teal notebook page (#1B7B77 to #08272B), the owner on the left looking at the words, three white notebook cards "AI", "ML" and "ChatGPT" on the right, and a yellow strip under them: "Same thing?" Four words at most, readable at 168 pixels wide, nothing in the bottom right corner, where YouTube puts the length.
+- Avoid crossed-out equals signs (AI ≠ ML ≠ DL): another channel already uses that.
+- The photo on the site's About page works for it: it cuts out cleanly, but it is only 640 by 800 pixels.
+
 ### Still open
 
-- The owner's yes to the intro and outro above. No voice or visuals before it.
-- Two or three photos of the owner for the thumbnail (asked for on 2 Jan).
-- Opening lines for the other 68 lessons, after the copy is final.
-- Keyword check for titles and descriptions. `docs/seo-keywords.md` covers the site, not YouTube.
+- The recorded opening, intro and outro, then the owner's approval of the sample.
+- The other 70 openings: recordings, and drawings for each.
+- Titles, descriptions and a YouTube search check for the other 70, once the sample is approved.
 
 ---
 
