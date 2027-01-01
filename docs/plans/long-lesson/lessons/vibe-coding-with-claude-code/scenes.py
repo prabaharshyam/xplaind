@@ -49,6 +49,9 @@ def s_hands():
             for i, (n, t, c) in enumerate(S): u = -math.pi / 2 + i * math.pi / 2; x, y = 1400 + 230 * math.cos(u), 610 + 195 * math.sin(u); disc(n, x, y, 62, P(c), "w"); txt(t, x, y + 104, 42, INK, "semi", "c", P(c))
             with grp(1400, 610, r=(G.t * 60) % 360 * (G.t > at("c02:and then it tries"))): ic("refresh-cw", 1400, 610, 130, P("c02:and then it tries"), TEAL)
     for _ in on("c03", "c05"):
+        q = V("c03", "c03:is called")
+        with grp(960, 480, r=(G.t * 70) % 360): ic("refresh-cw", 960, 480, 260, q, TEAL)
+        txt("it works in a loop", 960, 760, 84, INK, "semi", "c", q)
         head("an agent", 960, 320, 160, TEAL, "c", "c03:is called"); [thing(n, t, 300 + 440 * i, 560, c, k, 100, 52) for i, (n, t, c, k) in enumerate((("terminal", "terminal", "c03:in the terminal", "t"), ("file-text", "editor", "c03:in your editor", "i"), ("monitor", "app", "c03:in the app", "a"), ("globe", "browser", "c03:or in the", "t")))]
         q = P("c04"); card(420, 800, 1080, 150, "y", q, 22, hard=GOLDD); ic("receipt", 510, 875, 80, q, GOLDD); txt("not in the free plan: check today's price", 580, 892, 46, INK, "semi", a=q)
     for _ in on("c05"):
@@ -60,6 +63,7 @@ def s_hands():
         hand("you can always go back", 1350, 390, 92, TEAL, "c", P("c05:then nothing", 1.0))
 def s_page():
     for _ in on("d01", "d03"):
+        q = V("d01", "d01:build me"); person("nora", 960, 470, 320, q, "glad"); txt("Nora", 960, 720, 72, INK, "semi", "c", q)
         speak("Build me an app to split bills.", 300, 210, "d01:build me", "g", "l", 72); 
         for i, (t, n, c) in enumerate((("accounts", "users", "d02:accounts"), ("passwords", "lock", "d02:passwords"), ("dark mode", "moon", "d02:a dark"), ("4 currencies", "banknote", "d02:four"))): p = P(c); w = wob(i, 7); disc(n, 360 + 400 * i + w[0], 590 + w[1], 100, p, "r"); txt(t, 360 + 400 * i, 760, 54, INK, "semi", "c", p)
         hand("it has to guess, and it guesses big", 960, 930, 88, RED, "c", P("d02:but it has", 1.1)); guess("d01", 960, 560, "what would she get?")
@@ -82,8 +86,9 @@ def s_plan():
         D = ((0, "list", "the list"), (1, "calculator", "the sum"), (2, "download", "saving"), (3, "globe", "online")); [card(140, 210 + 180 * i, 560, 150, "t" if i == 0 and G.t > at("e05:it works") else "w", P(at("e05") + .1 * i), 20, hard=TEAL if i == 0 else DEEP) or (ic(n, 230, 285 + 180 * i, 80, P(at("e05") + .1 * i), TEAL if i == 0 else SOFT), txt(t, 310, 304 + 180 * i, 56, INK if i == 0 else SOFT, "semi", a=P(at("e05") + .1 * i))) for i, n, t in D]; mark(640, 285, True, P("e05:it works"), 40); 
         phone(900, 180, 420, 790, P("e05:she looks")); typed("pizza", 950, 400, 64, INK, "semi", "e05:she types", 8, True, P("e05:she looks")); G.c.drawRoundRect(rect(934, 330, 352, 100), 16, 16, stroke(TEAL, 5, P("e05:she looks"))); ic("pizza", 1110, 620, 170, P("e05:it works"), TEAL); ic("camera", 1560, 400, 190, P("e05:photo"), INDIGO); txt("photo", 1560, 560, 60, INDIGO, "semi", "c", P("e05:photo")); guess("e06", 1630, 780, "why not all four?")
     for _ in on("e07"):
-        for i in range(44): p = P(at("e07:but you'd have") + .02 * i); bar(200, 230 + 16.5 * i, 520 * (.4 + .6 * abs(math.sin(i * 2.3))), 9, 1, "r", p, 4, edge=False)
-        mark(820, 330, False, P("e07:and nobody"), 60); [card(1020 + 380 * (i % 2), 280 + 300 * (i // 2), 320, 240, "t", P(at("e07:if the steps") + .15 * i), 18, hard=TEAL) or [bar(1050 + 380 * (i % 2), 330 + 300 * (i // 2) + 44 * j, 240 * (.5 + .5 * abs(math.sin(i + j))), 16, 1, "t", P(at("e07:if the steps") + .15 * i), 8, edge=False) for j in range(4)] for i in range(4)]; hand("small steps, and you really look", 1390, 950, 72, TEAL, "c", P("e07:you really", .9))
+        for i in range(44): p = P(at("e07") + .02 * i); G.c.drawRoundRect(rect(200, 230 + 16.5 * i, 520 * (.4 + .6 * abs(math.sin(i * 2.3))) * p, 9), 4, 4, fill(mix(SOFT, RED, P("e07:but you'd have")), .62 * p))
+        log("s", 200, 225, 520, 740, P("e07"))
+        mark(820, 330, False, P("e07:and nobody"), 60); [card(1020 + 380 * (i % 2), 280 + 300 * (i // 2), 320, 240, "t", P(at("e07:if the steps") + .15 * i), 18, hard=TEAL) or [bar(1050 + 380 * (i % 2), 330 + 300 * (i // 2) + 44 * j, 240 * (.5 + .5 * abs(math.sin(i + j))), 16, 1, "w", P(at("e07:if the steps") + .15 * i), 8, edge=False) for j in range(4)] for i in range(4)]; hand("small steps, and you really look", 1390, 950, 72, TEAL, "c", P("e07:you really", .9))
 def s_rule():
     for _ in on("f01", "f03"):
         q0 = P("f01"); phone(240, 190, 460, 780, q0); q = P("f01:you can see"); card(280, 300, 380, 90, "d", q0, 16, sw=0, soft=False); ic("pizza", 330, 345, 50, q0, SOFT); txt("$10.00", 380, 362, 46, INK, "semi", a=q0)
