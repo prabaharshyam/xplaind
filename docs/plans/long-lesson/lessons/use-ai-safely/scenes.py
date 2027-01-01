@@ -77,7 +77,7 @@ def s_anon():
 def s_boxes():
     o = 1 - P("d06-0.3", .4); F_ = [("a postcode", "map-pin", "d04:the postcode"), ("a date of birth", "calendar-days", "d04:the date of birth"), ("man or woman", "user-round", "d04:whether it's")]
     with grp(a=o):
-        up = P("d05", .8, io)
+        txt("only three things", 960, 800, 84, INK, "semi", "c", V("d04:say you only", "d04:whether it's")); up = P("d05", .8, io)
         for i, (t, n, c) in enumerate(F_): x = 400 + 560 * i; y = lerp(460, 280, up); soon(x - 230, y - 170, 460, 340, "d04:say you only", at(c), 24); a = P(c); disc(n, x, y - 30, lerp(100, 74, up), a, "tiy"[i]); txt(t, x, y + lerp(150, 106, up), 54, INK, "semi", "c", a)
         for s, x, c in (("365", 420, "d05:three hundred"), ("×", 620, "d05:times about"), ("80", 790, "d05:times about"), ("×", 950, "d05:times two"), ("2", 1060, "d05:times two"), ("=", 1190, "d05:that's around")): head(s, x, 660, 130, INK if s not in "×=" else SOFT, "c", c)
         head("58,400", 1500, 660, 150, TEAL, "c", "d05:that's around"); txt("boxes", 1500, 760, 60, TEAL, "semi", "c", P("d05:fifty eight")); txt("birthdays", 420, 740, 44, SOFT, "semi", "c", P("d05:birthdays")); txt("years", 790, 740, 44, SOFT, "semi", "c", P("d05:eighty years"))
@@ -91,12 +91,12 @@ def s_boxes():
                     x, y = 130 + 49 * i, 200 + 49 * j; G.c.drawRoundRect(rect(x, y, 40, 40), 6, 6, stroke(HAIR, 2.5)); p = P(at("d06") + .2 + 2.2 * order[j, i], .35)
                     if drop[j, i] or (j, i) in two: q = (j, i) in two; G.c.drawCircle(x + (13 if q else 20), y + 20 - 60 * (1 - p), 10 if not q else 8, fill(RED if q and G.t > at("d07") else TEAL, p)); G.c.drawCircle(x + 28, y + 20 - 60 * (1 - p), 8, fill(RED if G.t > at("d07") else TEAL, p)) if q else None
             [loop(130 + 49 * i + 20, 200 + 49 * j + 20, 46, 42, P("d07", .7), RED, 5) for j, i in two]
-            txt("58,400 boxes, about 8,000 people", 130, 920, 56, INK, "semi", a=P("d06:eight thousand")); guess("d06", 1500, 905, "how many share?"); hand("alone = as good as a name", 1790, 925, 70, RED, "r", P("d07:as good as your", .9))
+            txt("58,400 boxes, about 8,000 people", 130, 920, 56, INK, "semi", a=P("d06:eight thousand")); guess("d06", 1500, 905, "how many share?"); hand("alone = as good as a name", 1790, 925, 70, RED, "r", P("d07:and if you're alone", 1.0))
         if z < 1:
             b = 1 - z
             for i, (v, l, c, k) in enumerate(((87, "Latanya Sweeney's count", "d08:eighty seven", RED), (63, "a later count", "d08:sixty three", AMBER))):
                 p = P(c, 1.0); cx = 560 + 800 * i; g_ = P("d08" if not i else "d08:somebody counted")
-                for m in range(100): x, y = cx - 250 + 52 * (m % 10), 210 + 52 * (m // 10); on = clamp(p * 100 - m) * (m < v); G.c.drawCircle(x, y, 19, fill(mix(HAIR, k, on), b * g_))
+                for m in range(100): x, y = cx - 250 + 52 * (m % 10), 210 + 52 * (m // 10); on = clamp(p * 100 - m) * (m < v); G.c.drawCircle(x, y, 19, fill(mix(HAIR, k, on), b * P(at("d08" if not i else "d08:somebody counted") + (.035 if not i else .008) * ((m * 37) % 100), .4)))
                 head(f"{int(v * p)}%", cx, 880, 150, k, "c", c); txt(l, cx, 960, 48, SOFT, "semi", "c", g_)
 def s_group():
     G6 = [("senior", "north", 7), ("senior", "south", 5), ("middle", "north", 11), ("middle", "south", 9), ("junior", "north", 15), ("junior", "south", 13)]; cu = ["d09:three levels"] * 2 + ["d09:two regions"] * 2 + ["d10"] * 2
@@ -202,13 +202,13 @@ def s_arup():
 def s_call():
     o = 1 - P("g07-0.3", .35)
     with grp(a=o):
-        S_ = [("phone", "hang up", "g05:she hangs up", "r"), ("book", "look it up", "g05:looks up", "i"), ("phone", "call him", "g05:and calls him", "t")]; v = V("g05", "g05:do what", .5); wave(960, 430, 900, v, SOFT, 1, 90); txt("don't try to hear it", 960, 660, 70, INK, "semi", "c", v)
-        for i, (n, l, c, t) in enumerate(S_): x = 380 + 580 * i; p = P(c); up = P("g06", .7, io); y = lerp(480, 330, up); soon(x - 120, y - 120, 240, 240, "g05:do what", at(c), 120); disc(n, x, y, 110, p, t); txt(l, x, y + 190, 60, INK, "semi", "c", p); cross(x, y, 60, P(at(c) + .3, .4), 12) if i == 0 else None
+        S_ = [("phone", "hang up", "g05:she hangs up", "r"), ("book", "look it up", "g05:looks up", "i"), ("phone", "call him", "g05:and calls him", "t")]; v = V("g05", "g05:she hangs up", .5); wave(960, 430, 900, v, SOFT, 1, 90); txt("don't try to hear it", 960, 660, 70, INK, "semi", "c", v)
+        for i, (n, l, c, t) in enumerate(S_): x = 380 + 580 * i; p = P(c); up = P("g06", .7, io); y = lerp(480, 330, up); soon(x - 120, y - 120, 240, 240, "g05:she hangs up", at(c), 120); disc(n, x, y, 110, p, t); txt(l, x, y + 190, 60, INK, "semi", "c", p); cross(x, y, 60, P(at(c) + .3, .4), 12) if i == 0 else None
         [flow(curve(510 + 580 * i, lerp(480, 330, P("g06", .7, io)), 830 + 580 * i, lerp(480, 330, P("g06", .7, io))), P(S_[i + 1][2]), TEAL) for i in range(2)]
         p = P("g06"); person("boss", 520, 800, 230, p, "oh" if G.t > at("g06:he didn't") else "calm", .5); bubble(690, 720, 760, 140, "w", P("g06:he didn't")); txt("I didn't send anything.", 740, 808, 56, INK, "semi", a=P("g06:he didn't"))
     if o < 1:
         for i, (t, n, c) in enumerate((("urgent", "timer", "g07:it's urgent"), ("secret", "eye", "g07:it's secret"), ("money or data", "banknote", "g07:about money"))): x = 380 + 580 * i; p = P(c); ghost(x - 250, 220, 500, 340, P(at("g07") + .1 * i) * (1 - P(at(c) + .2, .3)), 26); card(x - 250, 220, 500, 340, "w", p, 26, hard=RED); disc(n, x, 350, 76, p, "r"); txt(t, x, 500, 54, INK, "semi", "c", p)
-        b = P("g07:call back"); card(330, 660, 1260, 150, "t", b, 30, hard=TEAL); ic("phone", 430, 735, 74, b, TEAL); txt("call back, on a number you already had", 510, 754, 50, TEAL, "semi", a=b); hand("a real boss will wait", 960, 930, 80, DEEP, "c", P("g07:a real boss", .8))
+        b = P("g07:call back"); card(330, 660, 1260, 150, "t", b, 30, hard=TEAL); ic("phone", 430, 735, 74, b, TEAL); txt("call back, on a number you already had", 510, 754, 50, TEAL, "semi", a=b); hand("the same trick, every time", 960, 740, 96, RED, "c", V("g07", "g07:call back", .9)); hand("a real boss will wait", 960, 930, 80, DEEP, "c", P("g07:a real boss", .8))
 def s_out():
     o = P("h02", .8, io); head("Whatever you send,", 960, 440, 110, INK, "c", "h01:whatever you", a=1 - P("h02-0.3", .35)); head("it's yours.", 960, 590, 150, TEAL, "c", "h01:it's yours", a=1 - P("h02-0.3", .35))
     if o > 0:
