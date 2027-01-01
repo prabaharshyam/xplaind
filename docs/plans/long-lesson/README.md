@@ -28,7 +28,7 @@ The owner asked for a long video for each of the 71 free lessons (B1 to B3), fiv
 - `lessons/<id>/voice/`: a recording per line with the time of every word, and `heard.txt`.
 - `lessons/<id>/scenes.py`: the drawings, one function per scene, with `SCENES` giving the first line of each and the side the camera comes from. Cues are words: `"b04:look at this"` is the moment those words are said, so a new voice re-times everything.
 - `engine/film.py`: one big notebook page and a camera that travels between scenes. Inside a scene the camera frames whatever is on the page: close when there is little, back as more arrives. If a page is empty while the voice talks, the words being said fill it. The address stays in the bottom right corner on every frame.
-- `engine/kit.py`, `common.py`, `icons.json`: people, cards, code, terminals, quiz, interview and 152 lucide icons (ISC licence).
+- `engine/kit.py`, `common.py`, `icons.json`: people, cards, code, terminals, quiz, interview and 352 lucide icons (ISC licence).
 
 ### Making one
 1. Python 3 with skia-python, numpy, scipy and soundfile, ffmpeg, and the fonts in `/tmp/fonts` (Geist, Geist Mono, Caveat, Cabinet Grotesk).
