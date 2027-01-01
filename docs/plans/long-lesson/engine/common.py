@@ -68,12 +68,14 @@ def term(x, y, w, h, rows, title="terminal", a=1.0, size=36, lh=1.48, cps=22, sc
         for i, r in enumerate(rows):
             if i >= room: off += io((G.t - at(r[0]) + .1) / .35)
     with clip(x, y + 66, w, h - 74, 0):
+        if rows and not shown and len(rows[0]) > 2 and rows[0][2] in "$>c":          # a prompt that waits, so that the window is never just black
+            pr = {"$": "$", ">": ">>>", "c": ">"}[rows[0][2]]; G.c.drawString(pr, x + 36, y + 64 + size * 1.35, font("monob", size), fill(0xFF7FD6C6, a)); typed("", x + 36 + size * (2.4 if rows[0][2] == ">" else 1.25), y + 64 + size * 1.35, size, NTEXT, "mono", G.t - .1, 9, a=a, hold=1e9) if int(G.t * 1.9) % 2 == 0 else None
         for i, r in enumerate(rows):
             yy = y + 64 + size * 1.35 + (i - off) * st; Y.append(yy); t0 = at(r[0])
             if G.t < t0 or yy < y + 40: continue
             k = r[2] if len(r) > 2 else "o"
-            if k in "$>":
-                pr = "$" if k == "$" else ">>>"; G.c.drawString(pr, x + 36, yy, font("monob", size), fill(0xFF7FD6C6, a)); typed(r[1], x + 36 + size * (1.25 if k == "$" else 2.4), yy, size, NTEXT, "mono", t0 + .1, cps, i == shown - 1, a, hold=1e9)
+            if k in "$>c":
+                pr = {"$": "$", ">": ">>>", "c": ">"}[k]; G.c.drawString(pr, x + 36, yy, font("monob", size), fill(0xFF7FD6C6, a)); typed(r[1], x + 36 + size * (2.4 if k == ">" else 1.25), yy, size, NTEXT, "mono", t0 + .1, cps, i == shown - 1, a, hold=1e9)
             else:
                 p = P(t0, .3); 
                 if k == "y": marker(x + 36, yy - size * .86, tw(r[1], size, "mono"), size * 1.2, p, MARK, 1)
@@ -133,3 +135,28 @@ def rows(x, y, items, gap=110, size=54, r=42):
 def strike(s, x, y, size, a, color=RED, f="semi", al="l"):
     """A pen line through words that stand at x, y."""
     w = tw(s, size, f); x0 = x if al == "l" else x - w / 2; line(x0 - 8, y - size * .3, x0 + w + 8, y - size * .34, a, color, max(5, size * .12))
+
+# ---- from batch 4 on
+def table(x, y, widths, head_, body, a=1.0, size=42, st=68, tone="t", hl=(), f="semi", pad=24, hf=None):
+    """A table on a card. body: (cells, arrival 0..1[, fade]); a cell is a string or (string, colour). hl: (row, arrival[, colour]) lit rows. Returns the y of each row's baseline."""
+    w = sum(widths); n = len(body); h = (st if head_ else 0) + st * n + 20; Y = []
+    if a <= .004: return [y + (st if head_ else 0) + st * (i + .68) for i in range(n)]
+    card(x, y, w, h, "w", a, 18, hard=TONES[tone][0])
+    if head_:
+        G.c.save(); G.c.clipRect(rect(x, y, w, st)); G.c.drawRoundRect(rect(x + 2, y + 2, w - 4, st + 30), 16, 16, fill(TONES[tone][1], a)); G.c.restore(); X = x
+        for t, cw in zip(head_, widths): txt(t, X + pad, y + st * .67, size * .86, TONES[tone][0], hf or "monob", a=a, rise=0); X += cw
+    for i, p, *k in hl: marker(x + 10, y + (st if head_ else 0) + st * i + 8, w - 24, st - 10, p * a, k[0] if k else MARK, .9)
+    for i, r in enumerate(body):
+        q = r[1] * a * (r[2] if len(r) > 2 else 1); yy = y + (st if head_ else 0) + st * (i + .68); Y.append(yy); X = x
+        for c, cw in zip(r[0], widths): s, k = c if isinstance(c, tuple) else (c, INK); txt(s, X + pad, yy, size, k, f, a=q, rise=8); X += cw
+    return Y
+def phone(x, y, w, h, a=1.0, title=None):
+    """A phone with an empty screen."""
+    if a <= .004: return
+    card(x, y, w, h, "w", a, 44, sw=8, hard=DEEP, edge=INK); G.c.drawRoundRect(rect(x + w / 2 - 50, y + 24, 100, 16), 8, 8, fill(INK, a))
+    if title: txt(title, x + w / 2, y + 100, 46, INK, "semi", "c", a)
+def big(s, y, cue, size=150, color=TEAL, x=960, b=None): head(s, x, y, size, color, "c", a=None if b is None else V(cue, b), cue=cue if b is None else None)
+def grey(x, y, w, n, a, st=60, h=18, seed=0):
+    """Grey lines where words will come: a page that isn't empty while the voice leads up to them."""
+    r = np.random.default_rng(seed + 3)
+    for i in range(n): bar(x, y + st * i, w * (.55 + .45 * r.random()), h, 1, "d", a * (.75 + .25 * math.sin(G.t * 2 - i * .7)), h / 2, edge=False)
