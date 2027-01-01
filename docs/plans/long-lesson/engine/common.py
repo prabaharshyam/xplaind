@@ -97,3 +97,39 @@ def clockface(cx, cy, r, h, m, a=1.0, color=INK):
 def toggle(x, y, on, a=1.0, s=1.0):
     """A switch; on runs from 0 to 1."""
     if a > .004: G.c.drawRoundRect(rect(x, y - 30 * s, 110 * s, 60 * s), 30 * s, 30 * s, fill(mix(HAIR, TEAL, on), a)); G.c.drawCircle(x + lerp(30, 80, on) * s, y, 23 * s, fill(WHITE, a))
+
+# ---- small building blocks, from batch 3 on
+def on(a, b=None):
+    """for _ in on("b02", "b04"): what is drawn inside is on the page from cue a until just before cue b, and costs nothing at other times."""
+    if G.t < at(a) - .02: return
+    k = 1.0 if b is None else 1 - io((G.t - at(b) + .3) / .32)
+    if k > .004:
+        with grp(960, 560, dy=-24 * (1 - k), a=k): yield k
+def thing(icon, s, x, y, cue, tone="t", r=84, size=50, color=INK, gap=1.0):
+    """An icon on a spot with its name under it. s may be a list of lines."""
+    p = P(cue)
+    if p <= 0: return
+    disc(icon, x, y, r, p, tone)
+    for i, l in enumerate([s] if isinstance(s, str) else s): txt(l, x, y + r + size * (1.12 * gap + 1.2 * i), size, color, "semi", "c", p)
+def speak(ls, x, y, cue, tone="w", side="l", size=52, a=None, f="semi", color=None, hl=()):
+    """A speech bubble that fits its words. x is its left edge, or its right edge when side is "r". hl: (line, words, cue[, colour]) marked behind the words. Returns (width, height)."""
+    ls = [ls] if isinstance(ls, str) else ls; w = max(tw(l, size, f) for l in ls) + size * 1.7; h = size * 1.32 * len(ls) + size * .95; p = P(cue) if a is None else a; X = x if side == "l" else x - w
+    if p > 0:
+        bubble(X, y, w, h, tone, p, side)
+        for i, t, c, *k in hl: x0 = X + size * .85 + tw(ls[i][:ls[i].index(t)], size, f); marker(x0, y + size * (.62 + 1.32 * i), tw(t, size, f), size * 1.1, P(c), k[0] if k else MARK if tone != "g" else GOLDD, .9 if tone != "g" else .75)
+        for i, l in enumerate(ls): txt(l, X + size * .85, y + size * (1.485 + 1.32 * i), size, color or (INK if tone in "wy" else TONES[tone][0]), f, a=p)
+    return w, h
+def who(k, name, x, y, s, cue, mood="calm", look=0.0, talk=None, size=48):
+    """A person with a name. talk: (from cue, to cue or seconds)."""
+    p = P(cue)
+    if p <= 0: return
+    tk = False
+    if talk: t0 = at(talk[0]); t1 = t0 + talk[1] if isinstance(talk[1], (int, float)) else at(talk[1]); tk = t0 < G.t < t1
+    person(k, x, y, s, p, mood, look, tk)
+    if name: txt(name, x, y + s * .5 + size * 1.15, size, INK, "semi", "c", p)
+def rows(x, y, items, gap=110, size=54, r=42):
+    """items: (cue, icon, tone, text): a line for each, with its icon in front."""
+    for i, (c, n, k, s) in enumerate(items): p = P(c); disc(n, x, y + gap * i, r, p, k); txt(s, x + r + 30, y + gap * i + size * .35, size, INK, "semi", a=p)
+def strike(s, x, y, size, a, color=RED, f="semi", al="l"):
+    """A pen line through words that stand at x, y."""
+    w = tw(s, size, f); x0 = x if al == "l" else x - w / 2; line(x0 - 8, y - size * .3, x0 + w + 8, y - size * .34, a, color, max(5, size * .12))
