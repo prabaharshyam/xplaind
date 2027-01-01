@@ -14,4 +14,6 @@ What the owner asked for, the final copy and what is open: `docs/HANDOVER.md`, s
 
 The lesson's pictures are copied, not encoded again, except under the card and in the last second. The lesson's own end card is cut, because the outro takes its place. The card comes in with the part of the lesson that starts nearest to the middle, never in a pause left for thinking. `YT_PHOTO` and `YT_CROP` change the owner's photo (now the one from the site's About page).
 
+In 4K: after `make.sh`, run `./make4k.sh <lesson id> <folder with the lesson's own recordings> <out.mp4>`. `lesson.py` draws the lesson again at 3840x2160 with the card on top, `yt.py` the sides (`YT_SCALE=2`), and the sound is the 1080p film's. About 33 minutes on four cores for a 13-minute film, against 2 when the lesson's 1080p film already exists; the file is about twice as big (263 MB against 130 MB for What AI is).
+
 Look at it: `YT_LESSON=what-is-ai YT_SIDE=front python yt.py sheet out.png 1`.

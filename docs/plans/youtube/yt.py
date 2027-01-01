@@ -15,7 +15,7 @@ import numpy as np, skia
 sys.path.insert(0, YTD)
 from clicksound import clicks
 from kit import *
-FPS = int(os.environ.get("FILM_FPS", 60)); BRAND = os.path.join(ROOT, "public")
+FPS = int(os.environ.get("FILM_FPS", 60)); SCALE = int(os.environ.get("YT_SCALE", 1)); BRAND = os.path.join(ROOT, "public")
 def info(lesson):
     """The lesson's own title, line, signs and next lesson, read from its drawings file without running it."""
     s = open(os.path.join(ENGINE, "../lessons", lesson, "scenes.py"), encoding="utf8").read(); f = lambda k: re.search(rf"\b{k} = (\[.*?\]|\".*?\")(?=;|$)", s, re.M)[1]
@@ -65,11 +65,11 @@ _bg = None
 def paper(cx, cy):
     global _bg
     if _bg is None:
-        s = skia.Surface(W + 96, H + 96); b = s.getCanvas(); b.clear(col(PAPER))
+        s = skia.Surface((W + 96) * SCALE, (H + 96) * SCALE); b = s.getCanvas(); b.scale(SCALE, SCALE); b.clear(col(PAPER))
         for x in range(0, W + 96, 48): b.drawRect(rect(x, 0, 1, H + 96), fill(DEEP, .055))
         for y in range(12, H + 96, 48): b.drawRect(rect(0, y, W + 96, 1), fill(DEEP, .055))
         _bg = s.makeImageSnapshot()
-    G.c.drawImage(_bg, -round(cx) % 48 - 48, -round(cy) % 48 - 48)
+    n = G.c.save(); G.c.scale(1 / SCALE, 1 / SCALE); G.c.drawImage(_bg, -round(cx * SCALE) % (48 * SCALE) - 48 * SCALE, -round(cy * SCALE) % (48 * SCALE) - 48 * SCALE); G.c.restoreToCount(n)
 def title():
     """The lesson's title page, exactly as the lesson draws it in its first frame (engine/film.py), so the intro hands over without a jump."""
     n = len(I.TITLE); size = min(150, 150 * 1560 / max(tw(s, 150, "head") for s in I.TITLE)); lh = size * 1.08; y0 = 470 - lh * (n - 1) / 2 + size * .3; b = y0 + lh * (n - 1); logo(960 - 122, y0 - size - 96, 40)
@@ -90,18 +90,18 @@ def frame(c, t):
         with grp(0, 0, 1920 * (1 - q), 0): title()
     txt("xplaind.app", 1790, 1040, 26, mix(SOFT, PAPER, .15), "monob", "r", 1, 0)
 def image(t, scale=1.0): s = skia.Surface(int(W * scale), int(H * scale)); c = s.getCanvas(); c.scale(scale, scale); frame(c, t); return s
-def encoder(out): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
+def encoder(out): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W * SCALE}x{H * SCALE}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
     "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-threads", "1", out], stdin=subprocess.PIPE)          # the lesson's own settings, so the pieces join without a new encode
 def piece(i, n, d):
-    N = round(TL.TOTAL * FPS); a, b = N * i // n, N * (i + 1) // n; p = encoder(f"{d}/{SIDE}-{i}.mp4"); s = skia.Surface(W, H)
-    for f in range(a, b): c = s.getCanvas(); c.resetMatrix(); frame(c, f / FPS); p.stdin.write(s.toarray(colorType=skia.kRGBA_8888_ColorType).tobytes())
+    N = round(TL.TOTAL * FPS); a, b = N * i // n, N * (i + 1) // n; p = encoder(f"{d}/{SIDE}-{i}.mp4"); z = np.zeros((H * SCALE, W * SCALE, 4), np.uint8); s = skia.Surface(z); c = s.getCanvas()
+    for f in range(a, b): c.resetMatrix(); c.scale(SCALE, SCALE); frame(c, f / FPS); p.stdin.write(z.data)
     p.stdin.close(); assert p.wait() == 0
 # ---- the Subscribe moment, on top of the lesson
 SUBLEN = 6.2
 def sub_card(t):
     """t runs from 0 to SUBLEN. A card slides in at the bottom left, the button is pressed, the bell rings, the card leaves."""
     G.t = t; G.alpha = 1.0; p = back(clamp(t / .6)) * (1 - io((t - SUBLEN + .55) / .5)); x, y, w, h = 120, 800, 1080, 176
-    with grp(0, 0, dy=330 * (1 - p)):
+    with grp(0, 0, dy=round(330 * (1 - p) * SCALE) / SCALE):          # whole pixels: a last creep of half a pixel leaves small breaks in thin lines after encoding
         card(x, y, w, h, "w", 1, 28, hard=DEEP, spring=False); me(x + 102, y + h / 2, 62); txt("Enjoying this?", x + 190, y + 78, 46, INK, "head"); txt("Master AI, one lesson at a time", x + 190, y + 126, 30, SOFT, "sans")
         bw = subscribe(x + w - 215, y + h / 2, 2.3, 42); reach(x + w + 120, y + h + 200, x + w - 200, y + h / 2 + 8, 2.3)
 def sub_over(film, t0, d, t1=None):
@@ -113,6 +113,9 @@ def sub_over(film, t0, d, t1=None):
         if 0 <= t <= SUBLEN: s = skia.Surface(W, H); c = s.getCanvas(); c.drawImage(skia.Image.fromarray(z, skia.kRGBA_8888_ColorType), 0, 0); G.c = c; sub_card(t); z = s.toarray(colorType=skia.kRGBA_8888_ColorType)
         p.stdin.write(z.tobytes())
     p.stdin.close(); assert p.wait() == 0; json.dump({"from": a, "to": b}, open(f"{d}/middle.json", "w"))
+def sub_pictures(d):
+    """The card alone on clear pictures, one per frame, for lesson.py to lay over a lesson that is drawn afresh."""
+    for f in range(round(SUBLEN * FPS) + 1): s = skia.Surface(W * SCALE, H * SCALE); c = s.getCanvas(); c.clear(0); c.scale(SCALE, SCALE); G.c = c; sub_card(f / FPS); s.makeImageSnapshot().save(f"{d}/sub-{f:03d}.png")
 # ---- sound and captions
 def sound(out):
     import soundfile as sf
@@ -140,6 +143,7 @@ if __name__ == "__main__":
     elif cmd == "piece": piece(int(A[0]), int(A[1]), A[2])
     elif cmd == "sound": sound(A[0])
     elif cmd == "captions": sys.argv = ["captions", A[0]]; exec(compile(open(os.path.join(ENGINE, "captions.py")).read(), "captions.py", "exec"), {"__name__": "captions"})
+    elif cmd == "subpictures": sub_pictures(A[0])
     elif cmd == "subscribe": sub_over(A[0], float(A[1]), A[2])
     elif cmd == "sub": s = skia.Surface(W, H); G.c = s.getCanvas(); G.c.clear(col(PAPER)); sub_card(float(A[0])); s.makeImageSnapshot().save(A[1])
     elif cmd == "info": print(json.dumps({"total": round(TL.TOTAL * FPS) / FPS, "recorded": sum(c.real for c in TL.order), "clips": {c.id: [round(c.t0, 2), round(c.end, 2)] for c in TL.order}, "starts": [round(s, 2) for s in START]}))
