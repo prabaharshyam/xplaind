@@ -1125,7 +1125,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 
 ## 16. YouTube versions of the 71 basics lessons (VID-5)
 
-Started 2 Jan 2027. **Status: the intro and outro copy is a draft with the owner. No visuals, voice, thumbnail or upload yet.** Keep this section current until the last video is handed over.
+Started 2 Jan 2027. **Status: one version of the intro and outro, from the owner's own words, waits for their yes. No visuals, voice, thumbnail or upload yet.** Keep this section current until the last video is handed over.
 
 ### What the owner asked for (2 Jan 2027, their words)
 
@@ -1165,27 +1165,39 @@ With each video: a **thumbnail** with the owner's picture, a **title**, and a **
 
 - **The lesson videos (VID-4):** 71 long videos for levels B1 to B3, about 10 to 12 minutes each. Engine, scripts and drawings are on branch `claude/long-lessons-free-b9em9s` under `docs/plans/long-lesson/` (start at its README; not merged on 2 Jan). Finished films are in the project folder `long-lessons-free/`, and `own-voice/` there holds the ones in the owner's voice. Another task owns those files: read them, never change them. YouTube files go in a folder of their own, `youtube/`.
 - **Which to use:** only the films in the owner's voice. On 2 Jan three were finished: What AI is, Use a chat assistant, and What automation is. All 71 have a script and drawings; the rest wait for recordings.
-- **The voice:** the owner's cloned voice is recorded in their Claude Code session "Explainer videos for 7 lessons", as they decided on 1 Jan ("for the audio you can use Claude Sessions credit"); everything else is made in Claude Duet. Don't ask about the voice or the place again. The signature line, the "dive in" line and the outro are the same in every video, so they are recorded once; only the opening lines are recorded per lesson.
+- **The voice:** the owner's cloned voice is recorded in their Claude Code session "Explainer videos for 7 lessons", as they decided on 1 Jan ("for the audio you can use Claude Sessions credit"); everything else is made in Claude Duet. Don't ask about the voice or the place again. The part about the owner, the "dive in" line and the outro are the same in every video, so they are recorded once; only the opening lines are recorded per lesson.
 - **Never in this public repo:** voice recordings, links to them, and the owner's photos.
 - **YouTube's AI rule** (YouTube Help, "Disclosing use of GenAI content", read 2 Jan 2027): cloning your own voice for a voice-over is listed as not needing disclosure, and so are AI-made thumbnails and clearly animated pictures. So "AI use" can be answered No for these uploads. Check the page again before the first upload.
 
 ### Copy rules
 
-- **The owner's YouTube signature line** (chosen 27 Dec 2026, said in every video): "Hey, I'm Shyam. I work in AI, so I know what you need to learn and what you can skip. I want to help you get into AI without wasting months, and lakhs of rupees, on courses that won't help you get there."
+- **About the owner:** on 2 Jan the owner rewrote this part for these videos; use the intro below. It replaces, here, the YouTube signature line chosen on 27 Dec 2026: "Hey, I'm Shyam. I work in AI, so I know what you need to learn and what you can skip. I want to help you get into AI without wasting months, and lakhs of rupees, on courses that won't help you get there."
 - Sound like the owner: human, genuine, relatable, with empathy and value, never like scripted AI content. No mention of the hometown, and nothing like "everybody is using AI".
 - Audience: career switchers first, freshers second (70:30). India first, but global.
 - Never tell people to "prove" anything. Don't say "Talk to Zarina" or "real-like mock interview"; say it is an AI mock interview. Lessons are "short lessons". Don't sell Xplaind as "free" (owner, Nov 2026).
 - Promise only what the site has. Spoken lines carry no counts or prices, because they go out of date and the recording can't be changed. Checked on the live site on 2 Jan 2027: 11 roadmaps, 500 interview questions with model answers, 27 guided projects, a papers and books library, and Zarina's mock interview with a detailed report (2 questions to try, the full one in Pro).
 - An opening line never gives away the lesson's puzzle. What AI is asks which of five things isn't AI, so its intro can't say "a spreadsheet isn't AI".
-- Spoken aloud, "xplaind.app" sounds like "explained.app", so the outro says how to spell it and the card shows it.
+- Spoken aloud, "xplaind.app" sounds like "explained.app". The owner doesn't want the spelling spoken ("no need to mention Without 2 Es"), so the address must be large and clear on screen while it is said.
 - Thumbnails: the owner's real photo with face, body and expression unchanged; background, text and layout are ours. Don't copy another creator's thumbnail.
 - Creators the owner looks up to: Varun Mayya, Ali Abdaal, Tina Huang, 100xEngineers, Rishi Udapurkar.
 
-### Draft copy, 2 Jan 2027 (not final)
+### Copy, 2 Jan 2027: one version, waiting for the owner's yes
 
-**Intro 1 (suggested, about 25 seconds):** [opening lines for this lesson] + the signature line + "Let's dive into the video."
+The first two drafts (Intro 1 and 2, Outro 1 and 2) are dropped. The owner answered with their own words:
 
-**Intro 2 (about 15 seconds):** [opening lines for this lesson] + "Hey, I'm Shyam. I work in AI, and I'll show you what to learn and what you can skip. Let's dive in."
+> Hi there! I'm Shyam. I've been working in AI domain for the past couple of years and I'm working in a world's top Automobile company. My mission is make AI less intimidating and teach and explain AI in a simple way possible and help you get into AI roles before AI replaces your role. want to help you get into AI without wasting months, and lakhs of rupees, on courses that won't help you get there. Let's dive into the video. Make it short and sweet.
+>
+> With all these context, create one version for my intro.
+>
+> Outro: Mention If this was helpful, please consider subscribing so I'd be encouraged to make more such videos and help everyone…..no need to mention Without 2 Es…make the extro short and convey all the features in the visuals.
+
+**Order of the intro:** opening lines for this lesson, then the intro below. Never add the company's name to it.
+
+**Intro (waiting for a yes):** "Hi there! I'm Shyam. I've been working in AI for the past couple of years, and I'm now at one of the world's top automobile companies. My mission is to make AI simple and less intimidating, and help you move into an AI role before AI replaces yours, without wasting months, and lakhs of rupees, on the wrong courses. Let's dive into the video."
+
+**Outro (waiting for a yes):** "If this was helpful, please consider subscribing. It encourages me to make more videos like this and help everyone learn AI. And when you're ready to go further, everything you need is on xplaind.app. See you in the next one."
+
+**Outro visuals:** the features are shown, not spoken. The Subscribe button first, then quick looks at roadmaps, interview Q&As, projects, papers, and the mock interview with Zarina and its report, ending on xplaind.app written out.
 
 **Opening lines**, two or three sentences, 35 words at most: the question the learner already has, then what they can do by the end.
 
@@ -1193,17 +1205,11 @@ With each video: a **thumbnail** with the owner's picture, a **title**, and a **
 - Python basics: "Never written a line of code? That's fine. In this video, you'll build your first small program from nothing, and catch a mistake that Python itself won't tell you about."
 - AI and jobs: "Will AI take my job? If that question has been bothering you, this one's for you. We'll go through a working week, hour by hour, and see what AI can do, and what still needs you."
 
-**Outro 1 (suggested, about 35 seconds):** "If this helped, subscribe. I'm putting up these lessons one by one, so you can master AI and move into an AI role, step by step. And when you want to do more than watch, go to xplaind.app. That's 'explained', without the two Es. You'll find a roadmap for the role you want, interview questions with model answers, guided projects, and the research papers that built modern AI. And before your real interview, practise with Zarina, our AI interviewer. She gives you a mock interview, and a detailed report on what to work on. The link's in the description. I'll see you in the next one."
-
-**Outro 2 (about 20 seconds):** "Want to master AI and move into an AI role? Subscribe, so you don't miss the next lesson. And when you're ready to practise, go to xplaind.app. That's 'explained', without the two Es. The roadmaps, the interview questions, the projects and the papers are all there. And Zarina, our AI interviewer, gives you a mock interview, and shows you what to work on. See you in the next one."
-
 **Subscribe moment, on screen only:** "Subscribe. Master AI, one lesson at a time."
-
-**End card, on screen:** "Subscribe. Master AI. Move into an AI role." Under it: "xplaind.app" and "Roadmaps · Interview Q&As · Projects · Papers · AI mock interview".
 
 ### Still open
 
-- The owner's pick or changes on the copy above.
+- The owner's yes to the intro and outro above. No voice or visuals before it.
 - Two or three photos of the owner for the thumbnail (asked for on 2 Jan).
 - Opening lines for the other 68 lessons, after the copy is final.
 - Keyword check for titles and descriptions. `docs/seo-keywords.md` covers the site, not YouTube.
