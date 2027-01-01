@@ -129,7 +129,7 @@ def s_mid():
     for _ in on("g05", "g06"):
         u = P("g05:line them all", 1.0, io); od = [4, 9, 2, 0, 7, 3, 8, 1, 6, 5]
         for i, d in enumerate(JUL): X = 190 + 156 * lerp(od[i], i, u); m = i in (4, 5) and G.t > at("g05:and see"); vbar(X, 780, 110, 24 * d, P("g05"), "y" if m else "t", 1, 10); txt(str(d), X + 55, 780 - 24 * d - 16, 56, INK, "bold", "c", P("g05"))
-        txt("fastest", 190, 850, 54, SOFT, "semi", a=P("g05:the fastest")); txt("slowest", 1720, 850, 54, SOFT, "semi", "r", P("g05:the slowest")); brace(800, 1100, 850, P("g05:and see"), 22, RED, False, 7) if P("g05:and see") > .02 else None; head("median: 2 days", 960, 960, 110, RED, "c", "g05:the median"); txt("take the one in the middle", 700, 300, 72, INK, "semi", "c", P("g05:the one in"))
+        txt("fastest", 190, 850, 54, SOFT, "semi", a=P("g05:the fastest")); txt("slowest", 1720, 850, 54, SOFT, "semi", "r", P("g05:the slowest")); brace(800, 1100, 850, P("g05:and see"), 22, RED, False, 7) if P("g05:and see") > .02 else None; head("median: 2 days", 960, 960, 110, RED, "c", "g05:the median"); txt("take the one in the middle", 180, 320, 58, INK, "semi", "l", P("g05:the one in"))
     for _ in on("g06", "g07"): [(card(200 + 800 * i, 230, 720, 560, "w", P(c), 28, hard=TEAL), txt(s, 560 + 800 * i, 350, 76, INK, "semi", "c", P(c)), head("2", 560 + 800 * i, 660, 300, TEAL, "c", c), txt("days in the middle", 560 + 800 * i, 745, 50, SOFT, "semi", "c", P(c))) for i, (s, c) in enumerate((("July", "g06"), ("August", "g06:two days")))]; head("exactly the same", 960, 930, 120, INK, "c", "g06:it's exactly")
     for _ in on("g07"): head("nothing got faster", 960, 380, 160, INK, "c", "g07:nothing got"); q = P("g07:and the twenty"); card(250, 520, 1420, 150, "d", q, 20); bar(250, 520, 1420 * clamp((G.t - at("g07:and the twenty")) / 9 + .2), 150, 1, "r", q, 20); txt("20 days, still on their way", 960, 615, 66, INK, "semi", "c", q); txt("you can't see them in August yet", 960, 820, 72, RED, "semi", "c", P("g07:we just can't"))
 WIN = (("ana", "Ana", ("Jul 4", "Jul 7", "Jul 10"), TEAL, "t"), ("ben", "Ben", ("Jul 2", "Jul 5", "Jul 8", "Jul 11"), INDIGO, "i"), ("cleo", "Cleo", ("Jul 3", "Jul 6", "Jul 9"), AMBER, "a"))
@@ -142,7 +142,7 @@ def s_win():
         for r, (k, n, ds, c, t) in enumerate(WIN):
             Y = 300 + 240 * r; p = P(at("h03:line up") + .15 * r); txt(n, 180, Y + 20, 70, c, "bold", a=p)
             for j in range(len(ds)): X = 480 + 280 * j; s = 190 - 22 * j; q = P(at("h03:line up") + .15 * r + .1 * j); u = P("h03:the oldest first", .6); person(k, X, Y, lerp(165, s, u), q, "glad", .4); z = P(at("h03:now everybody gets") + .25 * j + .1 * r); num(str(j + 1), X + 62, Y + 62, "y", z, 76, 76, 50, r=38)
-        txt("nobody disappears", 960, 960, 76, INK, "semi", "c", P("h04"))
+        txt("nobody disappears", 960, 972, 72, INK, "semi", "c", P("h04"))
     for _ in on("h05"):
         for _ in on("h05", "h06"):
             query(150, 180, 1620, (("SELECT * FROM (", "h05:only the ones"), ("  SELECT *, ROW_NUMBER() OVER (", "h05"), ("    PARTITION BY customer", "h05:partition"), ("    ORDER BY asked) AS n", "h05:order by"), ("  FROM refunds JOIN …) t", "h05:order by+0.6"), ("WHERE n = 1", "h05:only the ones")), "numbers on shirts", P("h05"), 56)
