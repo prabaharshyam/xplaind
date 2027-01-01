@@ -63,7 +63,7 @@ def s_sure():
     for _ in on("d03", "d06"):
         two = P("d05"); 
         for i, (s, c, a1, k, t, n, cc) in enumerate((("very sure", "d03:put the ones", "98%", TEAL, "t", 98, "d04:ninety eight"), ("not so sure", "d03:and the others", "80%", AMBER, "a", 80, "d04:and eighty"))):
-            X = 170 + 840 * i; p = P(c); card(X, 190, 740, 640, "w", p, 28, hard=k); txt(s, X + 50, 290, 68, k, "semi", a=p); v = n if two < .5 else 90; dots(X + 70, 370, 100, v, p, 10, 44, 16, TEAL, cc, 0xFFF3B3A8 if G.t > at(cc) else HAIR); head(a1, X + 720, 560, 92, k, "r", a=P(cc) * (1 - two)); head("90%", X + 720, 560, 92, RED, "r", a=two)
+            X = 170 + 840 * i; p = P(c); card(X, 190, 740, 640, "w", p, 28, hard=k); txt(s, X + 50, 290, 68, k, "semi", a=p); v = n if two < .5 else 90; dots(X + 70, 370, 100, v, p, 10, 44, 16, TEAL, cc, mix(HAIR, 0xFFF3B3A8, P(cc + "+1.0"))); head(a1, X + 720, 560, 92, k, "r", a=P(cc) * (1 - two)); head("90%", X + 720, 560, 92, RED, "r", a=two)
         txt("old cases: you know how they ended", 960, 540, 84, INK, "semi", "c", V("d03:take a few", "d03:put the ones")); txt("how many were right?", 960, 930, 72, INK, "semi", "c", V("d03:and then count", "d04:then the number")); txt("the number tells you something", 960, 930, 72, TEAL, "semi", "c", V("d04:then the number", "d05")); guess("d05", 960, 920, "and now?")
     for _ in on("d06"): txt("its feeling", 960, 280, 92, SOFT, "semi", "c", P("d06")); strike("its feeling", 960, 280, 92, P("d06:is worth nothing"), al="c"); [(card(200 + 800 * i, 380, 720, 440, "w", P(c), 28, hard=k), disc(n, 560 + 800 * i, 540, 96, P(c), t), txt(s, 560 + 800 * i, 715, 62, INK, "semi", "c", P(c)), txt(s2, 560 + 800 * i, 785, 52, k, "semi", "c", P(c + "+0.5"))) for i, (n, s, s2, c, t, k) in enumerate((("luggage", "a lost suitcase", "easy", "d06:a lost", "t", TEAL), ("cake", "a cancelled wedding", "not easy", "d06:a cancelled", "r", RED)))]; txt("sort by the kind of case", 960, 930, 72, TEAL, "semi", "c", P("d06:sort by what"))
 def s_screen():
@@ -95,7 +95,7 @@ def s_trick():
             X = office(i, P("g03:north" if i == 0 else "g03:and south")); k = OFF[i][1]
             for j in range(20): Xd, Yd = X + 90 + 140 * (j % 5), 400 + 120 * (j // 5); z = P(at(c) + .05 * j); ok = (j != 13) if i == 0 else j in (2, 6, 11, 17); G.c.drawCircle(Xd, Yd, 34, stroke(HAIR, 5, P("g03:north" if i == 0 else "g03:and south") * (1 - z))); mark(Xd, Yd, ok, z, 36)
             head(f"{n_} of 20", X + 370, 882, 84, TEAL if i == 0 else RED, "c", c)
-        guess("g03", 960, 960, "how many did they find?")
+        guess("g03", 960, 1003, "how many did they find?")
     for _ in on("g05", "g06"):
         mx = 700 / 185
         for i, (a_, b_, c1, c2, l2) in enumerate(((180, 180, "g05:in north", "g05:and in march", "3 min"), (180, 11, "g05:it was three minutes", "g05:it was eleven", "11 s"))):
