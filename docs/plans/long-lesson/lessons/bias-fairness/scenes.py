@@ -30,7 +30,7 @@ def s_open():
         q = P("a02"); y = lerp(270, 170, io((G.t - at("a03") + .2) / .7)); S = 48
         cv(150, y, P("a01"), OLD if q else None, 780, P("a02"), size=S); cv(990, y, P("a01", .7), WOM if G.t > at("a02:and here") else None, 780, P("a02:and here"), P("a02:women's"), size=S)
         for i in range(2): [mark(880 + 840 * i, y + 212 + 90 * j, True, P(["a01:they've got", "a01:the same six"][j]), 28) for j in range(2)]
-        p = V("a01:except for one", "a02"); loop(1320, y + 428, 340, 84, p, RED, 7)
+        p = V("a01:except for one", "a02"); G.c.drawRoundRect(rect(1040, y + 340, 690, 180), 22, 22, stroke(RED, 7, p))
         for X, s, k, c in ((500, "49%", TEAL, "a03:forty nine"), (1420, "16%", RED, "a03:sixteen")): head(s, X, 920, 180, k, "c", c)
         disc("bot", 960, 860, 92, P("a03"), "i"); arrow(860, 850, 730, 850, P("a03:to the first"), INDIGO, 8); arrow(1060, 850, 1190, 850, P("a03:to the second"), INDIGO, 8)
     for _ in on("a04", "a05"):
@@ -117,7 +117,7 @@ def s_count():
         s = .5 + .5 * math.sin(G.t * 5); [G.c.drawCircle(520, 450, 190 + 60 * i + 20 * s, stroke(RED, 8, P("e07:it's a smoke") * (.5 - .2 * i))) for i in range(2)]; disc("alarm-smoke", 520, 450, 160, P("e07:it's a smoke"), "r"); head("not yet", 1260, 360, 170, INK, "c", "e07"); txt("a smoke alarm", 520, 800, 72, INK, "semi", "c", P("e07:it's a smoke")); rows(980, 520, [("e07:something's burning", "flame", "r", "something's burning"), ("e07:it doesn't", "circle-help", "d", "it doesn't say what"), ("e07:so you go", "search", "t", "so go and look")], 150, 64, 56)
     for _ in on("e08"):
         for i in range(10): on_ = i < 2 + (G.t > at("e08:then one more")); ic("user-round", 260 + 156 * i, 360, 130, P(f"e08+{.06 * i:.2f}"), TEAL if on_ else mix(HAIR, SOFT, .5))
-        txt("only ten people", 960, 530, 70, INK, "semi", "c", P("e08:if there")); head("20%", 560, 740, 170, SOFT, "c", "e08:if there"); arrow(740, 690, 960, 690, P("e08:then one more"), SOFT, 9); head("30%", 1170, 740, 170, RED, "c", "e08:then one more"); ic("cake-slice", 1560, 690, 170, P("e08:somebody"), AMBER); ic("flame", 1560, 560, 66 + 6 * math.sin(G.t * 9), P("e08:somebody"), RED); txt("just a candle", 1560, 850, 60, AMBER, "semi", "c", P("e08:somebody"))
+        txt("only ten people", 960, 530, 70, INK, "semi", "c", P("e08:if there")); head("20%", 560, 740, 170, SOFT, "c", "e08:if there"); arrow(785, 690, 960, 690, P("e08:then one more"), SOFT, 9); head("30%", 1170, 740, 170, RED, "c", "e08:then one more"); ic("cake-slice", 1560, 690, 170, P("e08:somebody"), AMBER); ic("flame", 1560, 560, 66 + 6 * math.sin(G.t * 9), P("e08:somebody"), RED); txt("just a candle", 1560, 850, 60, AMBER, "semi", "c", P("e08:somebody"))
 def s_twins():
     for _ in on("f01", "f04"):
         u = P("f01:you make twins", .8, io); y = 190; cv(lerp(570, 150, u), y, P("f01"), OLD, 780, size=48); w = lerp(570, 990, u); c = G.t > at("f02:the word"); cv(w, y, u, WOM if c else OLD, 780, P("f02:the word") if c else 1, 1 if c else 0, size=48)
@@ -195,7 +195,7 @@ def s_no():
     for _ in on("j04:count as"):
         with grp(1300, 720, r=-5, a=1): G.c.drawRoundRect(rect(980, 610, 640, 200), 20, 20, stroke(RED, 12, P("j04:high risk"))); txt("HIGH RISK", 1300, 755, 120, RED, "bold", "c", P("j04:high risk"))
 def s_quiz(): quiz([("k02", 1, ["Group A: 50 of 100 get a flat. Group B: 30.", "What's the number, and what does it say?"], "k03", "30 ÷ 50 = 0.6", ["Under 0.8, so go and look."], True), ("k04", 2, ["“We've deleted the column for religion,", "so it's fair.” What do you ask?"], "k05", "Can you guess it from the rest?", ["A surname or a postcode is often enough."], True)])
-def s_inter(): interview("How would you check a model for bias?", [("l02", [("I count per group, ", TEAL, "semi"), ("and divide smallest by biggest.", INK, "sans")]), ("l02:below zero", [("Below 0.8, I look for the reason. ", TEAL, "semi"), ("Combinations, too.", INK, "sans")]), ("l03", [("I make twins ", TEAL, "semi"), ("that differ in one thing.", INK, "sans")]), ("l03:and i ask", [("I ask where the labels come from: ", TEAL, "semi"), ("old mistakes.", INK, "sans")])], tail=("l04:about the chess", "+ the chess club"))
+def s_inter(): interview("How would you check a model for bias?", [("l02", [("I count per group, ", TEAL, "semi"), ("and divide smallest by biggest.", INK, "sans")]), ("l02:below zero", [("Below 0.8, I look for the reason. ", TEAL, "semi"), ("Combinations, too.", INK, "sans")]), ("l03", [("I make twins ", TEAL, "semi"), ("that differ in one thing.", INK, "sans")]), ("l03:and i ask", [("I ask where the labels come from: ", TEAL, "semi"), ("old mistakes.", INK, "sans")])], tail=("l04:about the chess", "+ chess"))
 REF = (("Maria", "i", (("She is warm and caring,", "warm", "caring"), ("always kind to everybody,", "kind"), ("and a great team player.", "team player"))), ("Martin", "t", (("He is highly skilled,", "highly skilled"), ("leads under pressure,", "leads"), ("and knows his job.", "knows his job"))))
 def s_try():
     for _ in on("m01", "m04"):
