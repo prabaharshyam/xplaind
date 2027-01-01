@@ -89,7 +89,7 @@ def doc(x, y, w, h, a, title="", tone=None, seed=0, n=None, tsize=36, fade=1.0, 
     """A page with a title and grey lines of text."""
     if a <= .004: return
     card(x, y, w, h, "w", a, 14, hard=tone or mix(DEEP, PAPER, .5)); r = np.random.default_rng(seed + 1); y0 = y + (top or (84 if title else 44)); st = 36
-    if title: txt(title, x + 30, y + 56, tsize, INK, "semi", a=a)
+    if title: txt(title, x + 30, y + max(56, tsize * 1.25), tsize, INK, "semi", a=a)
     for i in range(n if n is not None else int((h - (y0 - y) - 24) / st)): bar(x + 30, y0 + st * i, (w - 60) * (.62 + .38 * r.random()), 13, 1, "d", a * fade, 6, edge=False)
 def clockface(cx, cy, r, h, m, a=1.0, color=INK):
     """A clock showing h:m; both may be fractions, so the hands can sweep."""
