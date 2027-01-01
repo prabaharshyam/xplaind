@@ -35,7 +35,7 @@ def conflict(y, a, t0=None, show=(1, 1, 1, 1, 1), btn=0.0, hi=None, label=0.0, x
     editor(x, y, w, 500, "config.py", a); c = [0xFF1F4E4B, 0xFF2B3E66]; yy = lambda i: y + 130 + 66 * i
     bt = (show[1], show[3])
     for i, (r0, n, k) in enumerate(((1, 2, 0), (4, 2, 1))):
-        r1 = r0 if i == 0 else 4; G.c.drawRect(rect(x + 3, yy(r1) - 46, w - 6, 132), fill(mix(c[k], GOLD, .45 * (hi == i)), bt[i] * a))
+        r1 = r0 if i == 0 else 4; G.c.drawRect(rect(x + 3, yy(r1) - 46, w - 6, 132), fill(mix(c[k], GOLD, .1 * (hi == i)), bt[i] * a)); G.c.drawRect(rect(x + 7, yy(r1) - 42, w - 14, 124), stroke(GOLD, 6, a)) if hi == i else None
     for i, (t, p, col_) in enumerate((("OTP_LENGTH = 6", show[0], None), ("<<<<<<< HEAD", show[1], 0xFF8FE0B5), (L300, show[1], None), ("=======", show[2], NDIM), (L120, show[3], None), (">>>>>>> a4e4a78 (Shorten OTP expiry to 120 s)", show[4], 0xFFA9C0FF))):
         txt(t, x + 44, yy(i), 39, col_, "mono", a=p * a, rise=0) if col_ else codeline(t, x + 44, yy(i), 39, p * a)
     marker(x + 44 + 23.4 * 16, yy(5) - 40, 23.4 * 30, 56, label, MARK, .35) if label > 0 else None
@@ -134,7 +134,7 @@ def s_conflict():
         if g8 > 0:
             k = P("g09-0.1", .4)
             for i, (t, c, top, bot) in enumerate((("merge", "g08", ("yours", "t"), ("theirs", "d")), ("rebase", "g08:in a rebase", ("theirs", "d"), ("yours", "t")))):
-                x = 130 + 860 * i; p = P(c) if i else g8; card(x, 200, 800, 560, "w", p, 28, hard=[TEAL, INDIGO][i]); txt(t, x + 400, 300, 76, [TEAL, INDIGO][i], "head", "c", p)
+                x = 130 + 860 * i; p = P(c) if i else P("g08+0.05", .45); card(x, 200, 800, 560, "w", p, 28, hard=[TEAL, INDIGO][i]); txt(t, x + 400, 300, 76, [TEAL, INDIGO][i], "head", "c", p)
                 sw = P("g08:it's the other", .9, io) if i else 1
                 for j, (l, tn) in enumerate((top, bot)): yy = 350 + 200 * j; yy = lerp(350 + 200 * (1 - j), yy, sw) if i else yy; card(x + 60, yy, 680, 160, tn, p, 18, soft=False, hard=TONES[tn][0]); txt(l, x + 400, yy + 104, 72, TEAL if tn == "t" else SOFT, "semi", "c", p)
             hand("the sides have swapped", 960, 900, 110, RED, "c", V("g08:and the sides", "g09", .9)); txt("she kept “mine”, and got Jonas's", 960, 900, 78, RED, "semi", "c", k)
@@ -145,11 +145,11 @@ def s_silent():
         txt("we tried it, with a real project", 960, 560, 100, INK, "head", "c", V("h01", "h01:you take-0.2")); term(130, 190, 1100, 560, [("h01:you take", "git rebase --continue", "$"), ("h01:git says", "Successfully rebased and updated", "g"), ("h01:git says+0.2", f"refs/heads/{FX}.", "g"), ("h02", "git log --oneline", "$"), ("h02:her first", "4219a1e Update OTP expiry test", "o"), ("h02:her first+0.2", "8548aaf Note security policy", "o"), ("h02:her first+0.4", "5d189fd Add login service", "o")], "terminal", P("h01:you take-0.3"), 40, 1.6)
         hand("no warning at all", 1510, 300, 78, RED, "c", V("h01:no warning", "h02", .8)); q = P("h02:her first"); pic("P1", 1510, 400, q, 1.3, True, fade=1 - .72 * P("h02:so git dropped")); cross(1510, 390, 90, P("h02:so git dropped"), 14)
         head("300", 420, 940, 170, RED, "c", "h03", a=None) if G.t < at("h05") - .2 else None; guess("h04", 1100, 870, "her second commit?"); p = P("h05"); card(330, 800, 1260, 170, "r", P("h05:so it turns") if 0 else p, 22, hard=RED); ic("siren", 430, 885, 90, p, RED); txt("the test expects 120", 530, 868, 54, INK, "semi", a=P("h05:it expects")); txt("and finds 300", 530, 934, 54, RED, "semi", a=P("h05:and it finds")); mark(1500, 885, False, P("h05:so it turns"), 50)
-    if o < 1: a = 1 - o; conflict(190, a, label=P("h06:it says whose", .7)); [(txt(t, 560 + 560 * i, 800, 72, SOFT, "semi", "c", P(c)), line(560 + 560 * i - 130, 776, 560 + 560 * i + 130, 776, P(at("h06:read the label")), RED, 9)) for i, (t, c) in enumerate((("“mine”", "h06:mine"), ("“theirs”", "h06:theirs")))]; hand("read the label", 960, 940, 120, TEAL, "c", P("h06:read the label", .8))
+    if o < 1: a = 1 - o; conflict(190, a, label=P("h06:behind the arrows", .7)); [(txt(t, 560 + 560 * i, 800, 72, SOFT, "semi", "c", P(c)), line(560 + 560 * i - 130, 776, 560 + 560 * i + 130, 776, P(at("h06:read the label")), RED, 9)) for i, (t, c) in enumerate((("“mine”", "h06:mine"), ("“theirs”", "h06:theirs")))]; hand("read the label", 960, 940, 120, TEAL, "c", P("h06:read the label", .8))
 # ---- i
 def s_again():
     o = 1 - P("i02-0.3", .35)
-    with grp(a=o): head("lost?", 960, 400, 190, INK, "c", "i01:so let's"); card(330, 520, 1260, 180, "n", P("i01:git rebase"), 22); txt("$", 400, 634, 72, 0xFF7FD6C6, "monob", a=P("i01:git rebase")); typed("git rebase --abort", 480, 634, 72, NTEXT, "mono", "i01:git rebase", 18, a=P("i01:git rebase"), hold=.3); ic("undo-2", 560, 840, 110, P("i01:and everything's"), TEAL); txt("everything back as it was", 660, 862, 68, TEAL, "semi", a=P("i01:and everything's"))
+    with grp(a=o): head("lost?", 960, 400, 190, INK, "c", "i01:so let's"); hand("there's always a way out", 960, 610, 104, TEAL, "c", V("i01:there's always", "i01:git rebase", .9)); card(330, 520, 1260, 180, "n", P("i01:git rebase"), 22); txt("$", 400, 634, 72, 0xFF7FD6C6, "monob", a=P("i01:git rebase")); typed("git rebase --abort", 480, 634, 72, NTEXT, "mono", "i01:git rebase", 18, a=P("i01:git rebase"), hold=.3); ic("undo-2", 560, 840, 110, P("i01:and everything's"), TEAL); txt("everything back as it was", 660, 862, 68, TEAL, "semi", a=P("i01:and everything's"))
     if o < 1:
         a = 1 - o; f = P("i05", .5, io); e = 1 - P("i06-0.3", .35)
         with grp(a=a * e):
@@ -157,7 +157,7 @@ def s_again():
             if f > 0: editor(130, 190, 1660, 500, "config.py", f); codeline("OTP_LENGTH = 6", 174, 320, 39, f); dl = P("i05:then she deletes", .7); [txt(t, 174, 386 + 264 * i, 39, NDIM, "mono", a=f * (1 - dl)) for i, t in enumerate(("<<<<<<< HEAD", ">>>>>>> a4e4a78 (Shorten OTP expiry to 120 s)"))]; n = int(clamp((G.t - at("i05:a hundred and twenty")) / 2.0) * len(GOOD)); codeline(GOOD, 174, lerp(500, 386, dl), 42, 1.0, n=max(n, 21 if G.t > at("i05:she writes") else 0)); hand("neither: she writes it", 960, 880, 110, RED, "c", f and P("i05", .8))
         if e < 1:
             g = 1 - P("i07-0.3", .35); b = a * (1 - e)
-            with grp(a=b * g): term(130, 200, 1660, 420, [("i06", "git add config.py", "$"), ("i06:git rebase", "git rebase --continue", "$"), ("i06:the second commit", "Successfully rebased and updated", "g")], "terminal", 1, 54, 1.75); txt("= I've solved this one", 1000, 330, 52, MARK, "semi", a=V("i06:that means", "i06:the second")); pic("P2", 960, 790, P("i06:the second commit"), 1.2, False); txt("no conflict: only she touched the test", 960, 960, 52, INK, "semi", "c", P("i06:nobody else"))
+            with grp(a=a * P("i06+0.05", .4) * g): term(130, 200, 1660, 420, [("i06", "git add config.py", "$"), ("i06:git rebase", "git rebase --continue", "$"), ("i06:the second commit", "Successfully rebased and updated", "g")], "terminal", 1, 54, 1.75); txt("= I've solved this one", 1000, 330, 52, MARK, "semi", a=V("i06:that means", "i06:the second")); pic("P2", 960, 790, P("i06:the second commit"), 1.2, False); txt("no conflict: only she touched the test", 960, 960, 52, INK, "semi", "c", P("i06:nobody else"))
             if g < 1:
                 xs = [330, 750, 1170, 1590]; cs = ["i07", "i07:jonas", "i07:and then priya", "i07:and then priya+0.7"]
                 with grp(a=b * (1 - g)): [(road(xs[i - 1], 400, xs[i], 400, P(cs[i]), [0, TEAL, INDIGO, INDIGO][i]) if i else None, pic(k, xs[i], 400, P(cs[i]), 1.1)) for i, k in enumerate(("A", "J", "Q1", "Q2"))]; note("main", 750, 395, P("i07:jonas")); [(mark([290, 800, 1330][i], 740, True, P(c), 42), txt(t, [355, 865, 1395][i], 761, 56, TEAL, "semi", a=P(c))) for i, (t, c) in enumerate((("the number", "i07:the number's"), ("the comment", "i07:the comment's"), ("the test", "i07:and the test")))]; card(230, 850, 1460, 110, "n", P("i07:the number's"), 18); codeline(GOOD, 275, 918, 38, P("i07:the number's"))
