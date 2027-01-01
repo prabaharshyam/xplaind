@@ -32,13 +32,13 @@ def T(cid, phrase, n=1, lead=0.12):
         if i < 0: raise KeyError(f"{cid}: '{phrase}' #{n} is not said")
     return c.times[i] - lead
 def E(cid): return clips[cid].end
-SPELT = {("a", "i"): "AI", ("a", "p", "i"): "API", ("r", "p", "a"): "RPA", ("n", "eight", "n"): "n8n", ("p", "w", "d"): "pwd", ("l", "s"): "ls", ("c", "d"): "cd", ("g", "h"): "gh"}
+SPELT = {("a", "i"): "AI", ("a", "p", "i"): "API", ("r", "p", "a"): "RPA", ("n", "eight", "n"): "n8n", ("p", "w", "d"): "pwd", ("l", "s"): "ls", ("c", "d"): "cd", ("g", "h"): "gh", ("o", "t", "p"): "OTP", ("config", "dot", "p", "y"): "config.py", ("a", "four", "e", "four"): "a4e4", ("b", "one", "eight", "two"): "b182", ("A", "one"): "A1", ("B", "two"): "B2"}
 def readable(words):
     """[(word, start, end)] with what the voice spells out written the way people read it: "A I" becomes "AI"."""
     out, i = [], 0; k = [clean(w[0]) for w in words]
     while i < len(words):
         for q, r in SPELT.items():
-            if tuple(k[i:i + len(q)]) == q and (q != ("a", "i") or words[i][0][0] == "A"):
+            if tuple(k[i:i + len(q)]) == tuple(x.lower() for x in q) and (q != ("a", "i") and not q[0].isupper() or words[i][0][0].isupper()):
                 j = i + len(q); tail = re.search(r"[^\w]*$", words[j - 1][0])[0]; out.append((r + tail, words[i][1], words[j - 1][2])); i = j; break
         else: out.append(tuple(words[i])); i += 1
     return out
