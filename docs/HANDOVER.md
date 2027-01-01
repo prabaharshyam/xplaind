@@ -1228,7 +1228,8 @@ Checked on YouTube for What AI is (2 Jan 2027): its search box suggests "ai vs m
 
 ### Still open
 
-- The recorded opening, intro and outro, then the owner's approval of the sample.
+- **The sample, What AI is, is made** (2 Jan 2027, 12:50, all in the owner's voice: opening and intro 30.7 s, lesson 11:54 without its own end card, outro 25 s with a 9-second end screen for YouTube's own end cards). It waits for the owner's approval; the other lessons follow only after that. The file is handed over in the project chat, not kept in this repo.
+- The intro and outro recordings are the same for every video, so they don't need recording again. Like all voice files, they stay out of this repo.
 - The other 70 openings: recordings, and drawings for each.
 - Titles, descriptions and a YouTube search check for the other 70, once the sample is approved.
 

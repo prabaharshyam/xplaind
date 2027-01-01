@@ -16,7 +16,7 @@ def _words():
 def build():
     head("We'll build three tiny versions", 960, 215, 104, INK, "c", "a03-0.2", stag=.16)
     for i, (q, tone, l) in enumerate((("inbox", "t", "one that sorts mail"), ("scan-face", "a", "one that sees a face"), ("message-square-text", "i", "one that writes"))):
-        x = 110 + 590 * i; a = P(f"a03:we'll+{.3 + .28 * i:.2f}", .6); g = P("a03-0.4", .4); ghost(x, 300, 520, 360, g * (1 - a), 28); card(x, 300, 520, 360, "w", a, 28, hard=TONES[tone][0]); u = P(f"a03:three+{.35 * i:.2f}", 1.3, io); ic(q, x + 260, 445, 190, u, TONES[tone][0], 1.5); txt(l, x + 260, 615, 40, INK, "semi", "c", P(f"a03:three+{.5 + .35 * i:.2f}"))
+        x = 110 + 590 * i; a = P(f"a03+{.3 + .2 * i:.2f}", .6); g = P("a03-0.4", .4); ghost(x, 300, 520, 360, g * (1 - a), 28); card(x, 300, 520, 360, "w", a, 28, hard=TONES[tone][0]); u = P(f"a03:three+{.35 * i:.2f}", 1.3, io); ic(q, x + 260, 445, 190, u, TONES[tone][0], 1.5); txt(l, x + 260, 615, 40, INK, "semi", "c", P(f"a03:three+{.5 + .35 * i:.2f}"))
     b = P("a03:three", .4) * (1 - P("a04-0.1", .35)); px = lerp(300, 1560, io((G.t - at("a03:three") + .1) / 2.1)); ic("pencil", px + 70, 405 + 46 * math.sin(G.t * 9), 120, 1, INK, 1.7, fade=b); hand("by hand, on paper", 960, 800, 96, DEEP, "c", P("a03:by hand", .8), 1 - P("a04-0.1", .3))
     s = P("a04", .9, out5); 
     if G.t > at("a04") - .1:

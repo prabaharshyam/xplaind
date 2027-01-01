@@ -11,14 +11,14 @@ def _tangle(u, n=420):
         s = i / n; q = s * 2 * math.pi; w = math.sin(math.pi * s) ** .55; kx = 960 + w * (330 * math.sin(5 * q + .6) + 120 * math.sin(11 * q)) + (s - .5) * 1150 * (1 - w * .7); ky = 590 + w * (185 * math.sin(7 * q + 1.1) + 70 * math.cos(13 * q)); lx = 330 + 1260 * s; ly = 590 - 70 * math.sin(2 * math.pi * s) * (1 - .35 * u); (p.moveTo if i == 0 else p.lineTo)(lerp(kx, lx, u), lerp(ky, ly, u))
     return p
 def mission():
-    head("My mission", 960, 200, 118, INK, "c", "b03"); u = io((G.t - at("b03:simple") + .25) / 1.5); d = P("b03+0.1", 1.0, io)
+    head("My mission", 960, 200, 118, INK, "c", "b03"); u = io((G.t - at("b03:simple") + .25) / 1.5); d = P("b03-0.1", .8, io)
     trim(_tangle(u), d, mix(RED, TEAL, u), lerp(7, 13, u)); a = P("b03:simple+0.9", .5, back)
     if d > .9: G.c.drawCircle(330 if u > .98 else lerp(385, 330, u), 590, 20, fill(mix(RED, TEAL, u)))
     chip("AI", 250, 590, 62, "r" if u < .5 else "t", P("b03+0.2", .5)); txt("simple, and less intimidating", 960, 900, 72, TEAL, "head", "c", P("b03:simple+0.1", .6)); disc("lightbulb", 1660, 590, 78, a, "y", GOLDD); spark(1660, 590, "b03:simple+1.0", 130)
 def role():
     k = P("b03:and help-0.2", .6); card(150, 380, 560, 400, "d", k, 28, hard=SOFT); ic("briefcase", 430, 530, 130, k, SOFT, 1.6); txt("your role today", 430, 715, 54, INK, "head", "c", k)
     b = P("b03:move into", .7); ghost(1210, 380, 560, 400, k * (1 - b), 28); card(1210, 380, 560, 400, "g", b, 28, hard=GOLD); ic("brain-circuit", 1490, 530, 130, b, WHITE, 1.6); txt("an AI role", 1490, 715, 64, WHITE, "head", "c", b)
-    path = curve(430, 372, 1490, 372, .0); path = skia.Path(); path.moveTo(430, 372); path.cubicTo(620, 120, 1300, 120, 1490, 372); trim(path, P("b03:move into-0.1", .8, io), HAIR, 7, dash=(18, 16)); m = io((G.t - at("b03:move into") - .15) / 1.35); x, y, _ = along(path, m); who = lerp(0, 1, m)
+    path = curve(430, 372, 1490, 372, .0); path = skia.Path(); path.moveTo(430, 372); path.cubicTo(620, 205, 1300, 205, 1490, 372); trim(path, P("b03:move into-0.1", .8, io), HAIR, 7, dash=(18, 16)); m = io((G.t - at("b03:move into") - .15) / 1.35); x, y, _ = along(path, m); who = lerp(0, 1, m)
     r = P("b03:before", .5); bx = lerp(-180, 430, out5((G.t - at("b03:before") - .05) / .8))
     if r > 0: card(150, 380, 560, 400, "r", r * .999, 28, hard=RED); disc("bot", bx, 530, 92, r, "r"); txt("taken by AI", 430, 715, 54, RED, "head", "c", P("b03:replaces", .5))
     person("new", x, y - 92, 200, k, mood="glad" if m > .9 else "calm", look=.8 if m < .95 else 0)

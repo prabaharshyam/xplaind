@@ -32,7 +32,7 @@ def d_call(x, y, w, h, a):
     g = skia.Paint(AntiAlias=True, Shader=skia.GradientShader.MakeRadial((cx - 24, cy - 28), 120, [0xFFBFEDE5, 0xFF3C9C94, 0xFF12484A, 0xFFD9B26A], [0, .45, .85, 1]), Alphaf=a); G.c.drawCircle(cx, cy, 72, g); txt("Zarina", x + 250, y + 92, 44, WHITE, "head", a=a); txt("AI interviewer", x + 250, y + 130, 27, NDIM, "sans", a=a); txt("How do you evaluate", x + 238, y + 200, 27, NTEXT, "semi", a=P("o03+2.1")); txt("a RAG system?", x + 238, y + 236, 27, NTEXT, "semi", a=P("o03+2.2"))
 def d_rep(x, y, w, h, a): pic(SHOT["report"], x + 2, y + 2, w - 4, h - 2, 0, (20, 24, 1360), a)
 def further():
-    t = "o03:xplaind" if "xplaind" in TL.clips["o03"].chars else "o03:is on+0.35"; k = P(t, .6); marker(700, 88, 520, 76, k); head("Ready to go further?", 960, 150, 84, INK, "c", "o03", a=1 - P(t + "-0.15" if "+" not in t else "o03:is on+0.2", .25)); head("xplaind.app", 960, 152, 100, DEEP, "c", t)
+    t = "o03:explained"; k = P(t, .6); marker(700, 88, 520, 76, k); head("Ready to go further?", 960, 150, 84, INK, "c", "o03", a=1 - P(t + "-0.15", .25)); head("xplaind.app", 960, 152, 100, DEEP, "c", t)
     for i, f in enumerate((("Roadmaps", "t", d_road), ("Interview Q&As", "i", d_qa), ("Projects", "a", d_proj), ("Papers", "i", d_paper), ("AI mock interview", "t", d_call), ("Your interview report", "a", d_rep))): feature(i, *f)
 def bye():
     a = P("o04-0.35", .6); head("See you in the next one", 960, 190, 112, INK, "c", "o04"); x, y, w, h = 130, 300, 960, 540; card(x, y, w, h, "w", a, 26, hard=DEEP); txt("Watch next", x + 60, y + 90, 40, TEAL, "semi", a=a); N = I.NEXT; ws = N.split(); rows = [""]
