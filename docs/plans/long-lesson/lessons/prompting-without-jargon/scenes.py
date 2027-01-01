@@ -58,7 +58,7 @@ def s_open():
 def s_ravi():
     o = 1 - P("b03-0.3", .35); person("ravi", 330, lerp(470, 330, P("b02", .7, io)), lerp(360, 240, P("b02", .7, io)), P("b01"), "glad" if G.t < at("b03") else "oh", .5)
     with grp(a=o):
-        for i, (n, t, c) in enumerate((("graduation-cap", "tuition centre, grades 8 to 10", "b01:a small tuition"), ("calendar-days", "new weekend classes", "b01:new classes"), ("users", "the parents should know", "b01:tell the parents"))): p = V(c, "b02"); y = 330 + 180 * i; disc(n, 700, y, 64, p, "tiy"[i]); txt(t, 800, y + 20, 58, INK, "semi", a=p)
+        for i, (n, t, c) in enumerate((("graduation-cap", "tuition centre, grades 8 to 10", "b01:a small tuition"), ("calendar-days", "new weekend classes", "b01:new classes"), ("users", "the parents should know", "b01:tell the parents"))): p = V(c, "b02"); y = 330 + 180 * i; q = V("b01", c); ghost(636, y - 64, 128, 128, q, 64); grey(800, y - 10, 520 - 90 * (i % 2), 1, q, 44, 22); disc(n, 700, y, 64, p, "tiy"[i]); txt(t, 800, y + 20, 58, INK, "semi", a=p)
     w = P("b02"); z = P("b03", .8, io); y = lerp(480, 250, z)
     bubble(540, y, 1230, 140, "w", w); typed("Write a message about weekend classes.", 590, y + 88, 54, INK, "semi", "b02", 22, hold=.3)
     r = P("b03"); card(540, 470, 1230, 400, "w", r, 24, hard=RED); [txt(l, 600, 570 + 90 * i, 56, INK, "sans", a=P(c)) for i, (l, c) in enumerate((("Dear students,", "b03:dear students"), ("we offer all subjects,", "b03:we offer"), ("with our expert faculty.", "b03:with our expert")))]
@@ -99,7 +99,7 @@ def s_hair():
     if o < 1:
         u = P("c02:the first habit", .8, io); b = 1 - o
         with grp(960, 540, dy=-90 * u, z=lerp(1, .84, u), a=b):
-            mirror("new", 420, 480, 380, 1, "glad", .5, talk=at("c02:i've got") < G.t < at("c02:that's the first")); [bubble(760, 260 + 190 * i, 1000, 150, "i", P(c)) or txt(t, 810, 355 + 190 * i, 56, INDIGO, "semi", a=P(c)) for i, (t, c) in enumerate((("I've got an interview tomorrow.", "c02:i've got"), ("Serious, but not like my father.", "c02:i want to look")))]
+            mirror("new", 420, 480, 380, 1, "glad", .5, talk=at("c02:i've got") < G.t < at("c02:that's the first")); [ghost(760, 260 + 190 * i, 1000, 150, V("c02:so what do" if 0 else "c02", c), 26) for i, c in enumerate(("c02:i've got", "c02:i want to look"))]; [bubble(760, 260 + 190 * i, 1000, 150, "i", P(c)) or txt(t, 810, 355 + 190 * i, 56, INDIGO, "semi", a=P(c)) for i, (t, c) in enumerate((("I've got an interview tomorrow.", "c02:i've got"), ("Serious, but not like my father.", "c02:i want to look")))]
         num("1", 330, 890, "g", P("c02:the first habit"), 110, 110, 64, r=55); head("context", 430, 925, 110, TEAL, cue="c02:context"); hand("= what's going on", 880, 925, 84, DEEP, a=P("c02:it just means", .9))
 FP = [("who you are", "user-round", "c03:who you are", "t"), ("who reads it", "users", "c03:who's going", "i"), ("why you need it", "lightbulb", "c03:why you need", "y"), ("facts only you know", "key-round", "c03:and the facts", "a")]
 CL = ["c04:i run a", "c05:it's for parents", "c04:maths and science", "c05:new weekend", "c05:every saturday", "c05:seventeen dollars", "e05"]
@@ -111,7 +111,7 @@ def s_context():
     if o < 1:
         a = 1 - o; x0, y0, p = 800, 190, 12.4; C = [P(CL[g], .8, io) for g in ORD[:6]] + [0]; dots(x0, y0, p, C, a); tx, ty = target(x0, y0, p); six = P("c06", .6)
         fac = [("I run a tuition centre,", "c04:i run a"), ("grades 8 to 10.", "c04:grades eight" if 0 else "c04:for grades"), ("Maths and science.", "c04:maths and science"), ("For parents, on WhatsApp.", "c05:it's for parents"), ("New weekend classes,", "c05:new weekend"), ("from Sat, 5 December.", "c05:from saturday"), ("Sat and Sun, 9 to 11.", "c05:every saturday"), ("$17 a month. 15 seats.", "c05:seventeen dollars")]
-        card(130, 190, 620, 740, "w", a, 24, hard=TEAL); [txt(t, 170, 270 + 84 * i, 44, INK, "semi", a=P(c)) or marker(158, 228 + 84 * i, tw(t, 44, "semi") + 26, 58, V(c, at(c) + 1.6), MARK, .0) for i, (t, c) in enumerate(fac)]
+        card(130, 190, 620, 740, "w", a, 24, hard=TEAL); [grey(170, 256 + 84 * i, 500 - 70 * (i % 3), 1, a * V("c04", c), 44, 18) for i, (_, c) in enumerate(fac)]; [txt(t, 166, 270 + 84 * i, 42, INK, "semi", a=P(c)) or marker(158, 228 + 84 * i, tw(t, 44, "semi") + 26, 58, V(c, at(c) + 1.6), MARK, .0) for i, (t, c) in enumerate(fac)]
         n = 2187
         for g in ORD[:6]: n = n // 3 if G.t > at(CL[g]) + .35 else n
         k = max([at(CL[g]) + .35 for g in ORD[:6] if G.t > at(CL[g]) + .35], default=at("c04")); head(count(n), 1290, 800, 190, TEAL, "c", a=min(1, .4 + P(k, .35))); txt("possible messages left", 1290, 880, 46, SOFT, "semi", "c", a)
@@ -131,7 +131,7 @@ def s_price():
 def s_photo():
     o = 1 - P("d02:because words", .35)
     with grp(a=o):
-        num("2", 200, 260, "g", P("d01:habit two"), 120, 120, 70, r=60); mirror("new", 480, 560, 380, P("d01"), "glad", .5); phone(960, 220, 460, 700, P("d01:you take out")); person("cut", 1190, 520, 340, P("d01:a photo"), "glad"); hand("like this", 1190, 800, 84, TEAL, "c", P("d01:like this", .7)); head("10 min", 1640, 480, 90, TEAL, "c", "d02:ten minutes"); txt("saved", 1640, 560, 54, TEAL, "semi", "c", P("d02:ten minutes"))
+        num("2", 200, 260, "g", P("d01:habit two"), 120, 120, 70, r=60); mirror("new", 480, 560, 380, P("d01"), "glad", .5); phone(960, 220, 460, 700, P("d01:you take out")); ghost(1020, 350, 340, 340, V("d01:you take out+0.3", "d01:a photo"), 170); ic("image", 1190, 520, 120, V("d01:you take out+0.3", "d01:a photo"), 0xFFB9C6C5); person("cut", 1190, 520, 340, P("d01:a photo"), "glad"); hand("like this", 1190, 800, 84, TEAL, "c", P("d01:like this", .7)); head("10 min", 1640, 480, 90, TEAL, "c", "d02:ten minutes"); txt("saved", 1640, 560, 54, TEAL, "semi", "c", P("d02:ten minutes"))
     b = 1 - o; e = 1 - P("d03:but if you", .35)
     with grp(a=b * e):
         for i, (t, c, ws) in enumerate((("a bit shorter", "d02:a bit shorter", ["cut", "new", "red"]), ("kind of natural", "d02:kind of", []))): bubble(130 + 860 * i, 210, 800, 150, "w", P(c)); txt(t, 530 + 860 * i, 306, 62, INK, "semi", "c", P(c))
@@ -185,8 +185,8 @@ def s_number():
 def s_format():
     o = 1 - P("e07-0.3", .35); L_ = [("Under 80 words.", "e04:under eighty"), ("Friendly.", "e04:friendly"), ("One emoji at most.", "e04:one emoji"), ("Start with the date.", "e04:start with"), ("English, then simple Tamil.", "e04:write it in english")]
     with grp(a=o):
-        card(130, 200, 760, 640, "w", P("e04"), 24, hard=TEAL); [G.c.drawCircle(190, 300 + 110 * i, 11, fill(TEAL, P(c))) or txt(t, 224, 316 + 110 * i, 50, INK, "semi", a=P(c)) for i, (t, c) in enumerate(L_)]
-        x0, y0, p = 980, 210, 10.2; C = [1] * 6 + [P("e05", .8, io)]; dots(x0, y0, p, C, P("e04")); tx, ty = target(x0, y0, p); loop(tx, ty, 52, 52, P("e05:there's one", .8), RED, 7); head("1", 1390, 770, 250, TEAL, "c", "e05:there's one"); head("3", 1390, 770, 250, TEAL, "c", a=P("e04") * (1 - P("e05:there's one-0.3", .3))); guess("e06", 1390, 900, "which three?")
+        card(130, 200, 760, 640, "w", P("e04"), 24, hard=TEAL); [G.c.drawCircle(190, 300 + 110 * i, 11, fill(TEAL, P(c))) or grey(224, 300 + 110 * i, 480 - 90 * (i % 2), 1, V("e04", c), 44, 20) or txt(t, 224, 316 + 110 * i, 47, INK, "semi", a=P(c)) for i, (t, c) in enumerate(L_)]
+        x0, y0, p = 980, 210, 10.2; C = [1] * 6 + [P("e05", .8, io)]; dots(x0, y0, p, C, P("e04")); tx, ty = target(x0, y0, p); loop(tx, ty, 52, 52, P("e05:there's one", .8), RED, 7); head("1", 1390, 770, 250, TEAL, "c", "e05+0.7"); head("3", 1390, 770, 250, TEAL, "c", a=P("e04") * (1 - P("e05+0.4", .3))); guess("e06", 1390, 900, "which three?")
     if o < 1:
         a = 1 - o; z = 1 - P("e08-0.3", .35)
         with grp(a=a * z): head("under 80 words", 960, 400, 190, TEAL, "c", "e07:under eighty"); m = P("e07:without a number"); txt("no number", 470, 640, 48, SOFT, "semi", "r", m); bar(500, 604, 1260 * P("e07:without a number", 1.3, io), 52, 1, "r", m, 10); q = P("e07:so always"); txt("a number", 470, 760, 48, TEAL, "semi", "r", q); bar(500, 724, 420 * q, 52, 1, "t", q, 10); hand("always give it a number", 960, 930, 84, RED, "c", P("e07:so always", .9))
