@@ -32,7 +32,7 @@ def T(cid, phrase, n=1, lead=0.12):
         if i < 0: raise KeyError(f"{cid}: '{phrase}' #{n} is not said")
     return c.times[i] - lead
 def E(cid): return clips[cid].end
-SPELT = {("a", "i"): "AI", ("a", "p", "i"): "API", ("r", "p", "a"): "RPA", ("n", "eight", "n"): "n8n", ("p", "w", "d"): "pwd", ("l", "s"): "ls", ("c", "d"): "cd", ("g", "h"): "gh", ("o", "t", "p"): "OTP", ("config", "dot", "p", "y"): "config.py", ("a", "four", "e", "four"): "a4e4", ("b", "one", "eight", "two"): "b182", ("A", "one"): "A1", ("B", "two"): "B2"}
+SPELT = {("dollar", "jason"): "$json", ("get", "jason"): "get_json", ("open", "a", "q"): "OpenAQ", ("s", "a", "t"): "SAT", ("u", "t", "f", "eight"): "UTF-8", ("n", "a"): "NA", ("a", "i"): "AI", ("a", "p", "i"): "API", ("r", "p", "a"): "RPA", ("n", "eight", "n"): "n8n", ("p", "w", "d"): "pwd", ("l", "s"): "ls", ("c", "d"): "cd", ("g", "h"): "gh", ("o", "t", "p"): "OTP", ("pie", "p", "i"): "PyPI", ("jason",): "JSON", ("c", "s", "v"): "CSV", ("u", "v"): "uv", ("u", "r", "l"): "URL", ("h", "r"): "HR", ("c", "v"): "CV", ("config", "dot", "p", "y"): "config.py", ("a", "four", "e", "four"): "a4e4", ("b", "one", "eight", "two"): "b182", ("A", "one"): "A1", ("B", "two"): "B2"}
 def readable(words):
     """[(word, start, end)] with what the voice spells out written the way people read it: "A I" becomes "AI"."""
     out, i = [], 0; k = [clean(w[0]) for w in words]
