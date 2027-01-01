@@ -119,7 +119,7 @@ def s_tidy():
     for _ in on("f05"): node(1, 960, 440, 300, P("f05"), "", size=60); typed("Tidy enquiry", 960 - tw("Tidy enquiry", 96, "bold") / 2, 720, 96, INDIGO, "bold", "f05:tidy enquiry", 18); hand("you'll see why", 960, 880, 84, RED, "c", P("f05:you'll see", .8))
 def s_dupes():
     for _ in on("g01", "g03"):
-        belt(150, 800, 1620, P("g01")); node(2, 960, 460, 220, P("g01"), "Remove duplicates", size=46); line(960, 640, 960, 790, P("g01"), DEEP, 9)
+        belt(150, 800, 1620, P("g01")); node(2, 960, 460, 220, P("g01"), "Remove duplicates", size=46); line(960, 664, 960, 790, P("g01"), DEEP, 9)
         for i, c in enumerate(("g01:it's a doorman", "g01:have i seen")): u = io((G.t - at(c)) / 1.4); ok = i == 0; x = lerp(250, 1400, u) if ok else lerp(250, 620, u); parcel(x, 798, 130, P(c, .3), "t" if ok else "r", "…456", 32)
         speak("Seen it before. Sorry!", 1120, 250, "g01:then you're not", "r", "l", 54); cross(620, 610, 46, P("g01:then you're not"), 12); txt("7700 900123   +44 7700 900123   07700900123", 960, 960, 40, RED, "mono", "c", P("g02:otherwise")); hand("three people?", 420, 330, 84, RED, "c", P("g02:he'd think", .8))
     for _ in on("g03", "g05"):
