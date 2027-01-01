@@ -70,10 +70,12 @@ def term(x, y, w, h, rows, title="terminal", a=1.0, size=36, lh=1.48, cps=22, sc
     with clip(x, y + 66, w, h - 74, 0):
         if rows and not shown and len(rows[0]) > 2 and rows[0][2] in "$>c":          # a prompt that waits, so that the window is never just black
             pr = {"$": "$", ">": ">>>", "c": ">"}[rows[0][2]]; G.c.drawString(pr, x + 36, y + 64 + size * 1.35, font("monob", size), fill(0xFF7FD6C6, a)); typed("", x + 36 + size * (2.4 if rows[0][2] == ">" else 1.25), y + 64 + size * 1.35, size, NTEXT, "mono", G.t - .1, 9, a=a, hold=1e9) if int(G.t * 1.9) % 2 == 0 else None
+        a0 = a
         for i, r in enumerate(rows):
             yy = y + 64 + size * 1.35 + (i - off) * st; Y.append(yy); t0 = at(r[0])
             if G.t < t0 or yy < y + 40: continue
-            k = r[2] if len(r) > 2 else "o"
+            k = r[2] if len(r) > 2 else "o"; a = a0 * clamp((yy - y - 64 - size * .45) / (size * .5))          # a row that scrolls out fades, so no leftover dots stay at the top
+            if a <= .004: continue
             if k in "$>c":
                 pr = {"$": "$", ">": ">>>", "c": ">"}[k]; G.c.drawString(pr, x + 36, yy, font("monob", size), fill(0xFF7FD6C6, a)); typed(r[1], x + 36 + size * (2.4 if k == ">" else 1.25), yy, size, NTEXT, "mono", t0 + .1, cps, i == shown - 1, a, hold=1e9)
             else:
