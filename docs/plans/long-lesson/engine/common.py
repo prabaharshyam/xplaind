@@ -162,3 +162,26 @@ def grey(x, y, w, n, a, st=60, h=18, seed=0):
     """Grey lines where words will come: a page that isn't empty while the voice leads up to them."""
     r = np.random.default_rng(seed + 3)
     for i in range(n): bar(x, y + st * i, w * (.55 + .45 * r.random()), h, 1, "d", a * (.75 + .25 * math.sin(G.t * 2 - i * .7)), h / 2, edge=False)
+
+# ---- for the last lessons: text that always fits its place, and cards that are never empty while the voice is on its way
+def fit(s, x, y, w, size=52, color=INK, f="semi", al="c", a=1.0): txt(s, x, y, min(size, size * w / max(1, tw(s, size, f))), color, f, al, a)
+def tile(x, y, w, h, show, cue, icon, tone, title, sub=None, scue=None, size=52, ssize=42, scolor=None, until=None):
+    """A standing card: a dashed place with a pale icon from `show`, then the card with icon, title and a line under it from `cue`."""
+    f = 1 if until is None else 1 - P(until, .3, io); p = P(cue) * f; q = P(show, .6) * (1 - P(cue, .2)) * f; r = min(w, h) * .2; cy = y + h * (.38 if sub else .42); ghost(x, y, w, h, q, 24); ic(icon, x + w / 2, cy, r * 1.1, q, HAIR)
+    if p > 0: card(x, y, w, h, "w", p, 24, hard=TONES[tone][0]); disc(icon, x + w / 2, cy, r, p, tone); fit(title, x + w / 2, cy + r + size * 1.45, w - 50, size, a=p)
+    if sub: [fit(s, x + w / 2, cy + r + size * 1.45 + ssize * 1.45 + i * ssize * 1.3, w - 50, ssize, scolor or TONES[tone][0], a=P(scue or cue) * f) for i, s in enumerate([sub] if isinstance(sub, str) else sub)]
+def tiles(items, show, x=190, y=230, w=1540, h=500, gap=40, **k):
+    """items: (cue, icon, tone, title[, sub[, its cue]]) side by side."""
+    n = len(items); W_ = (w - gap * (n - 1)) / n
+    for i, it in enumerate(items): tile(x + i * (W_ + gap), y, W_, h, show, *it, **k)
+def strip(x, y, w, h, show, cue, icon, tone, title, right=None, rcue=None, size=56, rcolor=None, until=None):
+    """A lying card: icon, words, and a word on the right."""
+    f = 1 if until is None else 1 - P(until, .3, io); p = P(cue) * f; q = P(show, .6) * (1 - P(cue, .2)) * f; cy = y + h / 2; r = h * .34; rw = tw(right, size * .86, "bold") + 50 if right else 0; ghost(x, y, w, h, q, 20); ic(icon, x + h * .6, cy, r, q, HAIR)
+    if p > 0: card(x, y, w, h, "w", p, 20, hard=TONES[tone][0]); disc(icon, x + h * .6, cy, r, p, tone); fit(title, x + h * 1.15, cy + size * .35, w - h * 1.15 - 40 - rw, size, al="l", a=p)
+    if right: txt(right, x + w - 40, cy + size * .3, size * .86, rcolor or TONES[tone][0], "bold", "r", P(rcue or cue) * f)
+def strips(items, show, x=190, y=230, w=1540, h=150, gap=28, **k):
+    """items: (cue, icon, tone, words[, right[, its cue]]) under each other."""
+    for i, it in enumerate(items): strip(x, y + i * (h + gap), w, h, show, *it, **k)
+def caret(x, y, size=48, a=1.0, color=0xFFDCE9E7):
+    """A blinking cursor: a dark window that waits."""
+    if math.sin(G.t * 6) > -.6: G.c.drawRect(rect(x, y - size * .78, size * .5, size * .95), fill(color, a))
