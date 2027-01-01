@@ -89,6 +89,9 @@ def s_brief():
 def article(x, y, w, a, rows, z=1.0):
     pass
 STEPS = ["Move closer to the router.", "Turn off devices you don't use.", "Close downloads you forgot.", "Restart your router once a week,", "Still slow? Call us."]
+def greys(x, y, step, ws, a, b):
+    """Grey lines that stand for text until it arrives."""
+    [bar(x, y + step * i, w, 24, P(at(a) + .25 + .1 * i), "d", P(at(a) + .25 + .1 * i) * (1 - P(at(b) + .2 * i, .3)), 12, edge=False) for i, w in enumerate(ws)]
 def s_full():
     card(130, 180, 900, 810, "w", P("d01"), 22, hard=AMBER); txt("Why is my Wi-Fi slow?", 190, 280, 58, INK, "head", a=P("d01"))
     for i, s in enumerate(STEPS):
@@ -96,6 +99,8 @@ def s_full():
         if bad: marker(256, y - 34, 700, 106, h, 0xFFF6B9AE)
         num(str(i + 1), 210, y, "a", a, 62, 62, 34, r=31); txt(s, 264, y + 14, 42, mix(INK, RED, h), "semi", a=a)
         if bad: txt("to keep it fast.", 264, y + 58, 42, mix(INK, RED, h), "semi", a=1 * P(at("d01:numbered") + .25 * i - .8))
+    greys(210, 372, 118, (620, 560, 640, 590, 420), "d01", "d01:numbered-1.1")
+    f = V("d04", "d04:something that many", .5); txt("His brief never said:", 1120, 330, 50, SOFT, "semi", a=f); card(1110, 380, 680, 130, "y", V("d04:but he never", "d04:something that many"), 18, hard=GOLD); txt("when to restart this router", 1450, 462, 46, INK, "semi", "c", V("d04:but he never", "d04:something that many")); hand("one more hole", 1450, 620, 72, RED, "c", V("d04:one more hole", "d04:something that many", .7))
     for i, (s, c) in enumerate((("the right length", "d01:right length"), ("the right tone", "d01:right tone"), ("numbered steps", "d01:numbered"))): v = V(c, "d03"); tick(1160, 300 + 110 * i, 26, v, TEAL, 9); txt(s, 1220, 318 + 110 * i, 58, INK, "semi", a=v)
     person("sam", 1580, 850, 250, P("d02"), "glad" if G.t < at("d02:there it is") else "oh", -.5); hand("so where does this come from?", 1110, 420, 66, RED, a=V("d03:so where", "d04", .9)); arrow(1100, 440, 960, 690, V("d03:where does", "d04"), RED, 6, .15); guess("d03", 1400, 560)
     r = P("d04", .5) * (1 - P("d05-0.4", .4))
@@ -120,6 +125,7 @@ def s_exam():
 S3 = [("Move closer to the router.", "2.1"), ("Pick the 5 GHz band for video.", "3"), ("Turn off devices you don't use.", "4.2"), ("The 5 GHz band covers the whole house.", "3"), ("Restart only if there's a problem.", "6")]
 def s_guide():
     op = P("e08", .8, io); x0 = 130; card(x0, 180, 980, 700, "w", P("e05", .5), 22, hard=TEAL); txt("Why is my Wi-Fi slow?", x0 + 60, 276, 56, INK, "head", a=P("e05"))
+    greys(190, 358, 100, (600, 560, 620, 700, 640), "e05", "e05:the steps now")
     for i, (s, n) in enumerate(S3):
         y = 370 + 100 * i; a = P(at("e05:the steps now") + .22 * i); bad = i == 3; h = P("e06:the five gigahertz") if bad else 0
         if h: marker(x0 + 118, y - 36, 712, 72, h, 0xFFFFE566 if G.t < at("e08:the opposite") else 0xFFF6B9AE)
@@ -130,6 +136,7 @@ def s_guide():
         o2 = P("e09", .6, io)
         with grp(1450, 540, z=lerp(.7, 1, op), a=op * (1 - o2)):
             card(1150, 200, 640, 560, "t", 1, 20, hard=TEAL, spring=False); txt("Setup guide  § 3", 1200, 280, 44, TEAL, "head"); 
+            greys(1200, 370, 74, (480, 420, 500, 360, 460), "e08", "e08:is faster-0.5")
             for i, (b, l, c) in enumerate((("5 GHz", "faster, close by", "e08:is faster"), ("2.4 GHz", "reaches further", "e08:reaches further"))): p = P(c); txt(b, 1200, 400 + 150 * i, 60, INK, "head", a=p); txt(l, 1200, 458 + 150 * i, 44, DEEP, "semi", a=p); 
             hand("the opposite!", 1470, 850, 76, RED, "c", P("e08:the opposite", .7))
         if o2 > 0 and G.t < at("e10") + .5:
@@ -147,6 +154,7 @@ def s_guide():
 def s_why():
     v = V("f01", "f02"); disc("book-open", 560, 540, 130, v, "t"); flow(curve(710, 540, 1160, 540), P("f01:still") * v, TEAL, fade=v); disc("file-text", 1320, 540, 130, V("f01:still", "f02"), "r"); hand("how?", 960, 470, 90, RED, "c", V("f01:get it wrong", "f02", .6)); txt("it read the guide", 560, 740, 46, TEAL, "semi", "c", v); txt("and got it wrong", 1320, 740, 46, RED, "semi", "c", V("f01:get it wrong", "f02"))
     txt("the next word", 130, 230, 60, INK, "head", a=P("f02")); s = "The 5 GHz band  "; txt(s, 130, 380, 72, INK, "semi", a=P("f02:it writes")); x0 = 130 + tw(s, 72, "semi"); line(x0, 396, x0 + 380, 396, P("f02:it writes"), SOFT, 6)
+    greys(130, 520, 120, (620, 480, 560), "f02", "f02:something that's likely-0.4")
     g = P("f02:your file makes", 1.0, io); W_ = [("is faster nearby", .42, .82, TEAL), ("reaches far", .30, .06, SOFT), ("covers the house", .28, .12, RED)]
     for i, (l, p0, p1, k) in enumerate(W_):
         y = 520 + 120 * i; a = P(at("f02:something that's likely") + .15 * i); txt(l, 130, y + 14, 50, k if k != SOFT else INK, "semi", a=a); v = lerp(p0, p1, g); bar(600, y - 30, 900 * v, 64, a, "tdr"[i], a)
