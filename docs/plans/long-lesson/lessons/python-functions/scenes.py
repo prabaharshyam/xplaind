@@ -93,7 +93,7 @@ def s_job():
 NUM13 = "+91 (0) 98450 12345"
 def s_digits():
     f = lambda i: 0 if NUM13[i].isdigit() else io((G.t - at("e04:the plus") - .09 * i) / .7); j = P("e06", .8, io)
-    with grp(a=1 - j): txt("keep only the digits", 960, 250, 72, INK, "semi", "c", V("e04:throw away", "e05")); tiles(NUM13, 960, 400, 74, P("e04"), f, lambda i: "t" if NUM13[i].isdigit() and G.t > at("e04:the plus") + 1.6 else "w", cue=at("e04")); editor(250, 560, 1420, 270, "phone_utils.py", P("e05")); codeline("def digits_only(text):", 300, 690, 46, P("e05")); codeline('    return "".join(ch for ch in text if ch.isdigit())', 300, 766, 38, P("e05:go through")); hand("digits only: you know what it does", 960, 950, 84, TEAL, "c", P("e05:digits only", 1.0))
+    with grp(a=1 - P("e06-0.3", .35)): txt("keep only the digits", 960, 250, 72, INK, "semi", "c", V("e04:throw away", "e05")); tiles(NUM13, 960, 400, 74, P("e04"), f, lambda i: "t" if NUM13[i].isdigit() and G.t > at("e04:the plus") + 1.6 else "w", cue=at("e04")); editor(250, 560, 1420, 270, "phone_utils.py", P("e05")); codeline("def digits_only(text):", 300, 690, 46, P("e05")); codeline('    return "".join(ch for ch in text if ch.isdigit())', 300, 766, 38, P("e05:go through")); hand("digits only: you know what it does", 960, 950, 84, TEAL, "c", P("e05:digits only", 1.0))
     if j > 0:
         for i, s in enumerate(("9845012345", "919845012345", "09845012345", "9109845012345")): y = 230 + 180 * i; n = len(s) - 10; txt(FOUR[i], 560, y + 16, 40, SOFT, "mono", "r", P(at("e06") + .12 * i)); arrow(590, y, 690, y, P(at("e06") + .12 * i), SOFT, 7); w = 72; tiles(s, 1740 - (len(s) * (w + 8) - 8) / 2, y, w, 1, None, lambda k, n=n: "r" if k < n and G.t > at("e06:they've got") else "t", cue=at("e06") + .2 + .12 * i)
         hand("different in front", 960, 985, 84, RED, "c", P("e06:they've got", .9)) 
@@ -144,10 +144,10 @@ def s_assert():
             person("lucas", 1520, 330, 250, P("h04"), "glad" if G.t < at("h06") else "oh", -.5); hand("looks complicated", 1520, 530, 70, SOFT, "c", V("h04:looks complicated", "h06", .8)); guess("h05", 960, 620, "what happens?")
             term(130, 500, 1660, 430, [("h06", "python test_phone_utils.py", "$"), ("h06:and it shouts", "assert clean_mobile(\"91987 65432\") == \"+919198765432\"", "o"), ("h06:assertion", "AssertionError", "r")], "terminal", P("h06"), 44); hand("the number that would have disappeared", 960, 1000, 80, RED, "c", P("h06:exactly at", 1.0))
         if e < 1:
-            n = 1 - P("h08-0.3", .35); b = a * (1 - e)
+            n = 1 - P("h08-0.3", .35); b = a * P("h07+0.05", .4)
             with grp(960, 540, r=-2, a=b * n): card(480, 230, 960, 520, "y", 1, 8, hard=GOLDD); hand("This looks strange,", 560, 400, 110, INK, a=P("h07:this looks", .9)); hand("but it's there for a reason.", 540, 560, 84, INK, a=P("h07:but it's there", .9)); txt("to the next person", 960, 690, 52, GOLDD, "semi", "c", P("h07:it's a note"))
             with grp(a=b * n): hand("usually you", 960, 920, 100, RED, "c", P("h07:is usually you", .7))
-            if n < 1: m = b * (1 - n); machine(680, 320, 560, 300, "clean_mobile", m); arrow(470, 470, 660, 470, P("h08:something goes"), TEAL, 11); arrow(1260, 470, 1450, 470, P("h08:something comes"), TEAL, 11); [(disc(k, 620 + 640 * i, 810, 74, P(c), "d"), txt(t, 720 + 640 * i, 830, 50, SOFT, "semi", a=P(c)), cross(620 + 640 * i, 810, 48, P(at(c) + .3, .4), 10)) for i, (k, t, c) in enumerate((("file", "no file", "h08:you don't need"), ("users", "no 3,000 customers", "h08:or three")))]
+            if n < 1: m = P("h08+0.05", .4); machine(680, 320, 560, 300, "clean_mobile", m); arrow(470, 470, 660, 470, P("h08:something goes"), TEAL, 11); arrow(1260, 470, 1450, 470, P("h08:something comes"), TEAL, 11); [(disc(k, 620 + 640 * i, 810, 74, P(c), "d"), txt(t, 720 + 640 * i, 830, 50, SOFT, "semi", a=P(c)), cross(620 + 640 * i, 810, 48, P(at(c) + .3, .4), 10)) for i, (k, t, c) in enumerate((("file", "no file", "h08:you don't need"), ("users", "no 3,000 customers", "h08:or three")))]
 def s_import():
     o = 1 - P("i03-0.3", .35)
     with grp(a=o):
