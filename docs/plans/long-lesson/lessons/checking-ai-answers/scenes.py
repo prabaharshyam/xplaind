@@ -31,7 +31,7 @@ def s_open():
     for _ in on("a05", "a06"):
         card(480, 230, 960, 560, "w", P("a05"), 20, hard=DEEP); [txt(l, 560, 350 + 90 * i, 62, mix(INK, SOFT, .4 * P("a05:he was looking")), "semi", a=P("a05")) for i, l in enumerate(A1)]; ghost(560, 640, 800, 90, P("a05:he was looking")); hand("?", 960, 715, 100, RED, "c", P("a05:he was looking")); hand("he looked at what was there", 960, 920, 92, DEEP, "c", P("a05:he looked at", 1.0))
     for _ in on("a06"):
-        wait(250, 380, 580, 150, V("a06", "a06:about ten"), s=90); head("10 seconds", 540, 500, 150, TEAL, "c", "a06:about ten"); txt("for most answers", 540, 590, 56, SOFT, "semi", "c", P("a06:for most")); line(960, 300, 960, 760, P("a06:and for the few"), HAIR, 4); ic("footprints" if 0 else "map-pin", 1380, 330, 100, P("a06:and for the few"), RED); who("pharm", "the right person", 1380, 560, 260, "a06:it takes you to", "glad", -.4, size=54)
+        wait(250, 380, 580, 150, V("a06:for most", "a06:about ten"), s=90); head("10 seconds", 540, 500, 150, TEAL, "c", "a06:about ten"); txt("for most answers", 540, 590, 56, SOFT, "semi", "c", P("a06:for most")); line(960, 300, 960, 760, P("a06:and for the few"), HAIR, 4); ic("footprints" if 0 else "map-pin", 1380, 330, 100, P("a06:and for the few"), RED); who("pharm", "the right person", 1380, 560, 260, "a06:it takes you to", "glad", -.4, size=54)
 def sheet(x, y, w, a, ticks, cue=None):
     """A test with a hundred small questions, four boxes each."""
     if a <= .004: return
