@@ -56,7 +56,7 @@ def s_limit():
         window(300, 180, 1320, 720, "assistant", P("c01")); speak(["You get money when you retire.", "How much is tax free, at most?"], 1560, 290, "c01:if you get", "g", "r", 54); speak("One million rupees.", 380, 560, "c02:and it said", "w", "l", 72); [(txt(s, 560 + 300 * i, 820, 60, SOFT, "semi", "c", P(c)), strike(s, 560 + 300 * i, 820, 60, P(c + "+0.4", .4), al="c")) for i, (s, c) in enumerate((("I think", "c02:i think"), ("maybe", "c02:maybe")))]
     for _ in on("c03", "c06"):
         y = 470; line(200, y, 1720, y, P("c03"), HAIR, 12); q = P("c03:until march", .9); line(200, y, 200 + 760 * P("c03:one million", .9), y, 1, AMBER, 16); line(960, y, 960 + 760 * P("c03:since then", .9), y, P("c03:since then"), TEAL, 16); line(960, y - 90, 960, y + 90, q, INK, 7); txt("March 2018", 960, y + 150, 52, INK, "semi", "c", q); head("1 million", 560, 380, 110, AMBER, "c", "c03:one million"); head("2 million", 1360, 380, 110, TEAL, "c", "c03:it's been two"); guess("c04", 960, 790, "why doesn't it know?")
-        for i in range(14): x = 215 + 38 * i; p = P(at("c05:because the old") + .07 * i); card(x, 540 + 12 * (i % 3), 92, 120, "a", p, 8, soft=False, hard=AMBER); txt("1M", x + 46, 615 + 12 * (i % 3), 38, AMBER, "bold", "c", p)
+        for i in range(12): x = 170 + 98 * (i % 6); y = 510 + 130 * (i // 6); p = P(at("c05:because the old") + .1 * i); card(x, y, 84, 112, "a", p, 8, soft=False, hard=AMBER); txt("1M", x + 42, y + 72, 38, AMBER, "bold", "c", p)
         hand("nobody tidies up the internet", 960, 900, 92, RED, "c", P("c05:nobody tidies", .9))
     for _ in on("c06", "c08"):
         txt("it says what probably comes next", 960, 260, 70, INK, "semi", "c", P("c06:it says what"))
@@ -69,7 +69,7 @@ def s_news():
     for _ in on("d01", "d02"): disc("bot", 620, 460, 170, P("d01"), "t"); disc("search", 830, 600, 90, P("d01:let it search"), "y"); hand("and it helps, really", 1330, 500, 92, TEAL, "c", P("d01:and it helps", .9))
     for _ in on("d02", "d05"):
         window(160, 190, 760, 640, "a real page", P("d02:it finds a page")); txt("The limit:", 220, 390, 54, SOFT, "semi", a=P("d02:it finds a page")); head("2.5 million", 220, 540, 120, INK, "l", "d02:two and a half"); [bar(220, 620 + 40 * i, 560 - 90 * i, 16, 1, "d", P("d02:it finds a page"), 8, edge=False) for i in range(3)]; mark(880, 220, True, V("d02:a real page", "d04"), 50); guess("d03", 1380, 500, "was everybody wrong?")
-        for i, (t, v, n, c, k) in enumerate((("government staff", "2.5 million", "landmark", "d04:that number's", "i"), ("Meena", "2 million", "user", "d04:not for meena", "t"))): y = 300 + 270 * i; p = P(c); card(1040, y - 100, 720, 220, "w", p, 24, hard=TONES[k][0]); disc(n, 1160, y + 8, 70, p, k); txt(t, 1270, y - 8, 54, INK, "semi", a=p); txt(v, 1270, y + 66, 54, TONES[k][0], "bold", a=p)
+        for i, (t, v, n, c, k) in enumerate((("government", "2.5 million", "landmark", "d04:that number's", "i"), ("Meena", "2 million", "user", "d04:not for meena", "t"))): y = 300 + 270 * i; p = P(c); card(1040, y - 100, 720, 220, "w", p, 24, hard=TONES[k][0]); disc(n, 1160, y + 8, 70, p, k); txt(t, 1270, y - 8, 54, INK, "semi", a=p); txt(v, 1270, y + 66, 54, TONES[k][0], "bold", a=p)
         txt("just the wrong page", 540, 920, 62, RED, "semi", "c", P("d04:it was just"))
     for _ in on("d05", "d06"):
         actor(620, 480, 440, "d05", "calm", .3, ("d05:he can read", 2.5)); p = P("d05:a newspaper"); 
@@ -113,7 +113,7 @@ def s_decide():
 def s_traps():
     for _ in on("h01", "h02"):
         txt("four small traps", 960, 290, 92, INK, "bold", "c", P("h01:four small")); [num(str(i + 1), 510 + 300 * i, 500, "tiar"[i], P(at("h01:four small") + .15 * i), 170, 170, 96, r=34) for i in range(4)]; hand("it likes to agree with you", 960, 790, 100, TEAL, "c", P("h01:it likes", .9))
-    for _ in on("h02", "h03"): speak("My plan's good, isn't it?", 1720, 190, "h02", "g", "r", 60); speak("Yes, it's great!", 200, 340, "h02:yes it's", "w", "l", 60); cross(820, 410, 44, P("h02:so don't ask"), 14); speak(["What are the three best", "reasons against it?"], 1720, 540, "h02:ask what are", "g", "r", 60); tick(760, 650, 50, P("h02:and suddenly"), TEAL); txt("very useful", 560, 672, 64, TEAL, "semi", "c", P("h02:and suddenly"))
+    for _ in on("h02", "h03"): speak("My plan's good, isn't it?", 1720, 190, "h02", "g", "r", 60); speak("Yes, it's great!", 200, 340, "h02:yes it's", "w", "l", 60); cross(820, 410, 44, P("h02:so don't ask"), 14); speak(["What are the three best", "reasons against it?"], 1720, 540, "h02:ask what are", "g", "r", 60); tick(760, 650, 50, P("h02:and suddenly"), TEAL); txt("very useful", 530, 672, 60, TEAL, "semi", "c", P("h02:and suddenly"))
     for _ in on("h03", "h04"):
         mid = P("h03:and what's in the"); cut = P("h03:so go through", .8)
         for i in range(18): d = (i - 8.5) / 8.5; m = 1 - .8 * mid * (1 - abs(d)) ** .7 * (1 - cut); x = 250 + 76 * i + 40 * (i // 6 - 1) * cut; card(x, 360, 96, 320, "w", P(at("h03:it reads ninety") + .04 * i) * m, 8, soft=False, hard=SOFT, spring=False); [bar(x + 14, 400 + 34 * j, 64, 10, 1, "d", P("h03:it reads ninety") * m, 5, edge=False) for j in range(7)]

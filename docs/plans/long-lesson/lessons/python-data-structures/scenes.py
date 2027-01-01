@@ -58,7 +58,7 @@ def s_dict():
         box(150, 230, 1630, 560, P("c06:in a list"), "[", TEAL, 560); hand("a list of dictionaries", 960, 920, 110, INDIGO, "c", P("c06:a list of dictionaries", 1.0))
 def s_find():
     for _ in on("d01", "d05"):
-        who("man", None, 230, 300, 190, "d01:when somebody calls", "calm", .5, ("d01:t nine thousand", 2.6)); speak("T9812", 350, 220, "d01:t nine thousand", "w", "l", 66, f="monob"); who("leila", None, 1680, 300, 190, "d01:they tell her", "calm", -.5)
+        ic("tag", 960, 560, 260, V("d01:a tag", "d01:when somebody"), GOLDD); who("man", None, 230, 300, 190, "d01:when somebody calls", "calm", .5, ("d01:t nine thousand", 2.6)); speak("T9812", 350, 220, "d01:t nine thousand", "w", "l", 66, f="monob"); who("leila", None, 1680, 300, 190, "d01:they tell her", "calm", -.5)
         m = clamp((G.t - at("d02:so what does")) / (at("d04") + 1.2 - at("d02:so what does"))); cur = 1 + 9811 * m ** 3; i0 = int(cur)
         with clip(130, 480, 1660, 330):
             for j in range(-3, 9):
@@ -92,7 +92,7 @@ def s_count():
     for _ in on("e04"):
         pl = {"North": ["umbrella", "hat"], "Harbour": ["phone"], "Airport": ["keys"]}; 
         for j, (k, v) in enumerate(pl.items()):
-            x = 170 + 560 * j; p = P(at("e04:one pile") + .5 * j); card(x, 560, 480, 360, "i", p, 22, hard=INDIGO); txt(f'"{k}"', x + 240, 890, 46, INDIGO, "monob", "c", p)
+            x = 170 + 560 * j; p = P(("e04:one pile", "e04:one for harbour", "e04:and one for airport")[j]); card(x, 560, 480, 360, "i", p, 22, hard=INDIGO); txt(f'"{k}"', x + 240, 890, 46, INDIGO, "monob", "c", p); txt("[  ]", x + 240, 760, 110, INDIGO, "monob", "c", V("e05:every value", "e05:you take a card"))
             for i, w in enumerate(v): o = list(TH).index(w); u = io((G.t - at("e05:you take a card") - .55 * o) / .8); sx, sy = 330 + 340 * o, 250; tx, ty = x + 40 + 205 * i, 600; X, Y = lerp(sx, tx, u), lerp(sy, ty, u); q = P(at("e04:now you don't") + .12 * o); card(X, Y, 195, 190, "w", q, 14, soft=False, hard=DEEP); thing_(w, X + 97, Y + 76, 96, q); txt(TH[w][3], X + 97, Y + 168, 34, SOFT, "semi", "c", q)
         hand("every value is a list", 960, 1000 if 0 else 250, 92, INDIGO, "c", P("e05:every value", .9) if G.t < at("e05:you take a card") + 2.4 else 0) if 0 else None
         head("a list of cards, a dictionary of piles", 960, 380, 88, TEAL, "c", "e06:a list of cards")
@@ -102,7 +102,7 @@ def s_sort():
         s = io((G.t - at("f05:so the biggest")) / 1.4); ic("calendar", 300, 260, 100, P("f01:on friday"), TEAL); txt("older than 90 days: to charity", 390, 282, 60, INK, "semi", a=P("f01:older than")) 
         for w in S0:
             i, j = S0.index(w), O.index(w); x = lerp(210 + 385 * i, 210 + 385 * j, s); y = 380 - 60 * math.sin(math.pi * s) * (1 if j > i else -1) * (i != j); go = P(at("f05:two of them")) * (j < 2); tcard(w, x, y, 350, P(at("f01:in order") + .1 * i), rows=3, hi=2 if G.t > at("f03:look at the days") else None, tone="a" if go > .5 else "w")
-        guess("f02", 960, 850, "by what?"); e = P("f03:sorted"); editor(130, 800, 1660, 190, "friday.py", e); x = codeline("sorted(things, key=lambda card: card[\"days\"], reverse=True)", 190, 932, 42, e, n=7 if G.t < at("f03:and then key") else 44 if G.t < at("f05:reverse") else None); cw = font("mono", 42).measureText("m")
+        [chip(t, X_, 850, 54, k, V(c, "f03:sorted")) for t, X_, k, c in (("the colour?", 420, "i", "f02:by the colour"), ("the tag?", 850, "a", "f02:by the tag"))]; guess("f02", 1380, 850, "by what?"); e = P("f03:sorted"); editor(130, 800, 1660, 190, "friday.py", e); x = codeline("sorted(things, key=lambda card: card[\"days\"], reverse=True)", 190, 932, 42, e, n=7 if G.t < at("f03:and then key") else 44 if G.t < at("f05:reverse") else None); cw = font("mono", 42).measureText("m")
         b = V("f04:that little word", "f05"); G.c.drawRoundRect(rect(190 + cw * 19 - 8, 888, cw * 25 + 16, 62), 8, 8, stroke(GOLD, 6, b)); hand("a tiny function without a name", 1100, 780, 72, GOLDD, "c", P("f04:a tiny function", .9) * (b > 0))
     for _ in on("f06"):
         for i, (t, d, c, k) in enumerate((("new = sorted(things)", "gives you a new list", "f06:sorted gives", "t"), ("things.sort()", "tidies the old one, gives you nothing", "f06:sort tidies", "i"))): p = P(c); window(160 + 820 * i, 230, 780, 250, "", p, dark=True); codeline(t, 210 + 820 * i, 400, 48, p); txt(d, 550 + 820 * i, 560, 42, TONES[k][0], "semi", "c", p)
@@ -126,7 +126,7 @@ def refs(a, cp, green, two=True):
     """Two lists holding strings to the same card."""
 def s_strings():
     for _ in on("i01", "i03"):
-        who("leila", None, 260, 330, 220, "i01", "oh", .5); tray(480, 250, 620, 450, P("i02"), "things"); tcard("umbrella", 590, 300, 380, P("i02:like this"), GREEN, "green", 3); hand("we always draw it like this", 800, 830, 84, SOFT, "c", P("i02:we always", .9)); cross(1030, 300, 60, 0, 10)
+        who("leila", None, 260, 330, 220, "i01", "oh", .5); [(ic("umbrella", X_, 360, 230, V(c, "i02"), GREEN if G.t > at(g) else BLUE), txt(t, X_, 590, 54, INK, "semi", "c", V(c, "i02"))) for X_, t, c, g in ((860, "the copy", "i01:she'd made", "i01:and she'd changed"), (1420, "the original", "i01:so why", "i01:original change"))]; tray(480, 250, 620, 450, P("i02"), "things"); tcard("umbrella", 590, 300, 380, P("i02:like this"), GREEN, "green", 3); hand("we always draw it like this", 800, 830, 84, SOFT, "c", P("i02:we always", .9)); cross(1030, 300, 60, 0, 10)
     for _ in on("i03", "i10"):
         dp = P("i09:deep copy", .9, io); h8 = V("i08", "i09"); cp = P("i04:so now she"); gr = G.t > at("i07:and she writes") + .3; W2 = ["umbrella", "phone", "hat"]
         tray(150, 230, 460, 590, P("i03"), "things"); tray(1310, 230, 460, 590, cp, "copy", "i")
