@@ -54,10 +54,10 @@ def codeline(s, x, y, size=40, a=1.0, fade=1.0, n=None):
         X += cw * len(t)
         if k <= 0: break
 def editor(x, y, w, h, title, a=1.0): window(x, y, w, h, title, a, dark=True)
-def code(x, y, rows, size=40, lh=1.5, hl=None, ha=1.0, nums=True):
+def code(x, y, rows, size=40, lh=1.5, hl=None, ha=1.0, nums=True, hw=4000):
     """rows: (text, cue or arrival 0..1[, fade]). hl: index of a line to light up."""
     st = size * lh
-    if hl is not None and hl >= 0 and ha > 0: G.c.drawRoundRect(rect(x - 14, y - size * 1.02 + hl * st, 4000, st * .94), 8, 8, fill(0xFF2C5A5E, ha))
+    if hl is not None and hl >= 0 and ha > 0: G.c.drawRoundRect(rect(x - 14, y - size * 1.02 + hl * st, hw, st * .94), 8, 8, fill(0xFF2C5A5E, ha))
     for i, r in enumerate(rows):
         a = r[1] if isinstance(r[1], float) else P(r[1], .4); codeline(r[0], x, y + i * st, size, a, r[2] if len(r) > 2 else 1.0)
 def term(x, y, w, h, rows, title="terminal", a=1.0, size=36, lh=1.48, cps=22, scroll=True):
