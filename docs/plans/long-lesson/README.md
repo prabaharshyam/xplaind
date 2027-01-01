@@ -23,7 +23,7 @@ New each time: the story and script, the numbers and any small experiment, the v
 ## The free lessons (engine 2, from 31 Dec 2026)
 The owner asked for a long video for each of the 71 free lessons (B1 to B3), five at a time, so that he can sample each batch. The scripts, drawings and voice of each lesson are in `lessons/<lesson id>/`; what they share is in `engine/`.
 
-- `lessons/<id>/script.txt`: the words, one line per thought (`id gap | words`). `python engine/script.py lessons/<id>` writes `script.json` for the voice. Part a is a cold open that shows the puzzle first; the title card comes after it. Then the ideas one by one, a two-question quiz, an interview answer and something to try.
+- `lessons/<id>/script.txt`: the words, one line per thought (`id gap | words`). `python engine/script.py lessons/<id>` writes `script.json` for the voice. The film opens on the lesson's title, complete in the very first frame (`TITLE` in `scenes.py` is the lesson's exact title on the site, `SUB` the line under it, `SIGNS` three or four icons). Part a then shows the puzzle, before any teaching. Then the ideas one by one, a two-question quiz, an interview answer and something to try.
 - `lessons/<id>/numbers.py` or `session.sh`: every number, program and terminal the video shows, run for real.
 - `lessons/<id>/voice/`: a recording per line with the time of every word, and `heard.txt`.
 - `lessons/<id>/scenes.py`: the drawings, one function per scene, with `SCENES` giving the first line of each and the side the camera comes from. Cues are words: `"b04:look at this"` is the moment those words are said, so a new voice re-times everything.

@@ -5,12 +5,13 @@ from kit import *
 import kit, timeline as TL
 FPS = int(os.environ.get("FILM_FPS", 60))
 sys.path.insert(0, HERE); sp = importlib.util.spec_from_file_location("scenes", os.path.join(TL.DIR, "scenes.py")); L = importlib.util.module_from_spec(sp); sp.loader.exec_module(L)
-SC = L.SCENES                                  # [(first cue, function, direction it comes from)]
-START = [at(s[0]) - (0.55 if i else 9) for i, s in enumerate(SC)]; POS = [(0, 0)]
+def title_page(): title()
+SC = [("a01", title_page, "r")] + L.SCENES                                  # [(first cue, function, direction it comes from)]
+START = [at(s[0]) - (0.55 if i else 9) for i, s in enumerate(SC)]; POS = [(-2060, 0)]          # the first page after the title sits at 0, 0
 kit.EARLY.update({s[0]: .55 if i else 1.6 for i, s in enumerate(SC)}); kit._cue.clear()
 for _, _, d in SC[1:]: x, y = POS[-1]; gx, gy = {"r": (2060, 0), "d": (0, 1220), "u": (0, -1220), "l": (-2060, 0)}[d]; POS.append((x + gx, y + gy))
 TR = 1.05                                      # seconds of camera travel, ending just after the new scene's first words
-PARTS = sorted({c.id[0] for c in TL.order}); PSTART = {p: next(c.t0 for c in TL.order if c.id[0] == p) - .5 for p in PARTS}; PSTART["a"] = 0.0
+PARTS = sorted({c.id[0] for c in TL.order}); PSTART = {p: next(c.t0 for c in TL.order if c.id[0] == p) - .5 for p in PARTS}; PSTART["a"] = TL.TITLE
 LOGO = skia.Image.open(os.path.join(HERE, "../../../../public/brand/xplaind-wordmark.png")); URL = "xplaind.app"
 def logo(x, y, h, a=1.0): w = LOGO.width() / LOGO.height() * h; G.c.drawImageRect(LOGO, rect(x, y, w, h), skia.SamplingOptions(skia.CubicResampler.Mitchell()), skia.Paint(Alphaf=clamp(a))); return w
 # ---- the camera: it frames what is on the page, comes in close when there is little and pulls back as more arrives
@@ -18,11 +19,12 @@ CAMDT, ZMAX, SAFE = .2, 1.9, (120, 150, 1800, 988)
 def camera():
     """Per scene: the time it starts and rows of (centre x, centre y, zoom), one every CAMDT seconds. Kept in /tmp/cam until a drawing or the voice changes."""
     import hashlib
-    h = hashlib.md5("".join(open(os.path.join(d, f)).read() for d, f in ((HERE, "kit.py"), (HERE, "common.py"), (TL.DIR, "scenes.py"))).encode() + repr([(c.id, round(c.t0, 3), c.times[::9]) for c in TL.order] + [CAMDT, ZMAX, SAFE, 7]).encode()).hexdigest()[:12]
+    h = hashlib.md5("".join(open(os.path.join(d, f)).read() for d, f in ((HERE, "kit.py"), (HERE, "common.py"), (TL.DIR, "scenes.py"))).encode() + repr([(c.id, round(c.t0, 3), c.times[::9]) for c in TL.order] + [CAMDT, ZMAX, SAFE, 8]).encode()).hexdigest()[:12]
     p = f"/tmp/cam/{os.path.basename(TL.DIR)}-{h}.npz"
     if os.path.exists(p): z = np.load(p); return [(float(z[f"t{k}"]), z[f"c{k}"], z[f"e{k}"]) for k in range(len(SC))]
     s = skia.Surface(W // 8, H // 8); c = s.getCanvas(); out = []; sx = W / 8 / W
     for k in range(len(SC)):
+        if k == 0: out.append((0.0, np.tile([960, 569, 1.0], (int((START[1] + TR) / CAMDT) + 2, 1)), np.zeros((0, 2)))); continue          # the title stays where it was drawn
         a = max(START[k], 0); b = (START[k + 1] + TR if k + 1 < len(SC) else TL.END + .4); n = int((b - a) / CAMDT) + 2; B = np.full((n, 4), np.nan)
         for i in range(n):
             t = a + i * CAMDT
@@ -92,18 +94,19 @@ def paper(cx, cy):
         for y in range(12, H + 96, 48): b.drawRect(rect(0, y, W + 96, 1), fill(DEEP, .055))
         _bg = s.makeImageSnapshot()
     G.c.drawImage(_bg, -round(cx) % 48 - 48, -round(cy) % 48 - 48)
-def title(t):
-    a = TL.TITLE_AT; o = 1 - io((t - a - TL.TITLE + .5) / .45); y = -40 * (1 - o)
-    with grp(0, 0, 0, y, a=o):
-        logo(960 - 122, 236, 40, out3((t - a - .15) / .5)); G.t = t; n = len(L.TITLE); y0 = 540 if n == 1 else 480
-        for i, s in enumerate(L.TITLE): head(s, 960, y0 + 160 * i, 150, INK, "c", a + .25 + .22 * i)
-        under(960 - 330, y0 + 160 * n - 100, 660, out3((t - a - .95) / .7), GOLD, 12); txt(L.SUB, 960, y0 + 160 * n + 0, 46, SOFT, "sans", "c", out3((t - a - 1.1) / .6))
+def title():
+    """The lesson's own title, all there in the first frame (it is also the picture people see before they press play). Only the small signs under it move."""
+    n = len(L.TITLE); size = min(150, 150 * 1560 / max(tw(s, 150, "head") for s in L.TITLE)); lh = size * 1.08; y0 = 470 - lh * (n - 1) / 2 + size * .3; b = y0 + lh * (n - 1)
+    logo(960 - 122, y0 - size - 96, 40)
+    for i, s in enumerate(L.TITLE): txt(s, 960, y0 + lh * i, size, INK, "head", "c")
+    under(960 - 330, b + 52, 660, 1, GOLD, 12); txt(L.SUB, 960, b + 140, 48, SOFT, "sans", "c"); m = len(L.SIGNS); y = b + 262
+    for i in range(m - 1): x = 960 + 190 * (i - (m - 1) / 2); line(x + 74, y, x + 116, y, 1, HAIR, 4); u = clamp((G.t - .5 - .42 * i) / .42); G.c.drawCircle(lerp(x + 74, x + 116, io(u)), y, 7, fill(TEAL, math.sin(math.pi * u))) if 0 < u < 1 else None
+    for i, q in enumerate(L.SIGNS): h = pulse(.2 + .42 * i, .7); disc(q, 960 + 190 * (i - (m - 1) / 2), y - 26 * h, 56 + 5 * h, 1, "tiyav"[i])
 def endcard(t):
     a = TL.END - .4; logo(960 - 214, 400, 70, out3((t - a - .1) / .6)); txt("Learn it, practise it, talk about it.", 960, 590, 52, INK, "semi", "c", out3((t - a - .5) / .6)); 
     if L.NEXT: chip("Next:  " + L.NEXT, 960, 710, 42, "w", back((t - a - 1.0) / .6))
 def frame(c, t):
-    G.c, G.t, G.alpha = c, t, 1.0; ta, tb = TL.TITLE_AT, TL.TITLE_AT + TL.TITLE; i = max(k for k in range(len(SC)) if START[k] <= t); p = io((t - START[i]) / TR) if i else 1.0
-    if ta <= t < tb: i = next(k for k in range(len(SC)) if START[k] >= tb - .6) - 1; p = 1.0
+    G.c, G.t, G.alpha = c, t, 1.0; i = max(k for k in range(len(SC)) if START[k] <= t); p = io((t - START[i]) / TR) if i else 1.0
     A, B = POS[max(i - 1, 0)], POS[i]; cx, cy = lerp(A[0], B[0], p), lerp(A[1], B[1], p); paper(cx * .55, cy * .55)
     if t < TL.END:
         moving = 0 < p < 1
@@ -113,7 +116,6 @@ def frame(c, t):
             dx, dy = POS[k][0] - cx, POS[k][1] - cy
             if abs(dx) >= W + 60 or abs(dy) >= H + 60: continue
             e = START[k + 1] if k + 1 < len(SC) else TL.END; s0 = max(START[k], 0); q = clamp((t - s0) / max(e - s0, 1)); z = (1 + .022 * q) if G.drift else 1.0; al = 1.0
-            if ta - .35 < t < tb: al = 1 - io((t - ta + .35) / .35)
             if t > TL.END - .7: al = 1 - io((t - TL.END + .7) / .4)
             if al <= 0: continue
             hop = 1 - .035 * math.sin(math.pi * p) if p < 1 else 1.0
@@ -123,10 +125,9 @@ def frame(c, t):
         if moving:          # while a page slides past, it fades out just before the header and the address, so they always stay readable
             m = skia.Paint(BlendMode=skia.BlendMode.kDstOut, Shader=skia.GradientShader.MakeLinear([(0, 108), (0, 150)], [0xFF000000, 0x00000000])); c.drawRect(rect(0, 0, W, 150), m)
             c.drawRoundRect(rect(1612, 1014, 200, 42), 20, 20, skia.Paint(BlendMode=skia.BlendMode.kDstOut, Color=0xFF000000, MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 14))); c.restore()
-    if ta <= t < tb: title(t); G.t = t
     if t >= TL.END - .4: endcard(t)
     # what stays put: the thin contents line, the part's name, the address
-    n = len(PARTS); cur = max((PSTART[q], q) for q in PARTS if PSTART[q] <= t)[1]; j = PARTS.index(cur); g = 7; w = (W - 260 - g * (n - 1)) / n; sh = 1 - clamp((t - ta) / .3) * (1 - clamp((t - tb + .2) / .3)) if t < TL.END else 1 - clamp((t - TL.END + .3) / .3); sh = min(sh, clamp((t - .1) / .5))
+    n = len(PARTS); cur = max(((PSTART[q], q) for q in PARTS if PSTART[q] <= t), default=(0, "a"))[1]; j = PARTS.index(cur); g = 7; w = (W - 260 - g * (n - 1)) / n; sh = clamp((t - TL.TITLE - .25) / .5) if t < TL.END else 1 - clamp((t - TL.END + .3) / .3)
     if sh > 0:
         logo(130, 50, 24, sh); pt = t - PSTART[cur]; txt(L.CHAPTERS[cur], 1790, 71, 28, SOFT, "mono", "r", sh * out3(pt / .5), 10)
         for q, r in enumerate(PARTS):
@@ -151,7 +152,7 @@ def check(step=.4, t0=0, t1=1e9):
     G.drift = False; seen, run = {}, {}; thin, S2 = None, []; t = max(t0, .3); prev = None; still = t; S = []
     tr = [(START[k], START[k] + TR) for k in range(1, len(SC))]
     while t < min(TL.TOTAL, t1):
-        G.log = []; im = image(t, .25); lg, G.log = G.log, None; busy = any(a <= t <= b for a, b in tr) or TL.TITLE_AT - .4 < t < TL.TITLE_AT + .9; q = .25
+        G.log = []; im = image(t, .25); lg, G.log = G.log, None; busy = any(a <= t <= b for a, b in tr) or t < TL.TITLE; q = .25
         now = set(); T_ = [(i, l) for i, l in enumerate(lg) if l[0] == "t" and l[5].strip() not in ("", URL)]
         if not busy:
             for l in lg:

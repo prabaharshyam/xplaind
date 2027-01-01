@@ -4,7 +4,7 @@ import numpy as np, skia
 from kit import *
 from common import quiz, interview
 import timeline as TL
-TITLE = ["Use a chat assistant,", "and catch its mistakes"]; SUB = "one article, three answers, three errors"; NEXT = "Use AI safely at work"
+TITLE = ["Use a chat assistant for a real", "task and check the answer"]; SUB = "one article, three answers, three errors"; SIGNS = ["message-circle", "bot", "search", "check"]; NEXT = "Use AI safely at work"
 CHAPTERS = dict(a="one click away", b="one line", c="a good handover", d="it fits, but is it true?", e="open the book", f="why a source can be wrong", g="what to check", h="which button?", i="the crowded table", j="what stays out", k="your turn", l="in an interview", m="try it")
 
 def router(cx, cy, s=1.0, a=1.0, waves=True, bad=False, color=INK):
@@ -38,6 +38,7 @@ def s_open():
         b = P("a03:one click"); chip("Send to 4,000 customers", 1360, 830, 46, "g", b, icon="send"); cx, cy = K((1820.0, 1000.0), ("a03:one click", (1590.0, 868.0), 1.1)); ic("mouse-pointer", cx, cy, 74, b, INK); mark(1650, 482 + 0, False, P("a04:it's wrong", .5), 52); spark(1650, 482, "a04:it's wrong", 110, RED)
     if w3 > 0:
         X = [130, 700, 1270]; [soon(X[i], 200, 520, 590, at("a05") + .5 + .12 * i, at("a05:three times") + .22 * i + .1) for i in range(3)]
+        for i in range(3): hp = pulse(at("a05") + .75 + .16 * i, .6); num(str(i + 1), X[i] + 260, 495 - 26 * hp, "gyt"[i], V(at("a05") + .55 + .16 * i, at("a05:three times") + .22 * i), 150, 150, 96, r=75)
         for i, (t, tone, bad) in enumerate((("one line", "d", None), ("a full brief", "a", None), ("brief + the guide", "t", None))):
             u = P(at("a05:three times") + .22 * i, .7); o = wob(i, 5); answer(i, X[i] + o[0], 200 + o[1], 520, 590, u, t, tone, None); m = P(at("a05:every answer had") + .25 * i); 
             if m > 0: ic("search", X[i] + 400 + o[0], 640 + o[1] + 10 * math.sin(G.t * 1.4 + i), 130, m, RED); 

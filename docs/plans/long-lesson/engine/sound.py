@@ -17,7 +17,7 @@ for c in TL.order:
     x, sr = sf.read(c.audio, dtype="float64"); x = x if x.ndim == 1 else x[:, 0]; put(mix, resample_poly(x, SR, sr), c.t0)
     if c.gap >= 2: put(fx, bell, c.end + .15); put(fx, bell2, c.t1 - .05)          # the pause to think opens and closes with a bell
 for i, s in enumerate(film.SC[1:], 1): put(fx, whoosh(), film.START[i] + .05)
-put(fx, tone([(392, 1), (587, .6), (784, .5)], 2.2, .6, .02) * .05, TL.TITLE_AT + .2); put(fx, tone([(392, 1), (587, .6), (784, .5), (988, .3)], 2.8, .8, .02) * .05, TL.END + .1)
+put(fx, tone([(392, 1), (587, .6), (784, .5)], 2.2, .6, .02) * .05, .15); put(fx, tone([(392, 1), (587, .6), (784, .5), (988, .3)], 2.8, .8, .02) * .05, TL.END + .1)
 d = tempfile.mkdtemp(); sf.write(f"{d}/v.wav", mix, SR)
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/v.wav", "-af", "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=9", "-ar", str(SR), f"{d}/n.wav"], check=True)
 v, _ = sf.read(f"{d}/n.wav"); n = min(len(v), len(fx)); sf.write(sys.argv[1], np.clip(v[:n] + fx[:n], -1, 1), SR, subtype="PCM_16")

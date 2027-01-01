@@ -2,15 +2,14 @@
 import json, os, re
 from script import load
 DIR = os.path.abspath(os.environ["FILM_LESSON"]); VOICE = os.environ.get("FILM_VOICE", os.path.join(DIR, "voice"))
-INTRO, TITLE, OUTRO = 0.7, 3.4, 5.0          # a breath, the title card after the opening, the end card
+TITLE, OUTRO = 3.0, 5.0          # the lesson's title, whole from the very first frame; the end card
 clean = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
 class Clip: pass
-clips, order, t = {}, [], INTRO
+clips, order, t = {}, [], TITLE + .55
 for s in load(DIR):
     c = Clip(); c.id, c.say, c.gap = s["id"], s["say"], s["gap"]
     if order and order[-1].id[0] != c.id[0]:
-        if order[-1].id[0] == "a": TITLE_AT = t; t += TITLE
-        else: t += 0.55
+        t += 0.55
     p = os.path.join(VOICE, c.id + ".json"); c.real = os.path.exists(p)
     if c.real:
         import soundfile as sf

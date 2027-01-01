@@ -5,7 +5,7 @@ from kit import *
 from common import quiz, interview
 import importlib.util as _u, timeline as TL
 _s = _u.spec_from_file_location("nums", os.path.join(TL.DIR, "numbers.py")); N = _u.module_from_spec(_s); _s.loader.exec_module(N)
-TITLE = ["What AI really is"]; SUB = "four circles, built by hand"; NEXT = "Use a chat assistant"
+TITLE = ["What AI, machine learning", "and a language model are"]; SUB = "four circles, built by hand"; SIGNS = ["inbox", "scan-face", "shield-check", "message-square-text"]; NEXT = "Use a chat assistant"
 CHAPTERS = dict(a="five things before lunch", b="rules for an inbox", c="learning from examples", d="rules or learning?", e="how a phone sees a face", f="how a model writes", g="likely is not true", h="from guessing to helping", i="back to Asha's morning", j="your turn", k="in an interview", l="try it")
 NAMES = ["the inbox", "the phone", "the bank", "the assistant", "the spreadsheet"]
 

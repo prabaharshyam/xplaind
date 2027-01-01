@@ -4,7 +4,7 @@ import numpy as np, skia
 from kit import *
 from common import quiz, interview, editor, code, codeline, term
 import timeline as TL
-TITLE = ["Python basics,", "one lunch bill"]; SUB = "twenty lines, and the one that loses money"; NEXT = "Write your own functions"
+TITLE = ["Variables, loops and", "functions in Python"]; SUB = "twenty lines, and the one that loses money"; SIGNS = ["package", "repeat", "cog"]; NEXT = "Write your own functions"
 CHAPTERS = dict(a="where did the money go?", b="a box with a name", c="numbers and text", d="choosing", e="cards in a row", f="again and again", g="a small machine", h="the whole program", i="the line that moved", j="reading an error", k="your turn", l="in an interview", m="try it")
 PROG = ['PRICE_VEG = 100', 'PRICE_MEAT = 140', '', 'orders = [', '    {"customer": "Tom",  "meals": 2, "veg": True},', '    {"customer": "Sana", "meals": 1, "veg": False},', '    {"customer": "Leo",  "meals": 3, "veg": True},', ']', '', 'def bill(order):', '    if order["veg"]:', '        price = PRICE_VEG', '    else:', '        price = PRICE_MEAT', '    return order["meals"] * price', '',
     'total = 0', 'for order in orders:', '    total = total + bill(order)', '', 'print(f"Total: ${total / 100:.2f}")']

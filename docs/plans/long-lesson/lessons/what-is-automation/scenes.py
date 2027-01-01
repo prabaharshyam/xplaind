@@ -4,7 +4,7 @@ import numpy as np, skia
 from kit import *
 from common import quiz, interview
 import timeline as TL
-TITLE = ["The email that", "files itself"]; SUB = "what automation is, one email at a time"; NEXT = "Map a process before you automate it"
+TITLE = ["What automation is"]; SUB = "the email that files itself"; SIGNS = ["mail", "zap", "table", "send"]; NEXT = "Map a process before you automate it"
 CHAPTERS = dict(a="ten past two", b="the old way", c="trigger, steps, data", d="from email to record", e="rules or AI?", f="who decides", g="what it costs", h="doors and screens", i="thirty old emails", j="the day it broke", k="what to automate first", l="your turn", m="in an interview", n="try it")
 FIELDS = [("name", "Maria"), ("travellers", "4"), ("dates", "last week of Dec"), ("budget", "$700"), ("kind", "pilgrimage"), ("phone", "0912 345 678")]
 

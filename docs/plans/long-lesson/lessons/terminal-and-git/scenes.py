@@ -4,7 +4,7 @@ import numpy as np, skia
 from kit import *
 from common import quiz, interview, codeline, term
 import timeline as TL
-TITLE = ["The terminal", "and Git"]; SUB = "four places, and a key that wouldn't go away"; NEXT = "Git branches, merging and rebasing"
+TITLE = ["The terminal", "and Git"]; SUB = "four places, and a key that wouldn't go away"; SIGNS = ["terminal", "folder", "camera", "cloud-upload"]; NEXT = "Git branches, merging and rebasing"
 CHAPTERS = dict(a="where is the key?", b="an empty black window", c="photos, not copies", d="four places", e="for real", f="the first photos", g="when it goes wrong", h="going online", i="back to the key", j="in a team", k="your turn", l="in an interview", m="try it")
 KEYF = ".env"; PY = ["expenses.py", "marks.py", "weather.py"]
 
@@ -52,13 +52,11 @@ def s_open():
         px = lerp(2100, 1500, th); person("desk", px, 430, 250, th, "calm", -.7, bg=0xFFD9D7E6); txt("a stranger", px, 610, 44, INK, "semi", "c", th); k = P("a03:still read it", .7); chip("WEATHER_API_KEY = made-up-key-7f3a", 1215, 900, 44, "y", k, f="monob", hard=RED); arrow(1500, 660, 1420, 836, P("a03:still read it+0.2"), RED, 7, -.15)
         hand("two minutes later", 640, 915, 0.1, RED, a=0); txt("2 minutes later", 330, 740, 50, RED, "semi", "c", P("a03:two minutes"))
 def s_where():
-    e = 1 - P("a05:an empty", .5); w = wob(1, 9)
-    with grp(a=e):
+    w = wob(1, 9)
+    with grp():
         head("The file is deleted.", 130, 300, 104, INK, cue="a04:the file"); head("Where is the key?", 130, 440, 124, RED, cue="a04:where is"); bigkey(1500 + w[0], 420 + w[1], 230, P("a04:where is", .8), r=-14 + 5 * math.sin(G.t * 1.3)); guess("a04", 420, 620)
         for i in range(9): p = P(at("a05:almost every") + .06 * i); x = 210 + 188 * i; person(["asha", "sam", "maria", "divya", "tom", "nina", "leo", "sana", "new"][i], x, 800, 132, p, "glad"); 
         txt("almost every software team in the world uses Git", 960, 955, 50, DEEP, "semi", "c", P("a05:almost every"))
-    if e < 1:
-        z = P("a05:an empty", .9, io); W_, H_ = lerp(500, 1500, z), lerp(260, 740, z); term(960 - W_ / 2, 590 - H_ / 2, W_, H_, [], "terminal", z); on = int(G.t * 1.8) % 2 == 0; x, y = 960 - W_ / 2 + 56, 590 - H_ / 2 + 170; txt("$", x, y, 72, 0xFF7FD6C6, "monob", a=z); G.c.drawRect(rect(x + 66, y - 56, 34, 68), fill(NTEXT, z if on else z * .25))
 
 # ---- b, the terminal
 def tree(a, pos, x=1190, y=250, files=True, hot=None, dim=0.0):
@@ -76,8 +74,11 @@ def pin(pos, a, lift=0.0):
     if a > 0: b = 6 * abs(math.sin(G.t * 2.4)); person("lucas", X + 165, Y - 62 - b - lift, 96, a, "glad", talk=False)
 def s_term():
     m = P("b02", .8, io); w = 950; rows = [("b02:p w d", "pwd", "$"), (at("b02:it prints"), "/home/lucas", "o"), ("b03:l s", "ls", "$"), (at("b03:it lists"), "photos-2026", "o"), (at("b03:it lists") + .1, "python-practice", "o"), ("b04:c d python", "cd python-practice", "$"), ("b05:c d and two", "cd ..", "$"), ("b05:c d with this", "cd ~", "$")]
-    X = lerp(470, 130, m); term(X, 190, w, 700, rows, "terminal", P("b01"), 44, 1.6)
-    if G.t < at("b02"): hand("like in a film?", 960, 560, 96, GOLD, "c", V("b01:looks like", "b01:you type", .8)); hand("no, just your computer", 960, 700, 70, 0xFF7FD6C6, "c", V("b01:but it's just", "b01:you type", .9)); txt("$", X + 36, 330, 60, 0xFF7FD6C6, "monob", a=P("b01")); typed("what you want", X + 96, 330, 60, NTEXT, "mono", "b01:you type what", 12, hold=9); hand("instead of clicking on it", 960, 985, 70, DEEP, "c", P("b01:instead of", .9)); cx, cy = K((1700.0, 880.0), ("b01:instead of", (1560.0, 760.0), .8)); ic("mouse-pointer", cx, cy, 90, P("b01:instead of"), SOFT); cross(cx, cy, 44, P("b01:instead of+0.5"), 10)
+    X = lerp(470, 130, m); term(X, 190, w, 700, rows, "terminal", P("a05:an empty-0.5"), 44, 1.6)
+    if G.t < at("b01:you type what"): G.c.drawRect(rect(X + 92, 282, 30, 58), fill(NTEXT, P("a05:an empty-0.3") * (1 if int(G.t * 1.8) % 2 == 0 else .25)))
+    if G.t < at("b02"): head("the terminal", 945, 590, 120, 0xFFFFFFFF, "c", "b01:this is", a=1 - P("b01:looks like-0.35", .35)); hand("like in a film?", 960, 560, 96, GOLD, "c", V("b01:looks like", "b01:you type", .8)); hand("no, just your computer", 960, 700, 70, 0xFF7FD6C6, "c", V("b01:but it's just", "b01:you type", .9)); txt("$", X + 36, 330, 60, 0xFF7FD6C6, "monob", a=P("a05:an empty-0.4")); typed("what you want", X + 96, 330, 60, NTEXT, "mono", "b01:you type what", 12, hold=9); hand("instead of clicking on it", 960, 985, 70, DEEP, "c", P("b01:instead of", .9)); cx, cy = K((1700.0, 880.0), ("b01:instead of", (1560.0, 760.0), .8)); ic("mouse-pointer", cx, cy, 90, P("b01:instead of"), SOFT); cross(cx, cy, 44, P("b01:instead of+0.5"), 10)
+    if at("b02") <= G.t < at("b02:p w d"): txt("$", X + 36, 313, 44, 0xFF7FD6C6, "monob", a=P("b02")); G.c.drawRect(rect(X + 91, 279, 22, 42), fill(NTEXT, P("b02") * (1 if int(G.t * 1.8) % 2 == 0 else .25)))
+    q = V("b02:the first question", "b02:p w d"); ic("map-pin", X + w / 2, 560 - 26 * pulse("b02:where am i", .7), 230, q, GOLD)
     pos = K(0.0, ("b04:and you're inside", 1.0, .8), ("b05:takes you one", 0.0, .8), ("b05:it doesn't matter", 2.0, .8), ("b05:brings you home", 0.0, .8)); a = P("b02:it prints", .7); tree(a, pos); pin(pos, a)
     for s, c, e in (("Where am I?", "b02:where am i", "b03"), ("What's in here?", "b03:what's in here", "b04"), ("Take me there.", "b04:and now", "b05"), ("One floor up.", "b05:takes you", "b05:it doesn't"), ("Home.", "b05:brings you", "b06")): hand(s, 620, 985, 84, TEAL, "c", V(c, e, .7), 1)
 def s_lost():
@@ -318,4 +319,4 @@ def s_end():
     if e < 1:
         a = 1 - e; m4 = P("m04", .5); term(260, 220, 1400, 250, [("m03:git status", "git status", "$")], "terminal", a, 78, 1.4); ic("eye", 1560, 380, 110, a, 0xFF7FD6C6); hand("look one more time", 960, 700, 96, TEAL, "c", V("m03:look one more", "m04", .8)); 
         for i, (s, l, c, k) in enumerate((("one second", "to look", "m04:it takes one", TEAL), ("all evening", "to change the locks", "m04:changing the locks", RED))): x = 260 + 720 * i; p = P(c); o = wob(i, 5); card(x + o[0], 560 + o[1], 680, 330, "w", p, 28, hard=k); head(s, x + 340 + o[0], 720 + o[1], 104, k, "c", c + "+0.2"); txt(l, x + 340 + o[0], 810 + o[1], 50, SOFT, "semi", "c", p)
-SCENES = [("a01", s_open, "r"), ("a04", s_where, "r"), ("b01", s_term, "r"), ("b06", s_lost, "d"), ("c01", s_copies, "r"), ("c04", s_photos, "r"), ("d01", s_places, "d"), ("d07", s_table, "r"), ("e01", s_init, "r"), ("e04", s_key, "d"), ("e08", s_ignore, "r"), ("f01", s_commit, "u"), ("f02", s_msgs, "r"), ("f05", s_log, "d"), ("g01", s_diff, "r"), ("h01", s_push, "u"), ("i01", s_wrong, "r"), ("i06", s_proof, "d"), ("i07", s_lock, "r"), ("j01", s_team, "u"), ("k01", s_quiz, "r"), ("l01", s_interview, "d"), ("m01", s_end, "r")]
+SCENES = [("a01", s_open, "r"), ("a04", s_where, "r"), ("a05:an empty", s_term, "r"), ("b06", s_lost, "d"), ("c01", s_copies, "r"), ("c04", s_photos, "r"), ("d01", s_places, "d"), ("d07", s_table, "r"), ("e01", s_init, "r"), ("e04", s_key, "d"), ("e08", s_ignore, "r"), ("f01", s_commit, "u"), ("f02", s_msgs, "r"), ("f05", s_log, "d"), ("g01", s_diff, "r"), ("h01", s_push, "u"), ("i01", s_wrong, "r"), ("i06", s_proof, "d"), ("i07", s_lock, "r"), ("j01", s_team, "u"), ("k01", s_quiz, "r"), ("l01", s_interview, "d"), ("m01", s_end, "r")]
