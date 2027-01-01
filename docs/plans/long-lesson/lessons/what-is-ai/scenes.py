@@ -192,7 +192,7 @@ def circles(ps, lab=True, z=1.0, cx=960, cy=560):
             rr = r * back(p); G.c.drawCircle(x, y, rr, fill(fl, min(1, p * 1.5))); G.c.drawCircle(x, y, rr, stroke(st, 5)); 
             if lab: sz = 60 if r > 400 else 44 if r > 300 else 40 if r > 200 else 30; txt(n, x, y - r + (74 if r > 200 else 58 if 0 else 118 if r < 200 else 74), sz, st, "head" if r > 200 else "semi", "c", clamp(p * 2 - 1), 8)
 def s_circle1():
-    soon(530, 130, 860, 860, "d04", "d04:draw the first+0.1", 430)
+    soon(530, 130, 860, 860, "d04", "d04:draw the first+0.1", 430); hand("the first circle", 960, 590, 110, DEEP, "c", V("d04", "d04:a i is", .9))
     circles([P("d04:draw the first", .9), P("d06", .9)]); 
     for i, s in enumerate(("a job we thought", "needed a person's", "judgement")): txt(s, 1420, 380 + 58 * i, 44, INK if i == 2 else SOFT, "semi" if i == 2 else "sans", a=P(at("d04:any software") + .35 * i))
     a = P("d05:a chess program"); chip("chess, 1990s", 960, 246 + 0, 36, "w", 0); disc("crown", 700, 420, 52, a, "d"); txt("a chess program", 130, 380, 46, INK, "semi", a=a); txt("rules people wrote", 130, 440, 42, SOFT, a=P("d05:followed rules")); txt("learnt nothing", 130, 496, 42, SOFT, a=P("d05:learnt nothing")); hand("still AI", 130, 570, 64, TEAL, a=P("d05:still", .6)); arrow(430, 400, 635, 415, a, SOFT, 4, -.1)
@@ -216,9 +216,11 @@ def s_pixels():
     person("asha", 470, 520, 520, P("e01") * (1 - .0), "glad", .3); sc = (G.t - at("e01:looks at")) / 1.6
     if 0 < sc < 1.6: y = 300 + 440 * (.5 - .5 * math.cos(sc * math.pi * 1.25)); line(250, y, 690, y, 1, TEAL, 7)
     if z < 1:
-        txt("what do you count?", 1370, 540, 76, INK, "head", "c", V("e01:what do you", "e02")); pg = clamp((G.t - at("e02:grid of numbers")) / 1.2)
+        b = V("e01:in a mail", "e02:a photo"); card(1030, 250, 680, 250, "w", b, 22, hard=TEAL); ic("mail", 1120, 375, 90, b, TEAL)          # a mail has words to count, a face has none
+        for i, (w_, v_) in enumerate((("free", "+1"), ("call", "-2"))): a_ = V(at("e01:count words") + .22 * i, "e02:a photo"); y_ = 340 + 90 * i; txt(w_, 1230, y_ + 16, 48, INK, "semi", a=a_); num(v_, 1560, y_, "r" if i == 0 else "t", a_, 110, 66, 40)
+        txt("and in a face?", 1370, 690, 76, INK, "head", "c", V("e01:what do you", "e02:a photo")); pg = clamp((G.t - at("e02:grid of numbers")) / 1.2)
         with grp(a=1 - z):
-            if pg > 0: pix(g, sx, sy, S_, 1, pg); G.c.drawRect(rect(sx, sy, S_, S_), stroke(INK, 5, P("e02:a grid")))
+            if pg > 0: pix(g, sx, sy, S_, 1, pg); G.c.drawRect(rect(sx, sy, S_, S_), stroke(INK, 5, P("e02:a photo")))
             hot = P("e03", .5); fx, fy = 11, 15; G.c.drawRect(rect(sx + fx * q - 3, sy + fy * q - 3, 3 * q + 6, 3 * q + 6), stroke(RED, 7, hot))
             chip("dark = low", 1150, 975, 36, "n", P("e02:dark is"), f="semi"); chip("bright = high", 1470, 975, 36, "w", P("e02:bright is"), f="semi")
     if z > 0:
@@ -278,7 +280,7 @@ def s_layers():
 
 def s_once():
     u = K(0.0, ("f02", 1.0, .8)); py = lerp(540, 330, u); person("asha", 960, py, lerp(320, 210, u), P("f01"), "calm"); bubble(190, 420, 560, 140, "i", V("f01:how does", "f02", .4), "r"); txt("a leave policy, please", 240, 506, 46, INDIGO, "semi", a=V("f01:how does", "f02")); ic("file-text", 1430, 520, 240, V("f01:write a leave", "f02", 1.4), INDIGO); hand("how?", 1430, 760, 90, RED, "c", V("f01:write a leave", "f02", .8))
-    w = tw("Once upon a ", 130, "head"); x0 = 960 - (w + 300) / 2; typed("Once upon a", x0, 680, 130, INK, "head", at("f02:once upon") - .1, 9, a=1, hold=1.2) if G.t > at("f02:once") - .3 else None
+    w = tw("Once upon a ", 130, "head"); x0 = 960 - (w + 300) / 2; ghost(x0 - 50, 560, w + 420, 190, V("f02:first", "f02:once upon"), 24); hand("finish this sentence", 960, 860, 90, RED, "c", V("f02:finish this", "f03")); typed("Once upon a", x0, 680, 130, INK, "head", at("f02:once upon") - .1, 9, a=1, hold=1.2) if G.t > at("f02:once") - .3 else None
     line(x0 + w, 704, x0 + w + 320, 704, P("f02:once upon"), SOFT, 6); g = P("f03:time", .6)
     if g > 0: marker(x0 + w, 590, 300, 110, g); head("time", x0 + w + 10, 680, 130, TEAL, cue="f03:time"); spark(x0 + w + 150, 640, "f03:time", 210)
     hand("you just knew what comes next", 960, 860, 78, DEEP, "c", P("f03:you just knew", 1.1))
@@ -294,7 +296,8 @@ def graph(a, hot=(), dy=0, zero=None):
 def s_tiny():
     w = P("f07", .8, io)
     with grp(dy=-560 * w, a=1 - w * .999):
-        txt("everything it will ever read", 130, 196, 42, SOFT, a=P("f04:everything it"))
+        txt("everything it will ever read", 130, 196, 42, SOFT, a=P("f04:this is"))
+        for i in range(4): soon(130 + 850 * (i % 2), 222 + 98 * (i // 2), 810, 82, at("f04:this is") + .12 * i, at("f04:four short") + .15 * i, 12)
         for i, m in enumerate(N.NOTES):
             x, y = 130 + 850 * (i % 2), 222 + 98 * (i // 2); a = P(at("f04:four short") + .15 * i); card(x, y, 810, 82, "w", a, 12, soft=False, hard=0xFFC9C5EC); X = x + 36; hl = {"is": "f05:after is", "on": "f05:after on", "until": "f06:after until"}
             for q in m.split():
@@ -353,6 +356,7 @@ def s_school():
         for i, (x, n, tone, c, l) in enumerate(ps):
             if i: flow(curve(ps[i - 1][0] + 110, 330, x - 110, 330), P(c), TEAL)
             i and soon(x - 92, 238, 184, 184, at("h03") + .15 * i, c, 92); disc(n, x, 330, 92, P(c), tone); txt(l, x, 480, 46, INK, "semi", "c", P(c))
+        sc_ = V("h03:back to", "h03:a request"); disc("graduation-cap", 640, 740, 74, sc_, "y"); hand("back to school, twice", 770, 765, 92, AMBER, "l", V("h03:back to", "h03:a request", 1.1))
         e = 1 - P("h04-0.4", .4); bubble(420, 580, 560, 110, "w", P("h03:a request") * e, "r"); txt("a request", 465, 650, 46, INK, "semi", a=P("h03:a request") * e); bubble(980, 740, 620, 110, "t", P("h03:a good answer") * e); txt("a good answer", 1030, 810, 46, DEEP, "semi", a=P("h03:a good answer") * e); 
         e2 = V("h04", "h05"); 
         for i in range(3): x = 520 + 440 * i; best = P("h04:which one is") * (i == 1); card(x - 180, 590 - 26 * best, 360, 230, "t" if best > .5 else "w", P(at("h04:several answers") + .15 * i) * e2, 16, soft=False); [bar(x - 140, 640 + 40 * k - 26 * best, 280 - 50 * ((i + k) % 3), 14, 1, "d", P(at("h04:several answers") + .15 * i + .2) * e2, 7, edge=False) for k in range(4)]; mark(x + 160, 590 - 26 * best, True, best * e2, 38)
@@ -379,5 +383,6 @@ def s_end():
             hand("outside? say why", 640, 1000, 56, RED, "c", P("l01:outside all", .8)) 
     a = P("l02"); 
     if a > 0:
-        person("tom", 960, 380, 330, a, "glad"); chip("Friday", 1340, 300, 48, "w", P("l02:until friday"), icon="calendar"); chip("at his desk", 560, 300, 48, "t", P("l02:at his desk")); head("It's likely.", 960, 720, 110, INK, "c", "l03"); head("But is it true?", 960, 860, 130, TEAL, "c", "l03:but is it"); under(560, 896, 800, P("l03:that's yours", .7), GOLD, 10)
+        b = V("l02", "l02:think of"); disc("bot", 430, 540, 110, b, "g"); bubble(600, 450, 880, 180, "i", b); typed("Section 14(2) says ...", 660, 560, 64, INDIGO, "semi", at("l02:a chat"), 14, a=b); hand("an exact number", 1050, 760, 84, RED, "c", V("l02:an exact", "l02:think of"))
+        a = P("l02:think of"); person("tom", 960, 380, 330, a, "glad"); chip("Friday", 1340, 300, 48, "w", P("l02:until friday"), icon="calendar"); chip("at his desk", 560, 300, 48, "t", P("l02:at his desk")); head("It's likely.", 960, 720, 110, INK, "c", "l03"); head("But is it true?", 960, 860, 130, TEAL, "c", "l03:but is it"); under(560, 896, 800, P("l03:that's yours", .7), GOLD, 10)
 SCENES = [("a01", s_morning, "r"), ("b01", s_rules, "r"), ("b06", s_more_rules, "d"), ("c01", s_flip, "r"), ("c02", s_count, "d"), ("c07", s_new_mail, "r"), ("c09", s_model, "d"), ("d01", s_sheet, "r"), ("d04", s_circle1, "u"), ("e01", s_pixels, "r"), ("e04", s_worker, "d"), ("e08", s_layers, "r"), ("f01", s_once, "d"), ("f04", s_tiny, "r"), ("f09", s_loop, "d"), ("f10", s_circles4, "u"), ("g01", s_wrong, "r"), ("g05", s_policy, "d"), ("h01", s_school, "r"), ("i01", s_sort, "u"), ("j01", s_quiz, "r"), ("k01", s_interview, "d"), ("l01", s_end, "r")]
