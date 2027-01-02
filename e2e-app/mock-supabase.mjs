@@ -27,6 +27,15 @@ function passRow(req) {
   }
 }
 
+/** AN-4: accounts made with email and password that have no profile yet. The first write of one answers as new, as on the real site. */
+let fresh = 0;
+const session = () => {
+  const now = Math.floor(Date.now() / 1000);
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jwt = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: USER.id, email: USER.email, role: "authenticated", aud: "authenticated", iat: now, exp: now + 3600 })}.test`;
+  return { access_token: jwt, token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: "test-refresh", user: USER };
+};
+
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${port}`);
   const send = (status, body, headers = {}) => {
@@ -39,6 +48,11 @@ createServer((req, res) => {
   if (p === "/auth/v1/user") return signed ? send(200, USER) : send(401, { code: 401, msg: "no session" });
   if (p.startsWith("/auth/v1/.well-known/jwks.json")) return send(200, { keys: [] });
   if (p === "/auth/v1/logout") return send(204);
+  if (p === "/auth/v1/signup") {
+    fresh += 1;
+    return send(200, session());
+  }
+  if (p === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") return send(200, session());
   if (p.startsWith("/auth/v1/")) return send(200, {});
   if (p.startsWith("/rest/v1/rpc/")) return send(200, null);
   if (p.startsWith("/rest/v1/")) {
@@ -54,6 +68,10 @@ createServer((req, res) => {
     if (req.method === "GET") {
       if ((req.headers.accept ?? "").includes("vnd.pgrst.object")) return send(406, { code: "PGRST116", message: "no rows", details: "", hint: null });
       return send(200, [], { "content-range": "*/0" });
+    }
+    if (req.method === "POST" && p === "/rest/v1/profiles" && fresh > 0) {
+      fresh -= 1;
+      return send(201, [{ id: USER.id }]);
     }
     return send(201, []);
   }

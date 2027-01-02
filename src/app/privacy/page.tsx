@@ -81,7 +81,7 @@ const STORED: [string, string, string][] = [
   ],
   [
     "Visits from our Facebook and Instagram ads",
-    "Only if you open Xplaind from one of our paid ads there: the pages you visit, and whether you sign up, start a checkout or buy a pass (the amount, not the pass). These go to Meta with its own cookie number, your network address and browser details. We never send your name, email, phone number, order number or anything you type.",
+    "Only if you open Xplaind from one of our paid ads there: the pages you visit, and whether you sign up, start a checkout or buy a pass (which pass, the amount and, for a purchase, our order number, so it is counted once). These go to Meta with its own cookie number, your network address and browser details. We never send your name, email, phone number or anything you type.",
     "To learn which ads work, and to show you our ads again on Facebook and Instagram for up to 30 days after the last visit we sent to Meta. Sending stops 7 days after you last opened one of our ads. Meta's cookies on this site last up to 90 days, or until you turn them off below.",
   ],
   [

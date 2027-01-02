@@ -1,7 +1,8 @@
 // AN-4 (2026-12-30, owner request): Meta's Pixel, only for people who arrive from one of our paid Facebook or Instagram
 // ads. In India a small notice says so and has "Turn off"; in Europe and the UK nothing loads without a yes; everyone else,
 // and anyone who finds the site on their own, never loads it. Meta gets page visits, sign-ups, checkout starts and
-// purchases (amount and currency), to measure our ads and to show them again (since 2026-12-31). Never a name, email, phone number, order number or anything typed.
+// purchases, to measure our ads and to show them again (since 2026-12-31). Since 2027-01-02 a checkout or a purchase says which
+// pass and how much, and a purchase carries our order number so it counts once. Never a name, email, phone number or anything typed.
 
 export const META_PIXEL_ID = "1949189966448719"; // Public by design: every visitor's browser sees it.
 const KEY = "xp-meta-pixel";
@@ -33,15 +34,19 @@ export function safeAddress(path: string, search: string): boolean {
   return [...new URLSearchParams(search).keys()].every((k) => k.startsWith("utm_") || k === "fbclid" || k === "buy");
 }
 
-/** Our event names to Meta's. Anything not here is never sent. */
-export function metaEvent(event: string, props?: Record<string, unknown>): [string, Record<string, unknown>?] | null {
-  if (event === "signup") return ["CompleteRegistration"];
-  if (event === "checkout_start") return ["InitiateCheckout"];
-  if (event === "purchase") return ["Purchase", { value: props?.value, currency: props?.currency }];
+/** What Meta's reports call each pass. */
+const PASS_NAMES: Record<string, string> = { pass_week: "Pro 7 days", pass_month: "Pro 30 days", pass_6month: "Pro 6 months", pass_year: "Pro 12 months" };
+
+/** Our event names to Meta's, with only what is named here. Anything else is never sent. */
+export function metaEvent(event: string, props?: Record<string, unknown>): [string, Record<string, unknown>] | null {
+  if (event === "signup") return ["CompleteRegistration", { content_name: "free" }];
+  const sale = { value: props?.value, currency: props?.currency, content_name: PASS_NAMES[String(props?.plan)] };
+  if (event === "checkout_start") return ["InitiateCheckout", sale];
+  if (event === "purchase") return ["Purchase", sale];
   return null;
 }
 
-type Saved = { on: boolean; seen?: boolean; until?: number; words?: number };
+type Saved = { on: boolean; seen?: boolean; until?: number; words?: number; sale?: string };
 
 function read(): Saved | null {
   try {
@@ -119,9 +124,15 @@ export function pixelPage(): void {
   fbq("track", "PageView");
 }
 
-export function pixelEvent(event: string, props?: Record<string, unknown>): void {
+/** `orderId` goes with a purchase only: the same order is never sent twice from this browser, and Meta drops a repeat by its eventID. */
+export function pixelEvent(event: string, props?: Record<string, unknown>, orderId?: string): void {
   const e = metaEvent(event, props);
-  if (e && pixelOn() && safeAddress(window.location.pathname, window.location.search)) fbq("track", ...e);
+  if (!e || !pixelOn() || !safeAddress(window.location.pathname, window.location.search)) return;
+  if (event !== "purchase" || !orderId) return fbq("track", ...e);
+  const saved = read()!; // pixelOn() has just read it.
+  if (saved.sale === orderId) return;
+  save({ ...saved, sale: orderId });
+  fbq("track", ...e, { eventID: orderId });
 }
 
 export function allowPixel(): void {
