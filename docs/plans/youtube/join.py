@@ -10,10 +10,15 @@ def grey(t): return np.frombuffer(subprocess.run(["ffmpeg", "-loglevel", "error"
 C = caps(V)
 if cmd == "plan":
     n = length(F); mid = n / FPS / 2
-    # the card comes in with the new part of the lesson that starts nearest to the middle, and never in a pause left for thinking
+    # the card comes in where its corner of the picture is emptiest for the whole time it is there, near the middle, and never in a pause left for thinking
     if len(sys.argv) > 5: at = float(sys.argv[5])
     else:
-        S = parts(os.environ["YT_LESSON"], C); before = lambda s: max((c for c in C if c[1] <= s + .01), default=(0, 0, "?"))[2]; at = min((s for s in S.values() if s > 60 and not before(s).endswith(("?", "..."))), key=lambda v: abs(v - mid)) - .95
+        r0 = max(mid - 80, 60); raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{r0:.3f}", "-t", "160", "-i", F, "-vf", "fps=5,scale=480:270", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+        g = np.frombuffer(raw, np.uint8).reshape(-1, 270, 480); busy = (g[:, 194:250, 26:306] < 232).mean((1, 2)) + 2 * (np.abs(np.diff(g.astype(int), axis=0, prepend=g[:1].astype(int))) > 12).mean((1, 2)) * .2
+        wait = [(x[1], y[0]) for x, y in zip(C, C[1:]) if y[0] - x[1] > 1.3]; best = []
+        for i in range(0, len(g) - 32):
+            s = r0 + i / 5; over = any(s < q and s + 6.2 > p_ for p_, q in wait); best.append((busy[i + 1:i + 30].mean() + .6 * busy[i + 1:i + 30].max() + abs(s - mid) / 1500 + (9 if over else 0), s))
+        at = min(best)[1]; print("card cost", round(min(best)[0], 3))
     open(f"{D}/at.txt", "w").write(f"{at:.3f}"); end = None
     for f in range(int(C[-1][1] * FPS), n):          # the lesson's own end card starts after a moment of empty paper: cut there, the outro takes over
         z = grey(f / FPS)[130:1000]

@@ -1125,7 +1125,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 
 ## 16. YouTube versions of the 71 basics lessons (VID-5)
 
-Started 2 Jan 2027. **Status: the intro and outro copy is final. Their visuals, the Subscribe card and the joining are made; the sample, What AI is, waits for the owner's recorded voice.** Keep this section current until the last video is handed over.
+Started 2 Jan 2027. **Status: the copy, intro, outro and Subscribe card are final and recorded in the owner's voice, and What AI is is finished. The next 11 lessons are ready (opening drawings, titles, descriptions, Subscribe moments) and wait only for their recorded opening lines.** Keep this section current until the last video is handed over.
 
 ### What the owner asked for (2 Jan 2027, their words)
 
@@ -1161,9 +1161,9 @@ With each video: a **title**, and a **description** built on keywords that were 
 ### Order of work
 
 1. Intro and outro copy. Final since 2 Jan.
-2. Visuals and voice, with What AI is as the finished sample the owner approves first. **We are here.**
-3. Titles and descriptions for all 71.
-4. The rest in batches, as each lesson is finished in the owner's voice.
+2. Visuals and voice, with What AI is as the sample. Done on 2 Jan.
+3. Every lesson that is already in the owner's voice: 11 more, in 1080p. **We are here.** The owner, 2 Jan: "give the all finished 11+ videos (with intro and outro + cloned voice)", and on the size: "1080p for these 11".
+4. The other 59 in batches, as each lesson is finished in the owner's voice: opening recorded and drawn, title, description, Subscribe moment.
 
 ### What it rests on
 
@@ -1219,6 +1219,8 @@ Made by `describe.py` from `lessons/<id>/meta.json`, with chapter times taken fr
 
 Checked on YouTube for What AI is (2 Jan 2027): its search box suggests "ai vs machine learning", "ai vs machine learning vs generative ai" and "artificial intelligence and machine learning (ai/ml)". The top videos for the first have 1.5 million and 4 million views, so people do search for it, and a new channel will find it hard to rank for. That is why the title adds "LLMs" and "explained by hand". No search volumes were available.
 
+Checked for the next 11 (2 Jan 2027), what the search box suggests and the titles lean on: "how to use chatgpt effectively" and "for beginners", "what is ai automation" with "for beginners" and "and how it works", "prompt injection" with "examples", "prompt engineering for beginners", "process mapping" with "explained" and "example", "pytest tutorial" and "for beginners", "ai hallucinations explained" and "examples", "how to use ai for email writing", "what ai can't do", "python api tutorial" and "for beginners", "what is an api", "git for beginners". Suggestions show that people type these words, not how many do.
+
 ### Thumbnails: notes for the owner's session
 
 - A first layout is in `docs/plans/youtube/thumb.py` with the words in `lessons/what-is-ai/thumb.json`; it needs a cut-out photo (`YT_CUT`, plus the same file ending in `-rim.png` for the white line around the person).
@@ -1228,12 +1230,12 @@ Checked on YouTube for What AI is (2 Jan 2027): its search box suggests "ai vs m
 
 ### Still open
 
-- **The sample, What AI is, is made** (2 Jan 2027, 12:50, all in the owner's voice: opening and intro 30.7 s, lesson 11:54 without its own end card, outro 25 s with a 9-second end screen for YouTube's own end cards). It waits for the owner's approval; the other lessons follow only after that. The file is handed over in the project chat, not kept in this repo.
-- **1080p or 4K for YouTube: the owner's pick, still open.** On 2 Jan 2027 they asked "Remake sample in 4K", to compare. `make4k.sh` draws the whole film again at 3840x2160 (nothing is enlarged), with the sound, timing, captions and description of the 1080p film. The site's long videos stay 1080p. What is known: YouTube's Help pages don't name resolution as something that helps a video get recommended; they say 4K uploads get more watch time on TVs. Its upload page suggests 53 to 68 Mbps for 4K at 60 frames a second and 12 Mbps for 1080p, sets no limit, and our flat drawings need far less. The 4K sample is 263 MB against 130 MB and takes about 33 minutes to draw, so all 71 would be about 19 GB to upload and about 39 hours of drawing.
+- **The sample, What AI is, is made** (2 Jan 2027, 12:50, all in the owner's voice: opening and intro 30.7 s, lesson 11:54 without its own end card, outro 25 s with a 9-second end screen for YouTube's own end cards). The owner then asked for all the finished ones. The file is handed over in the project chat, not kept in this repo.
+- **The 11 now under way** (2 Jan 2027): use-an-assistant, what-is-automation, use-ai-safely, prompting-without-jargon, mapping-a-process, writing-tests, checking-ai-answers, ai-for-writing, and what-ai-cannot-do, web-apis-json, terminal-and-git, whose lesson films were still being made by the long-video task. Openings, titles, descriptions and chapters are in `docs/plans/youtube/lessons/<id>/`. Missing: their recorded opening lines, and the Subscribe moment for the last three.
+- **1080p or 4K for YouTube: 1080p for these 11 (owner, 2 Jan 2027); open for the other 59.** On 2 Jan 2027 they asked "Remake sample in 4K", to compare. `make4k.sh` draws the whole film again at 3840x2160 (nothing is enlarged), with the sound, timing, captions and description of the 1080p film. The site's long videos stay 1080p. What is known: YouTube's Help pages don't name resolution as something that helps a video get recommended; they say 4K uploads get more watch time on TVs. Its upload page suggests 53 to 68 Mbps for 4K at 60 frames a second and 12 Mbps for 1080p, sets no limit, and our flat drawings need far less. The 4K sample is 263 MB against 130 MB and takes about 33 minutes to draw, so all 71 would be about 19 GB to upload and about 39 hours of drawing.
 - The photo of the owner is the one part that is not true 4K: the About page's picture is 640 by 800 pixels, and the round crop is 330 pixels wide but shown up to 1,160 wide in 4K. A larger original, given through `YT_PHOTO` and `YT_CROP` and kept out of this repo, fixes it.
 - The intro and outro recordings are the same for every video, so they don't need recording again. Like all voice files, they stay out of this repo.
-- The other 70 openings: recordings, and drawings for each.
-- Titles, descriptions and a YouTube search check for the other 70, once the sample is approved.
+- The other 59: opening recordings and drawings, titles, descriptions and a YouTube search check.
 
 ---
 

@@ -5,7 +5,16 @@ import numpy as np, soundfile as sf
 P, J, L, S, O = sys.argv[1:6]; x, sr = sf.read(P); W = json.load(open(J)); W = W["words"] if isinstance(W, dict) else W; h = sr // 100; db = 20 * np.log10(np.sqrt(np.convolve(x ** 2, np.ones(h) / h, "same")) + 1e-6); loud = db > -42
 on = lambda t: float(np.argmax(loud[int(t * sr):]) / sr + t) if loud[int(t * sr):].any() else t
 lines = [(l.split()[0], l.split(" | ", 1)[1].split()) for l in open(S, encoding="utf8") if re.match(rf"{L}\d\d .* \| ", l)]; cl = lambda s: re.sub(r"[^a-z0-9]", "", s.lower()); os.makedirs(O, exist_ok=True); k = 0
-assert [cl(w["word"]) for w in W] == [cl(w) for _, ws in lines for w in ws], "the recording's words are not the script's"
+# the recorder may write "AI" where the script has "A I": the letters must be the same, and its words are regrouped with the script's commas and stops
+q = 0
+for i, (d, ws) in enumerate(lines):
+    left = "".join(map(cl, ws)); ends = {}; n = 0
+    for w in ws: n += len(cl(w)); ends[n] = (re.search(r"[^\w]*$", w) or [""])[0]
+    got = []; n = 0
+    while n < len(left):
+        c = cl(W[q]["word"]); assert left.startswith(c, n), f"{d}: the recording says {W[q]['word']!r} where the script has {left[n:n + 20]!r}"; n += len(c); got.append(re.sub(r"[^\w]*$", "", W[q]["word"]) + ends.get(n, "")); q += 1
+    lines[i] = (d, got)
+assert q == len(W), "the recording goes on after the script's last word"
 def quiet(a, b):          # the middle of the longest silence between two words
     i, j = int(a * sr), int(b * sr); best = (0, (i + j) // 2); n = 0
     for q in range(i, j):
