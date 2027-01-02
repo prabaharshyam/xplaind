@@ -20,7 +20,7 @@ FPS = int(os.environ.get("FILM_FPS", 60)); SCALE = int(os.environ.get("YT_SCALE"
 def info(lesson):
     """The lesson's own title, line, signs and next lesson, read from its drawings file without running it."""
     s = open(os.path.join(ENGINE, "../lessons", lesson, "scenes.py"), encoding="utf8").read(); f = lambda k: re.search(rf"\b{k} = (\[.*?\]|\".*?\")(?=;|$)", s, re.M)[1]
-    return types.SimpleNamespace(TITLE=json.loads(f("TITLE")), SUB=json.loads(f("SUB")), SIGNS=eval(f("SIGNS"), {"__builtins__": {}}), NEXT=json.loads(f("NEXT")))
+    return types.SimpleNamespace(TITLE=json.loads(f("TITLE")), SUB=json.loads(f("SUB")), SIGNS=eval(f("SIGNS"), {"__builtins__": {}, "kit": sys.modules["kit"]}), NEXT=json.loads(f("NEXT")))
 I = info(LESSON); load_ = lambda p: skia.Image.open(p); LOGO = load_(f"{BRAND}/brand/xplaind-wordmark.png"); PHOTO = load_(os.environ.get("YT_PHOTO", f"{BRAND}/founder/shyam-prabahar.webp")); PCROP = tuple(float(v) for v in os.environ.get("YT_CROP", "165,15,330").split(","))
 CUB = skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear); YRED = 0xFFE62117
 def pic(im, x, y, w, h, r=12, src=None, a=1.0):
