@@ -2,7 +2,7 @@
 import math
 import numpy as np, skia
 from kit import *
-from common import quiz, interview, codeline, term
+from common import quiz, interview, codeline, term, waiting, caret, grey
 import timeline as TL
 TITLE = ["The terminal", "and Git"]; SUB = "four places, and a key that wouldn't go away"; SIGNS = ["terminal", "folder", "camera", "cloud-upload"]; NEXT = "Git branches, merging and rebasing"
 CHAPTERS = dict(a="where is the key?", b="an empty black window", c="photos, not copies", d="four places", e="for real", f="the first photos", g="when it goes wrong", h="going online", i="back to the key", j="in a team", k="your turn", l="in an interview", m="try it")
@@ -164,10 +164,10 @@ def s_init():
 def s_key():
     e = 1 - P("e05-0.4", .4)
     with grp(a=e):
-        fil("weather.py", 330, 420, P("e04:his weather"), 380, h=120, size=46); disc("cloud-sun", 1540, 420, 130, P("e04:to ask a"), "t"); txt("weather service", 1540, 620, 48, INK, "semi", "c", P("e04:to ask a")); flow(curve(530, 420, 1400, 420, -.0), P("e04:to ask a", .8), TEAL, 6); k = P("e04:needs a key", .6); w = wob(1, 8); bigkey(960 + w[0], 420 + w[1], 170, k, r=-14); hand("a bit like a password", 960, 640, 76, RED, "c", P("e04:a bit like", .8)); fil(KEYF, 960, 800, P("e04:it's inside"), 340, h=120, size=54); arrow(960, 560, 960, 725, 0) 
+        fil("weather.py", 330, 420, P("e04:his weather"), 380, h=120, size=46); waiting(1410, 290, 260, 260, V("e04:his weather", "e04:to ask a"), r=130, size=90); waiting(870, 330, 180, 180, V("e04:his weather", "e04:needs a key"), r=90, size=76); disc("cloud-sun", 1540, 420, 130, P("e04:to ask a"), "t"); txt("weather service", 1540, 620, 48, INK, "semi", "c", P("e04:to ask a")); flow(curve(530, 420, 1400, 420, -.0), P("e04:to ask a", .8), TEAL, 6); k = P("e04:needs a key", .6); w = wob(1, 8); bigkey(960 + w[0], 420 + w[1], 170, k, r=-14); hand("a bit like a password", 960, 640, 76, RED, "c", P("e04:a bit like", .8)); fil(KEYF, 960, 800, P("e04:it's inside"), 340, h=120, size=54); arrow(960, 560, 960, 725, 0) 
         line(960, 530, 960, 530, 0)
     if e < 1:
-        a = 1 - e; card(260, 200, 700, 150, "n", a, 24); hand("what the guides say", 1040, 300, 76, SOFT, a=V("e05:a lot of guides", "e05:the dot means", .8)); typed("git add", 330, 300, 78, NTEXT, "monob", "e05:type git", 16, hold=0); dp = P("e05:dot"); z = 1 + .5 * pulse("e05:dot", .8) + 1.2 * V("e07:it's just one", None, .7)
+        a = 1 - e; card(260, 200, 700, 150, "n", a, 24); caret(330, 300, 78, a * (1 - P("e05:type git", .2))); ghost(260, 640, 1400, 210, V("e05", "e05:the dot means"), 14); hand("what the guides say", 1040, 300, 76, SOFT, a=V("e05:a lot of guides", "e05:the dot means", .8)); typed("git add", 330, 300, 78, NTEXT, "monob", "e05:type git", 16, hold=0); dp = P("e05:dot"); z = 1 + .5 * pulse("e05:dot", .8) + 1.2 * V("e07:it's just one", None, .7)
         with grp(330 + tw("git add ", 78, "monob") + 24, 296, z=z): txt(".", 330 + tw("git add ", 78, "monob"), 300, 78, MARK, "monob", a=dp, rise=0)
         hand("the dot means everything", 1040, 300, 76, DEEP, a=V("e05:the dot means", "e07", .8)); hand("just one dot", 1100, 300, 96, RED, a=P("e07:it's just one", .7)); tb = P("e05:the dot means"); card(260, 640, 1400, 60, "a", tb, 14, hard=AMBER); [line(330 + 1260 * i, 700, 330 + 1260 * i, 850, tb, AMBER, 16) for i in range(2)]; txt("the table", 960, 790, 50, AMBER, "semi", "c", tb); hide = G.t < at("e07"); guess("e06", 960, 520)
         for i, f in enumerate([KEYF, "expenses.py", "marks.py", "weather.py"]):
@@ -177,6 +177,7 @@ def s_key():
         loop(440, 580, 186, 86, P("e07:the key too+0.5", .7), RED, 7); hand("not careless. just one dot.", 960, 960, 0.1, RED, "c", 0); txt("this is how it happens", 960, 950, 54, RED, "semi", "c", V("e07:and that's how", None))
 def s_ignore():
     a = P("e08:he writes a list"); window(130, 190, 740, 420, ".gitignore", a, dark=True)
+    caret(170, 345, 48, V("e08:he writes a list", "e08:he puts the things")); ghost(130, 190, 740, 420, V("e08", "e08:he writes a list"), 18)
     for i, (s, l) in enumerate(((".venv/", "made by Python"), ("__pycache__/", "made by Python"), (".env", "the key"))): p = clamp((G.t - at("e08:he puts the things") - .45 * i + .1) / .4); codeline(s, 170, 345 + 86 * i, 48, p); txt("# " + l, 842, 345 + 86 * i, 29, NDIM, "mono", "r", p)
     disc("eye", 480, 770, 82, P("e08:git should never"), "r"); line(410, 700, 550, 840, P("e08:git should never+0.3"), RED, 11); txt("Git never looks at these", 480, 920, 50, RED, "semi", "c", P("e08:git should never"))
     rows = [("e09:git status again", "git status --short", "$")] + [(at("e09:and look") + .1 * i, "?? " + f, "o") for i, f in enumerate((".gitignore", "expenses.py", "marks.py", "weather.py"))]; v = V("e08", "e09"); [fil(f, 1130 + 420 * (i % 2), 330 + 150 * (i // 2), P(at("e08:so before") + .15 + .1 * i) * v * (1 - .75 * (P(at("e08:he puts the things") + .45 * (i // 2)) if i % 2 == 0 else 0)), 390, h=100, size=38) for i, f in enumerate((".venv/", "expenses.py", "__pycache__/", "marks.py", KEYF, "weather.py"))]; [cross(1130, 330 + 150 * i, 34, P(at("e08:he puts the things") + .3 + .45 * i, .4) * v, 10) if v > .5 else None for i in range(3)]; term(920, 190, 870, 420, rows, "terminal: the real one", P("e09"), 42, 1.42)
@@ -231,7 +232,7 @@ def s_diff():
 def s_push():
     e = 1 - P("h02-0.4", .4)
     with grp(a=e):
-        al = P("h01"); card(130, 240, 560, 600, "w", al, 28, hard=INDIGO); disc("album", 220, 330, 56, al, "i"); txt("on his computer", 296, 346, 44, INK, "semi", a=al); g = P("h01:he makes a new"); window(1130, 240, 660, 600, "GitHub", g); gp = P("h01:git push", .3); txt("new project, empty", 1460, 600, 48, SOFT, "semi", "c", V("h01:empty project", "h01:git push")); ghost(1200, 380, 520, 380, V("h01:empty project", "h01:git push"), 20)
+        al = P("h01"); card(130, 240, 560, 600, "w", al, 28, hard=INDIGO); disc("album", 220, 330, 56, al, "i"); txt("on his computer", 296, 346, 44, INK, "semi", a=al); g = P("h01:he makes a new"); window(1130, 240, 660, 600, "GitHub", g); grey(1210, 370, 480, 4, V("h01:he makes a new", "h01:empty project"), 90, 24, 3); waiting(1130, 240, 660, 600, V("h01", "h01:he makes a new"), size=130); gp = P("h01:git push", .3); txt("new project, empty", 1460, 600, 48, SOFT, "semi", "c", V("h01:empty project", "h01:git push")); ghost(1200, 380, 520, 380, V("h01:empty project", "h01:git push"), 20)
         for i in range(4):
             u = io((G.t - at("h01:git push") - .15 * i) / .9); x0, y0 = 280 + 250 * (i % 2), 520 + 210 * (i // 2); x1, y1 = 1330 + 260 * (i % 2), 450 + 210 * (i // 2); photo(x0, y0, .55, P(at("h01") + .1 * i), PY[:1 + i % 3], "", -3 + 2 * i)
             if u > 0: photo(lerp(x0, x1, u), lerp(y0, y1, u) - 90 * math.sin(math.pi * u), .55, 1, PY[:1 + i % 3], "", -3 + 2 * i)
@@ -239,17 +240,18 @@ def s_push():
     if e < 1:
         s = 1 - P("h03-0.4", .4)
         with grp(a=s): 
-            window(420, 230, 1080, 440, "terminal", P("h02"), dark=True); txt("Password for GitHub:", 480, 400, 58, NTEXT, "mono", a=P("h02:asks for a password")); n = int(clamp((G.t - at("h02:you type your")) * 9, 0, 12)); txt("•" * n, 480, 500, 70, MARK, "mono", rise=0); shake = 14 * math.sin(G.t * 40) * max(0, 1 - (G.t - at("h02:it says no")) / .5) if G.t > at("h02:it says no") else 0
+            window(420, 230, 1080, 440, "terminal", P("h02"), dark=True); caret(480, 400, 58, V("h02", "h02:asks for a password")); txt("Password for GitHub:", 480, 400, 58, NTEXT, "mono", a=P("h02:asks for a password")); n = int(clamp((G.t - at("h02:you type your")) * 9, 0, 12)); txt("•" * n, 480, 500, 70, MARK, "mono", rise=0); shake = 14 * math.sin(G.t * 40) * max(0, 1 - (G.t - at("h02:it says no")) / .5) if G.t > at("h02:it says no") else 0
             with grp(dx=shake): head("No.", 960, 640, 150, 0xFFFF9C8C, "c", "h02:it says no")
             person("lucas", 960, 850, 220, P("h02"), "oh" if G.t > at("h02:it says no") else "calm"); hand("it's the right one!", 1110, 870, 80, RED, a=P("h02:it says no+0.5", .7))
         if s < 1:
             t = 1 - P("h04-0.4", .4)
             with grp(a=t): 
-                p = P("h03"); card(330, 270, 520, 520, "w", p, 30, hard=RED); G.c.drawRoundRect(rect(333, 273, 514, 120), 28, 28, fill(RED, p)); txt("August", 590, 355, 68, WHITE, "semi", "c", p); head("2021", 590, 600, 190, INK, "c", "h03:since august"); txt("no more passwords here", 590, 720, 38, SOFT, "semi", "c", P("h03:doesn't take")); q = P("h03:you sign in"); arrow(880, 530, 1010, 530, q, DEEP, 10); window(1050, 270, 640, 520, "browser", q); ic("globe", 1370, 480, 140, q, TEAL); chip("Sign in", 1370, 670, 60, "g", P("h03:through the browser")); cx, cy = K((1700.0, 900.0), ("h03:through the browser", (1470.0, 710.0), .9)); ic("mouse-pointer", cx, cy, 84, q, INK)
+                p = P("h03"); card(330, 270, 520, 520, "w", p, 30, hard=RED); G.c.drawRoundRect(rect(333, 273, 514, 120), 28, 28, fill(RED, p)); txt("August", 590, 355, 68, WHITE, "semi", "c", p); txt("?", 590, 640, 170, mix(HAIR, SOFT, .35), "semi", "c", V("h03", "h03:since august")); waiting(1050, 270, 640, 520, V("h03", "h03:you sign in"), size=130); head("2021", 590, 600, 190, INK, "c", "h03:since august"); txt("no more passwords here", 590, 720, 38, SOFT, "semi", "c", P("h03:doesn't take")); q = P("h03:you sign in"); arrow(880, 530, 1010, 530, q, DEEP, 10); window(1050, 270, 640, 520, "browser", q); ic("globe", 1370, 480, 140, q, TEAL); chip("Sign in", 1370, 670, 60, "g", P("h03:through the browser")); cx, cy = K((1700.0, 900.0), ("h03:through the browser", (1470.0, 710.0), .9)); ic("mouse-pointer", cx, cy, 84, q, INK)
             if t < 1:
                 w5 = 1 - P("h05-0.4", .4)
                 with grp(a=w5):
                     for i, (n, l, l2, c) in enumerate((("monitor", "Windows", "the window opens by itself", "h04:on windows"), ("laptop", "Mac and Linux", "one small tool from GitHub", "h04:on a mac"))): x = 130 + 850 * i; p = P(c); card(x, 240, 810, 560, "w", p, 28, hard=[TEAL, INDIGO][i]); disc(n, x + 130, 360, 80, p, "ti"[i]); txt(l, x + 250, 350, 64, INK, "semi", a=p); txt(l2, x + 250, 412, 38, SOFT, "sans", a=p)
+                    waiting(980, 240, 810, 560, V("h04", "h04:on a mac"), r=28, size=130); ghost(1040, 520, 690, 170, V("h04:on a mac", "h04:there's a small"), 20)
                     window(250, 500, 570, 240, "Sign in", P("h04:git opens")); chip("Continue", 535, 655, 46, "g", P("h04:git opens+0.3")); card(1040, 520, 690, 170, "n", P("h04:there's a small"), 20); txt("$", 1080, 625, 60, 0xFF7FD6C6, "monob", a=P("h04:there's a small")); typed("gh auth login", 1140, 625, 60, NTEXT, "monob", "h04:g h auth", 9, hold=4); hand("once, and it remembers you", 960, 930, 84, TEAL, "c", P("h04:you do it once", .9))
                 if w5 < 1:
                     a = 1 - w5; window(460, 220, 1000, 560, "Lucas's project, on the internet", a); [fil(f, 720 + 480 * (i % 2), 380 + 130 * (i // 2), P(at("h05") + .1 * i), 420, h=100, size=40) for i, f in enumerate([".gitignore"] + PY + ["README.md"])]; mark(1460, 220, True, P("h05:it goes through"), 54); spark(1460, 220, "h05:it goes through", 120)
@@ -273,7 +275,7 @@ def s_proof():
 def s_lock():
     e = 1 - P("i08-0.4", .4)
     with grp(a=e):
-        photo(420, 460, 1.35, P("i07"), [KEYF] + PY, "First version", -2); sx = K(720.0, ("i07:cut it out", 560.0, .8)); 
+        waiting(860, 230, 790, 320, V("i07", "i07:somebody may"), size=110); photo(420, 460, 1.35, P("i07"), [KEYF] + PY, "First version", -2); sx = K(720.0, ("i07:cut it out", 560.0, .8)); 
         with grp(sx, 420, r=180): ic("scissors", sx, 420, 160, P("i07:cut it out"), INK)
         txt("cut it out?", 420, 800, 56, SOFT, "semi", "c", P("i07:you could try")); 
         for i in range(3): photo(1000 + 250 * i, 390, .75, P(at("i07:somebody may") + .2 * i), [KEYF] + PY, "", [-4, 2, 5][i])
@@ -283,11 +285,11 @@ def s_lock():
     if e < 1:
         s = 1 - P("i09-0.4", .4)
         with grp(a=s): 
-            head("A lost house key?", 130, 270, 96, INK, cue="i08:treat it"); head("Change the lock.", 130, 390, 96, TEAL, cue="i08:you change"); c1 = P("i08:cancels the old"); disc("house", 1500, 420, 190, P("i08:lost house"), "t"); ic("lock", 1500, 690, 110, P("i08:you change"), TEAL)
+            [ghost(130 + 560 * i, 520, 470, 300, V("i08", c), 24) for i, c in enumerate(("i08:cancels the old", "i08:makes a new"))]; head("A lost house key?", 130, 270, 96, INK, cue="i08:treat it"); head("Change the lock.", 130, 390, 96, TEAL, cue="i08:you change"); c1 = P("i08:cancels the old"); disc("house", 1500, 420, 190, P("i08:lost house"), "t"); ic("lock", 1500, 690, 110, P("i08:you change"), TEAL)
             for i, (l, c, k) in enumerate((("the old key", "i08:cancels the old", False), ("the new key", "i08:makes a new", True))): x = 340 + 560 * i; p = P(c); card(x - 210, 520, 470, 300, "w", p, 24, hard=RED if not k else TEAL); ic("key-round", x - 100, 640, 120, p, RED if not k else TEAL); txt(l, x + 25, 765, 46, INK, "semi", "c", p); mark(x + 130, 640, k, P(at(c) + .5), 48)
             hand("the old one opens nothing now", 620, 930, 80, RED, "c", P("i08:the old one opens", 1.0))
         if s < 1:
-            a = 1 - s; window(130, 220, 700, 330, ".gitignore", P("i09"), dark=True); codeline(".env", 190, 380, 60, P("i09:on the ignore")); term(130, 600, 1000, 290, [("i09:tells git to stop", "git rm --cached .env", "$"), (at("i09:tells git to stop") + 1.1, "rm '.env'", "o")], "terminal: the real one", P("i09:tells git"), 48, 1.6)
+            a = 1 - s; window(130, 220, 700, 330, ".gitignore", P("i09"), dark=True); ghost(130, 600, 1000, 290, V("i09", "i09:tells git"), 18); caret(190, 380, 60, V("i09", "i09:on the ignore")); codeline(".env", 190, 380, 60, P("i09:on the ignore")); term(130, 600, 1000, 290, [("i09:tells git to stop", "git rm --cached .env", "$"), (at("i09:tells git to stop") + 1.1, "rm '.env'", "o")], "terminal: the real one", P("i09:tells git"), 48, 1.6)
             hand("add it to the list", 900, 390, 76, TEAL, a=P("i09:on the ignore", .8)); hand("stop following it", 1190, 760, 76, TEAL, a=P("i09:stop following", .8)); card(900, 440, 890, 110, "y", P("i09:because the list"), 18, hard=GOLD); txt("The list only works for files Git doesn't know yet.", 1345, 507, 35, INK, "semi", "c", P("i09:because the list"))
 
 # ---- j, a team
@@ -302,7 +304,7 @@ def s_team():
     if e < 1:
         y = 430; b = P("j02:you make a branch", 1.0, io); mg = P("j03:goes into the main", .8, io); line(130, y, 1790, y, P("j02", .9), DEEP, 10); [G.c.drawCircle(230 + 210 * i, y, 24 * back(P(at("j02") + .1 * i)), fill(DEEP)) for i in range(4)]; G.c.drawCircle(1070, y, 24 * back(P("j02:and nobody")), fill(DEEP)); G.c.drawCircle(1280, y, 24 * back(P("j03")), fill(DEEP)); txt("the main line", 130, y - 60, 48, DEEP, "semi", a=P("j02"))
         br = skia.Path(); br.moveTo(650, y); br.cubicTo(730, y, 740, 700, 850, 700); br.lineTo(1250, 700); trim(br, b, AMBER, 10); [G.c.drawCircle(880 + 170 * i, 700, 24 * back(P(at("j02:your own line") + .35 * i)), fill(AMBER)) for i in range(3)]; txt("your branch", 860, 790, 48, AMBER, "semi", a=P("j02:your own line")); hand("try anything here", 330, 720, 72, AMBER, "c", V("j02:you can try", "j03", .8))
-        up = skia.Path(); up.moveTo(1250, 700); up.cubicTo(1420, 700, 1430, y, 1540, y); trim(up, mg, AMBER, 10); G.c.drawCircle(1540, y, 32 * back(P("j03:goes into the main+0.6")), fill(TEAL)); spark(1540, y, "j03:goes into the main+0.6", 90); pr = P("j03:open a pull"); card(1330, 560, 460, 340, "w", pr, 24, hard=TEAL); ic("git-pull-request", 1400, 625, 62, pr, TEAL); txt("pull request", 1445, 642, 44, INK, "semi", a=pr); txt("“This is what I", 1370, 725, 36, SOFT, "sans", a=P("j03:this is what")); txt("changed. Please look.”", 1370, 775, 36, SOFT, "sans", a=P("j03:this is what")); person("asha", 1420, 845, 80, P("j03:somebody does"), "glad"); mark(1500, 845, True, P("j03:somebody does+0.4"), 28); txt("looks good", 1545, 857, 36, TEAL, "semi", a=P("j03:somebody does+0.4"))
+        up = skia.Path(); up.moveTo(1250, 700); up.cubicTo(1420, 700, 1430, y, 1540, y); trim(up, mg, AMBER, 10); G.c.drawCircle(1540, y, 32 * back(P("j03:goes into the main+0.6")), fill(TEAL)); spark(1540, y, "j03:goes into the main+0.6", 90); pr = P("j03:open a pull"); card(1330, 560, 460, 340, "w", pr, 24, hard=TEAL); ic("git-pull-request", 1400, 625, 62, pr, TEAL); txt("pull request", 1445, 642, 44, INK, "semi", a=pr); grey(1370, 700, 330, 3, V("j03:open a pull", "j03:this is what"), 54, 20, 2); txt("“This is what I", 1370, 725, 36, SOFT, "sans", a=P("j03:this is what")); txt("changed. Please look.”", 1370, 775, 36, SOFT, "sans", a=P("j03:this is what")); person("asha", 1420, 845, 80, P("j03:somebody does"), "glad"); mark(1500, 845, True, P("j03:somebody does+0.4"), 28); txt("looks good", 1545, 857, 36, TEAL, "semi", a=P("j03:somebody does+0.4"))
         if G.t > at("j04") + .3:          # one round of the whole path: along the main line, down the branch, and back
             q = ((G.t - at("j04") - .3) / 4.2) % 1; pth = skia.Path(); pth.moveTo(230, y); pth.lineTo(650, y); pth.cubicTo(730, y, 740, 700, 850, 700); pth.lineTo(1250, 700); pth.cubicTo(1420, 700, 1430, y, 1540, y); pth.lineTo(1790, y); X_ = along(pth, q); G.c.drawCircle(X_[0], X_[1], 34, stroke(RED, 7, min(1, 8 * q, 8 * (1 - q))))
         hand("your first week, and none of it is new", 700, 960, 74, TEAL, "c", P("j04:in your first", 1.3))
@@ -315,7 +317,7 @@ def s_end():
     e = 1 - P("m03-0.4", .4)
     with grp(a=e):
         for i, (n, s, c) in enumerate((("folder-open", "one folder of yours", "m01:take a folder"), ("clipboard-list", "the ignore list, first", "m01:write the ignore"), ("camera", "three photos, one idea each", "m01:then take three"), ("cloud-upload", "push it", "m01:and push"))): y = 270 + 160 * i; p = P(c); soon(148, y - 62, 760, 124, at("m01") + .8 + .12 * i, at(c) + .1, 62); disc(n, 210, y, 62, p, "taig"[i]); txt(s, 310, y + 19, 56, INK, "semi", a=p)
-        p = P("m02", .7); o = wob(1, 5); card(1330 + o[0], 200 + o[1], 380, 720, "w", p, 54, sw=10, hard=DEEP); txt("your project", 1520 + o[0], 310 + o[1], 46, INK, "semi", "c", P("m02:open the page")); [fil(f, 1520 + o[0], 410 + 110 * i + o[1], P(at("m02:that's your work") + .12 * i), 310, h=86, size=32) for i, f in enumerate(["README.md", "expenses.py", "marks.py"])]; chip("send the link", 1520 + o[0], 830 + o[1], 34, "g", P("m02:you can send"), icon="send")
+        p = P("m02", .7); o = wob(1, 5); card(1330 + o[0], 200 + o[1], 380, 720, "w", p, 54, sw=10, hard=DEEP); [bar(1365 + o[0], 380 + 110 * i + o[1], 310, 60, 1, "d", V("m02", "m02:that's your work"), 14, edge=False) for i in range(3)]; txt("your project", 1520 + o[0], 310 + o[1], 46, INK, "semi", "c", P("m02:open the page")); [fil(f, 1520 + o[0], 410 + 110 * i + o[1], P(at("m02:that's your work") + .12 * i), 310, h=86, size=32) for i, f in enumerate(["README.md", "expenses.py", "marks.py"])]; chip("send the link", 1520 + o[0], 830 + o[1], 34, "g", P("m02:you can send"), icon="send")
     if e < 1:
         a = 1 - e; m4 = P("m04", .5); term(260, 220, 1400, 250, [("m03:git status", "git status", "$")], "terminal", a, 78, 1.4); ic("eye", 1560, 380, 110, a, 0xFF7FD6C6); hand("look one more time", 960, 700, 96, TEAL, "c", V("m03:look one more", "m04", .8)); 
         for i, (s, l, c, k) in enumerate((("one second", "to look", "m04:it takes one", TEAL), ("all evening", "to change the locks", "m04:changing the locks", RED))): x = 260 + 720 * i; p = P(c); o = wob(i, 5); card(x + o[0], 560 + o[1], 680, 330, "w", p, 28, hard=k); head(s, x + 340 + o[0], 720 + o[1], 104, k, "c", c + "+0.2"); txt(l, x + 340 + o[0], 810 + o[1], 50, SOFT, "semi", "c", p)

@@ -38,7 +38,7 @@ def s_open():
     for _ in on("a05"):
         for _ in on("a05", "a06:luckily"): disc("bot", 960, 420, 190, P("a05"), "t"); hand("completely sure", 960, 780, 130, RED, "c", P("a05:completely", .9))
         for _ in on("a06:luckily"):
-            txt("never sent", 960, 320, 84, TEAL, "bold", "c", V("a06:this letter", "a06:there are six")); ic("mail", 960, 500, 240, V("a06:this letter", "a06:there are six"), TEAL); 
+            waiting(800, 380, 320, 240, V("a06:luckily", "a06:this letter"), r=24, size=110); txt("never sent", 960, 320, 84, TEAL, "bold", "c", V("a06:this letter", "a06:there are six")); ic("mail", 960, 500, 240, V("a06:this letter", "a06:there are six"), TEAL); 
             [num(str(i + 1), 335 + 250 * i, 400, "ytaird"[i], P(at("a06:there are six") + .1 * i), 190, 190, 100, r=34) for i in range(6)]; txt("and one little picture", 960, 680, 80, INK, "semi", "c", P("a06:with one little")); hand("more, and not less", 960, 860, 110, TEAL, "c", P("a06:much more", .9))
 def s_actor():
     for _ in on("b01", "b02"): who("priya", "Priya", 340, 460, 260, "b01", "calm", .6); actor(1220, 490, 440, "b01:imagine an actor", "calm", -.3); txt("10 years: “the doctor”", 1220, 880, 66, INK, "semi", "c", P("b01:for ten years"))
@@ -102,7 +102,7 @@ def s_you():
         actor(560, 480, 440, "f03", "calm", .5, ("f03:he'll play", 2)); who("meena", None, 1300, 420, 260, "f03:this patient", "oh", -.5); txt("never met her", 1300, 640, 62, RED, "semi", "c", P("f03:the actor's never")); txt("“I don't know that”", 1300, 780, 62, SOFT, "semi", "c", P("f03:i don't know")); strike("“I don't know that”", 1300, 780, 62, P("f03:i don't know+0.8", .5), al="c"); hand("he plays the scene anyway", 960, 950, 80, RED, "c", P("f03:he'll play", .9))
     for _ in on("f04"): doc(420, 260, 400, 500, P("f04"), "our rules", TEAL, 4); arrow(860, 500, 1120, 500, P("f04:then it can"), TEAL, 10); disc("bot", 1320, 500, 150, P("f04:then it can"), "t"); disc("lock", 990, 380, 62, P("f04:but first"), "r"); head("First: are you allowed to?", 960, 910, 104, RED, "c", "f04:but first")
 def s_decide():
-    for _ in on("g01", "g02"): txt("no update will ever fix these", 960, 330, 80, SOFT, "semi", "c", P("g01:that no update")); one(5, SIX[4][0], SIX[4][1], SIX[4][2], "g01:number five", 560)
+    for _ in on("g01", "g02"): waiting(480, 498, 960, 124, V("g01", "g01:number five"), "5", 62); waiting(480, 668, 960, 124, P("g01"), "6", 62); txt("no update will ever fix these", 960, 330, 80, SOFT, "semi", "c", P("g01:that no update")); one(5, SIX[4][0], SIX[4][1], SIX[4][2], "g01:number five", 560)
     for _ in on("g02", "g05"):
         for _ in on("g02", "g04"):
             tl = .09 * math.sin(G.t * 1.1) * P("g02"); ic("scale", 960, 420, 340, P("g02"), DEEP); who("meena", "22 years here", 420, 380, 240, "g02:should meena", "calm", .5); waiting(1380, 260, 240, 240, V("g02", "g02:the next person"), r=120, size=90); who("desk", "the next person", 1500, 380, 240, "g02:the next person", "calm", -.5); head("What's fair?", 960, 800, 130, INK, "c", "g02:what's fair") if G.t < at("g03") + .05 else None
