@@ -1779,3 +1779,11 @@ The owner removed "See your roles and first month without signing up." It read a
 - **The answers are visible text**, the same words as the FAQPage data. Nothing is written for crawlers only.
 - **Three roadmap links joined the footer** (22 links instead of 19, AQ-3): one link from every page to the pages these searches should reach.
 - **robots.txt blocks `?_rsc=`.** The pages arrive as full HTML, so Google loses nothing. If Search Console's page test ever shows a page missing content, look here first.
+## What Meta hears about a sale (AN-4, 2 January 2027)
+
+The owner wants the traffic campaign to aim at sign-ups and sales, not only visits. The three events were already live; this fills them in.
+
+- **Checkout and purchase carry the amount, the currency and the pass name** ("Pro 30 days"). The currency is the order's own, so a sale in dollars is not reported as rupees.
+- **A purchase carries our order number as Meta's `eventID`.** It was left out before as unneeded. It stops a double count now, and would match a server event if the Conversions API is ever added. It names no one. The privacy page said we never send it, so that line changed. The purposes did not, so nobody is asked again (`WORDS` stays 2).
+- **The gate is unchanged.** In India the Pixel is on at arrival with the notice, so an event can go out before OK is pressed. Waiting for OK would be the stricter rule, and the owner can still choose it.
+- **A free promo pass is not a purchase**, and a payment still being confirmed is not one either. The new browser test found that it was: our server answers 202 while Razorpay is unsure, `fetch` calls that ok, and PostHog, Google and Meta were all told of a sale. Now only a 200 counts.

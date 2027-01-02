@@ -20,11 +20,11 @@ const queue: [AnalyticsEvent, Props | undefined][] = [];
 
 /**
  * Records a product event. Safe to call before PostHog loads (queued) and when analytics is off (dropped).
- * ADS-5: a sign-up or a sale also reaches Google's tag for a visitor who allowed it. `orderId` goes only there.
+ * ADS-5: a sign-up or a sale also reaches Google's tag for a visitor who allowed it. `orderId` goes only to the ad tags.
  */
 export function track(event: AnalyticsEvent, props?: Props, orderId?: string): void {
   adEvent(event, props, orderId);
-  pixelEvent(event, props); // AN-4: only for visitors from our Meta ads who have it on.
+  pixelEvent(event, props, orderId); // AN-4: only for visitors from our Meta ads who have it on.
   if (!analyticsKey()) return;
   if (capture) capture(event, props);
   else if (queue.length < 50) queue.push([event, props]);
