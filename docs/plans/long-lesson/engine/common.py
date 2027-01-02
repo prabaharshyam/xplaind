@@ -183,6 +183,9 @@ def strip(x, y, w, h, show, cue, icon, tone, title, right=None, rcue=None, size=
 def strips(items, show, x=190, y=230, w=1540, h=150, gap=28, **k):
     """items: (cue, icon, tone, words[, right[, its cue]]) under each other."""
     for i, it in enumerate(items): strip(x, y + i * (h + gap), w, h, show, *it, **k)
+def waiting(x, y, w, h, a, t="?", r=20, size=70):
+    """A dashed place with a light mark in it, until the real thing comes. Start it after any big spoken words, or they stay away."""
+    ghost(x, y, w, h, a, r); txt(t, x + w / 2, y + h / 2 + size * .36, size, mix(HAIR, SOFT, .35), "semi", "c", a)
 def caret(x, y, size=48, a=1.0, color=0xFFDCE9E7):
     """A blinking cursor: a dark window that waits."""
     if math.sin(G.t * 6) > -.6: G.c.drawRect(rect(x, y - size * .78, size * .5, size * .95), fill(color, a))
