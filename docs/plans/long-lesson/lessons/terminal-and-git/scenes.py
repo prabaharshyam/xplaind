@@ -54,7 +54,7 @@ def s_open():
 def s_where():
     w = wob(1, 9)
     with grp():
-        head("The file is deleted.", 130, 300, 104, INK, cue="a04:the file"); head("Where is the key?", 130, 440, 124, RED, cue="a04:where is"); bigkey(1500 + w[0], 420 + w[1], 230, P("a04:where is", .8), r=-14 + 5 * math.sin(G.t * 1.3)); guess("a04", 420, 620)
+        head("The file is deleted.", 130, 300, 104, INK, cue="a04:the file"); head("Where is the key?", 130, 440, 124, RED, cue="a04:where is"); waiting(1290, 210, 420, 420, V("a04", "a04:where is"), r=210, size=190); bigkey(1500 + w[0], 420 + w[1], 230, P("a04:where is", .8), r=-14 + 5 * math.sin(G.t * 1.3)); guess("a04", 420, 620)
         for i in range(9): p = P(at("a05:almost every") + .06 * i); x = 210 + 188 * i; person(["asha", "sam", "maria", "divya", "tom", "nina", "leo", "sana", "new"][i], x, 800, 132, p, "glad"); 
         txt("almost every software team in the world uses Git", 960, 955, 50, DEEP, "semi", "c", P("a05:almost every"))
 
@@ -164,7 +164,7 @@ def s_init():
 def s_key():
     e = 1 - P("e05-0.4", .4)
     with grp(a=e):
-        fil("weather.py", 330, 420, P("e04:his weather"), 380, h=120, size=46); waiting(1410, 290, 260, 260, V("e04:his weather", "e04:to ask a"), r=130, size=90); waiting(870, 330, 180, 180, V("e04:his weather", "e04:needs a key"), r=90, size=76); disc("cloud-sun", 1540, 420, 130, P("e04:to ask a"), "t"); txt("weather service", 1540, 620, 48, INK, "semi", "c", P("e04:to ask a")); flow(curve(530, 420, 1400, 420, -.0), P("e04:to ask a", .8), TEAL, 6); k = P("e04:needs a key", .6); w = wob(1, 8); bigkey(960 + w[0], 420 + w[1], 170, k, r=-14); hand("a bit like a password", 960, 640, 76, RED, "c", P("e04:a bit like", .8)); fil(KEYF, 960, 800, P("e04:it's inside"), 340, h=120, size=54); arrow(960, 560, 960, 725, 0) 
+        fil(KEYF, 960, 520, V("e04", "e04:his weather"), 560, h=190, size=90); fil("weather.py", 330, 420, P("e04:his weather"), 380, h=120, size=46); waiting(1410, 290, 260, 260, V("e04:his weather", "e04:to ask a"), r=130, size=90); waiting(870, 330, 180, 180, V("e04:his weather", "e04:needs a key"), r=90, size=76); disc("cloud-sun", 1540, 420, 130, P("e04:to ask a"), "t"); txt("weather service", 1540, 620, 48, INK, "semi", "c", P("e04:to ask a")); flow(curve(530, 420, 1400, 420, -.0), P("e04:to ask a", .8), TEAL, 6); k = P("e04:needs a key", .6); w = wob(1, 8); bigkey(960 + w[0], 420 + w[1], 170, k, r=-14); hand("a bit like a password", 960, 640, 76, RED, "c", P("e04:a bit like", .8)); fil(KEYF, 960, 800, P("e04:it's inside"), 340, h=120, size=54); arrow(960, 560, 960, 725, 0) 
         line(960, 530, 960, 530, 0)
     if e < 1:
         a = 1 - e; card(260, 200, 700, 150, "n", a, 24); caret(330, 300, 78, a * (1 - P("e05:type git", .2))); ghost(260, 640, 1400, 210, V("e05", "e05:the dot means"), 14); hand("what the guides say", 1040, 300, 76, SOFT, a=V("e05:a lot of guides", "e05:the dot means", .8)); typed("git add", 330, 300, 78, NTEXT, "monob", "e05:type git", 16, hold=0); dp = P("e05:dot"); z = 1 + .5 * pulse("e05:dot", .8) + 1.2 * V("e07:it's just one", None, .7)
