@@ -1770,6 +1770,15 @@ The owner removed "See your roles and first month without signing up." It read a
 - **Turning off does not empty Meta's list.** Our site stops sending at once, but Meta keeps a visitor in the audience until the period ends. The privacy page says so.
 - **Unchanged:** who the Pixel loads for, the 7 days, and Meta's 90-day cookies. So only people who came from a paid Meta ad can be shown ads again.
 
+## Ranking for AI roadmap searches (SE-22, 31 December 2026)
+
+- **One page for each search.** The existing page was made better wherever there was one. The only new page is "Top AI roles", because nothing on the site answered it. A separate "how to transition into AI" guide would have competed with `/switch`.
+- **"AI learning online" stays with the home page and no longer with `/paths`.** Both titles led with "Learn AI Online". `/paths` now leads with "AI Roadmap 2027".
+- **The owner's home headline is untouched**, and so is the headline on `/switch`; only its search title changed.
+- **Demand is Google Trends, shown as an index.** There is no Google Ads account, so there are no monthly counts, and none are guessed.
+- **The answers are visible text**, the same words as the FAQPage data. Nothing is written for crawlers only.
+- **Three roadmap links joined the footer** (22 links instead of 19, AQ-3): one link from every page to the pages these searches should reach.
+- **robots.txt blocks `?_rsc=`.** The pages arrive as full HTML, so Google loses nothing. If Search Console's page test ever shows a page missing content, look here first.
 ## What Meta hears about a sale (AN-4, 2 January 2027)
 
 The owner wants the traffic campaign to aim at sign-ups and sales, not only visits. The three events were already live; this fills them in.

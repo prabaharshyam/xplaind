@@ -11,7 +11,7 @@ import { REGION_SCRIPT, RegionSwitch } from "./region-switch";
 
 export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description. GL-1: the US, the UK and India.
-  title: ["AI Engineer Salary 2026: AI Jobs and Salaries in the US, UK and India", "AI Job Salaries by Role: US, UK and India"],
+  title: ["AI Engineer Salary in India, the US and UK: Pay by AI Role", "AI Job Salaries by Role: US, UK and India"],
   description:
     `What ${getPaths().length} AI roles pay by experience in the US, the UK and India, the skills AI job posts ask for, and live openings. Salary figures show the date we checked them.`,
   path: "/jobs",
@@ -66,7 +66,15 @@ export default function JobsPage() {
         icon="target"
         eyebrow="Jobs and salaries"
         title="AI jobs and salaries"
-        lead="What AI roles pay, by level."
+        lead={
+          <p>
+            What AI roles pay, by level. New to these titles?{" "}
+            <Link href="/blog/top-ai-roles" className="underline decoration-brand-300 underline-offset-4">
+              Compare the top AI roles
+            </Link>
+            .
+          </p>
+        }
       />
 
       <div className="mx-auto w-full max-w-page px-4 pt-6 pb-16 md:px-6 md:pb-24">

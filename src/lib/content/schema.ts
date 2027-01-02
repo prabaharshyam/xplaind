@@ -731,6 +731,20 @@ export const JobTry = z
 export type JobTry = z.infer<typeof JobTry>;
 
 /**
+ * SE-22 (2026-12-31, owner: "I want our app to show up on top of the search engines and answer engines"): what someone who
+ * searched for the role asks first, answered on its roadmap in text a search or AI answer can quote. Facts name their source.
+ */
+export const RoleAnswers = z.strictObject({
+  /** The roadmap in two or three sentences: what the role is, the order to learn it in. */
+  short: Text.max(460),
+  faq: z.array(z.strictObject({ q: Text.max(110), a: Text.max(640) })).min(2).max(6),
+  sources: z.array(z.strictObject({ name: Text, url: HttpsUrl })).default([]),
+  /** The day the facts and sources were read. */
+  checked: IsoDate,
+});
+export type RoleAnswers = z.infer<typeof RoleAnswers>;
+
+/**
  * A path (the PRD calls it a goal): an ordered route through the shared lesson
  * library. placement "ladder" means the level test can skip lessons below the
  * learner's level; "none" means everyone starts at the first stage.
@@ -754,6 +768,8 @@ export const Goal = z.strictObject({
   after: Slug.optional(),
   /** HD-14: "Try the job" on the role's page. */
   try: JobTry.optional(),
+  /** SE-22: the role's questions from search, answered on its roadmap. */
+  answers: RoleAnswers.optional(),
   stages: z.array(PathStage).min(1),
   /** IQ-8: the role's Top 25 interview questions, in the order to study them. */
   top_interview: z.array(Slug).default([]),

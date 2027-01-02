@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { CopyCode } from "@/components/copy-code";
+import { RoleTable } from "@/components/role-table";
 import remarkGfm from "remark-gfm";
 import { JsonLd } from "@/components/json-ld";
 import { card, muted, textLink } from "@/components/ui";
@@ -104,6 +105,7 @@ export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">
             source={post.body}
             options={{ mdxOptions: { remarkPlugins: [remarkGfm] } }}
             components={{
+              RoleTable,
               pre: (props: React.ComponentProps<"pre">) => (
                 <CopyCode>
                   <pre tabIndex={0} {...props} className={`${props.className ?? ""} pr-16`} />

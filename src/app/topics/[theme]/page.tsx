@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { inSentence, pageMeta, titleCase } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/json-ld";
 import { LessonCard } from "@/components/lesson-card";
 import { PageHero } from "@/components/page-hero";
+import { SearchAnswer } from "@/components/search-answer";
 import { textLink } from "@/components/ui";
 import { BookCard } from "@/components/book-card";
-import { getContent, getPaths, getStops } from "@/lib/content";
+import { getContent, getPaths, getSearchAnswer, getStops } from "@/lib/content";
+import { faqPage } from "@/lib/content/structured";
 import { booksForTheme } from "@/lib/roadmap/books-order";
 import { getInterviewViews } from "@/lib/content/interview";
 import { LEVEL_IDS } from "@/lib/levels";
@@ -26,6 +29,13 @@ export async function generateMetadata({ params }: PageProps<"/topics/[theme]">)
   if (!THEMES.some((t) => t.id === id)) return {};
   const t = themeOf(id);
   const lessons = lessonsOf(id);
+  // SE-22: "ai basic", "ai basics for beginners", "what is ai": this page answers them, so its title says so.
+  if (id === "ai-basics")
+    return pageMeta({
+      title: "AI Basics for Beginners: What AI Is, in Simple Words",
+      description: `AI basics in simple words: what AI is, how it works, machine learning and generative AI explained, and ${lessons.length} short lessons to start with. No coding needed.`,
+      path: `/topics/${id}`,
+    });
   // SE-8: "<topic> tutorial for beginners", "learn <topic> free".
   return pageMeta({
     title: [`${titleCase(t.label)} Tutorial for Beginners: ${lessons.length} Lessons`, `${titleCase(t.label)} Tutorial: ${lessons.length} Lessons`, `Learn ${titleCase(t.label)}`, titleCase(t.label)],
@@ -43,6 +53,7 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
   const ids = new Set(lessons.map((l) => l.id));
   const paths = getPaths().filter((p) => p.stages.some((st) => st.lessons.some((l) => ids.has(l))));
   const questions = getInterviewViews().filter((q) => ids.has(q.stop.id)).slice(0, 8);
+  const answer = id === "ai-basics" ? getSearchAnswer("ai-basics") : null;
   const hours = lessons.reduce((n, l) => n + l.hours, 0);
   // BK-4: the best books for this topic (ED-2: by the editor's score, never by commission).
   const books = booksForTheme(getContent().books.map((b) => b.data), id, 4);
@@ -54,7 +65,7 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
         seed={`topic-${t.id}`}
         eyebrow="Topic roadmap"
         title={t.label}
-        lead={`${lessons.length} lessons, about ${hours} hours in all with the courses and practice, from the basics to advanced. Start with the first, or jump to what you need.`}
+        lead={answer?.short ?? `${lessons.length} lessons, about ${hours} hours in all with the courses and practice, from the basics to advanced. Start with the first, or jump to what you need.`}
         crumbs={[{ href: "/library/topics", label: "Library" }]}
       />
       <div className="mx-auto max-w-page px-4 py-10 md:px-6">
@@ -66,6 +77,13 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
             </li>
           ))}
         </ol>
+
+        {answer && (
+          <>
+            <JsonLd data={faqPage(answer.faq)} />
+            <SearchAnswer a={answer} short={false} className="mt-14" />
+          </>
+        )}
 
         {paths.length > 0 && (
           <section aria-labelledby="on-roadmaps" className="mt-12">
@@ -87,7 +105,7 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
         {questions.length > 0 && (
           <section aria-labelledby="questions" className="mt-12">
             <h2 id="questions" className="text-2xl font-semibold">
-              Interview questions on {t.label.toLowerCase()}
+              Interview questions on {inSentence(t.label)}
             </h2>
             <ul className="mt-4 flex flex-col gap-2">
               {questions.map((q) => (
@@ -104,7 +122,7 @@ export default async function TopicPage({ params }: PageProps<"/topics/[theme]">
         {books.length > 0 && (
           <section aria-labelledby="books" className="mt-12">
             <h2 id="books" className="text-2xl font-semibold">
-              Books on {t.label.toLowerCase()}
+              Books on {inSentence(t.label)}
             </h2>
             <ul className="mt-4 flex flex-col gap-3">
               {books.map((b) => (

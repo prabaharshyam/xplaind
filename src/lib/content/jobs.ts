@@ -31,3 +31,28 @@ export function jobLinks(search: string, region: JobRegion = "in"): { name: stri
   const indeed = region === "uk" ? "https://uk.indeed.com/jobs" : "https://www.indeed.com/jobs";
   return [{ name: "Indeed", href: `${indeed}?q=${q}` }, linkedin];
 }
+
+const checkedOn = (iso: string) => new Date(`${iso}T00:00:00+05:30`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/**
+ * SE-22: what a role pays in one short answer, for its roadmap: the first and last experience band in each country we have
+ * a source for, always with the day we checked it (RM-6). Null when the role has no figures.
+ */
+export function payAnswer(pathId: string, jobs = getJobs()): string | null {
+  const role = jobs.roles.find((r) => r.path === pathId);
+  if (!role) return null;
+  type Band = (typeof role.bands)[number];
+  const span = (bands: Band[], say: (b: Band) => string) => {
+    const [first, last] = [bands[0], bands.at(-1)!];
+    return `${say(first)} with ${first.years} of experience and ${say(last)} with ${last.years}`;
+  };
+  const on = checkedOn(jobs.global.checked);
+  return [
+    `In India, typical pay is about ${span(role.bands, (b) => `₹${b.min} to ₹${b.max} lakh a year`)} (checked ${checkedOn(role.checked ?? jobs.checked)}).`,
+    role.us && `In the US, base pay is about ${span(role.us, (b) => `$${b.min},000 to $${b.max},000`)} (checked ${on}).`,
+    role.uk && `In the UK, base pay is about ${span(role.uk, (b) => `£${b.min},000 to £${b.max},000`)} (checked ${on}).`,
+    "These are guides, not offers.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

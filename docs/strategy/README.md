@@ -10,6 +10,7 @@ Business and marketing notes for Xplaind, kept here so any Claude Code session c
 | [product-summary.md](product-summary.md) | What the product is, what earns money, and the marketing gaps | 12 Dec 2026 | Read of this repo at commit 23a9546 |
 | [competitor-teardown.md](competitor-teardown.md) | Nine competitors one by one, a side-by-side table and 12 ranked upgrades | 12 Dec 2026 | Public pages; copy of the Claude Doc "Xplaind competitor teardown" |
 | [content-audit-2026-12.md](content-audit-2026-12.md) | The content audit: strategy, before and after copy, search terms by page, scores and what is recommended but not done | 29 Dec 2026 | Crawl of the site, code and public pages |
+| [search-plan.md](search-plan.md) | Ranking for AI roadmap searches: where we stood, one page per search, the links plan with drafts, and how to track it | 31 Dec 2026 | Search Console, Google Trends, Google India's first page |
 | [launch-kit.md](launch-kit.md) | Drafts for the owner to record and post: five short videos, four community posts, and the messages to Zaiphr Labs and to learners | 28 Dec 2026 | Site audit P2 |
 
 Add new strategy notes here with a row in this table.

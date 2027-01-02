@@ -99,7 +99,7 @@ export const emptyBundle = (): Bundle => ({
   testimonials: [],
   videoViews: null,
   sampleReport: null,
-  site: { capstones: null, comparisons: null, resumeSample: null, changelog: null },
+  site: { capstones: null, comparisons: null, resumeSample: null, changelog: null, answers: null },
   patterns: [],
   designs: [],
   translations: [],

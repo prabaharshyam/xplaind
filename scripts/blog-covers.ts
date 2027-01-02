@@ -27,6 +27,9 @@ const M: Record<string, string> = {
     ${[[60,500],[260,360],[430,220]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="20" fill="${MID}" stroke="${SEA}" stroke-width="5"/>`).join('')}
     <circle cx="520" cy="100" r="34" fill="${BRASS}"/><circle cx="520" cy="100" r="14" fill="${INK}"/>`,
   steps: [0, 1, 2, 3].map((i) => `<rect x="${70+i*115}" y="${440-i*85}" width="100" height="${85+i*85}" rx="12" fill="${i===3?BRASS:MID}" stroke="${i===3?BRASS:SEA}" stroke-width="4"/>`).join('') + `<circle cx="${70+3*115+50}" cy="${440-3*85-40}" r="16" fill="${PAPER}"/>`,
+  branches: `<path d="M70 310 C 180 310, 200 130, 330 130 M70 310 H 330 M70 310 C 180 310, 200 490, 330 490" ${sw}/>
+    <circle cx="70" cy="310" r="26" fill="${PAPER}"/>
+    ${[130, 310, 490].map((y) => `<rect x="330" y="${y-52}" width="190" height="104" rx="18" fill="${y===310?BRASS:MID}" stroke="${y===310?BRASS:SEA}" stroke-width="4"/><line x1="362" y1="${y-12}" x2="${y===310?486:462}" y2="${y-12}" stroke="${y===310?INK:PAPER}" stroke-width="8" stroke-linecap="round"/><line x1="362" y1="${y+16}" x2="${y===310?450:436}" y2="${y+16}" stroke="${y===310?INK:SEA}" stroke-width="6" stroke-linecap="round"/>`).join('')}`,
   flow: `<rect x="60" y="140" width="170" height="110" rx="18" fill="${MID}" ${sw}/><rect x="60" y="370" width="170" height="110" rx="18" fill="${MID}" ${sw}/>
     <rect x="330" y="255" width="170" height="110" rx="18" fill="${MID}" ${sw}/>
     <path d="M230 195 C 290 195, 270 300, 330 300" ${sw}/><path d="M230 425 C 290 425, 270 320, 330 320" ${sw}/>
@@ -42,6 +45,7 @@ const POSTS: [slug: string, line1: string, line2: string, drawing: string][] = [
   ['how-to-become-an-ai-engineer-in-india', 'Fresher to', 'AI engineer.', 'path'],
   ['how-to-learn-ai', 'Learn AI,', 'in the right order.', 'steps'],
   ['learn-ai-without-coding', 'AI at work,', 'without code.', 'flow'],
+  ['top-ai-roles', 'Top AI roles.', 'Find your fit.', 'branches'],
   ['youtube-channels-to-learn-ai', 'AI channels', 'worth your time.', 'videos'],
 ];
 const font = path.join(ROOT, '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2');

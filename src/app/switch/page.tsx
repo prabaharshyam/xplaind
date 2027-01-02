@@ -4,16 +4,20 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
 import { Figure, pad } from "@/components/notebook";
-import { getPaths, getSwitches } from "@/lib/content";
+import { JsonLd } from "@/components/json-ld";
+import { SearchAnswer } from "@/components/search-answer";
+import { getPaths, getSearchAnswer, getSwitches } from "@/lib/content";
 import { switchTimes } from "@/lib/content/paths";
+import { faqPage } from "@/lib/content/structured";
 import { CODING_LABEL } from "@/lib/paths";
 import { SWITCH_HOURS } from "@/lib/switch";
 import { THEMES, type IconName } from "@/lib/themes";
 
 export const metadata: Metadata = pageMeta({
-  title: ["Switch to AI From Any Job: See the Roles That Fit You", "Switch to AI From Any Job"],
+  // SE-22: "how to transition into AI" is how people ask it.
+  title: ["How to Transition Into AI From Any Job (2027 Guide)", "How to Transition Into AI From Any Job"],
   description:
-    "Pick the work you do today and see which AI roles fit you, what you already know, what to learn first and how long it takes alongside your job or studies.",
+    "How to transition into AI from the work you do today: the roles that fit you, what you can skip, what to learn first and how long it takes next to a job.",
   path: "/switch",
 });
 
@@ -41,6 +45,7 @@ const STEPS = [
  */
 export default function SwitchPage() {
   const paths = getPaths();
+  const answer = getSearchAnswer("switch");
   const fields = getSwitches().map((w) => {
     const best = paths.find((p) => p.id === w.roles[0]?.path);
     const theme = THEMES.find((t) => t.id === (best?.theme ?? "llm"));
@@ -148,6 +153,13 @@ export default function SwitchPage() {
           ))}
         </div>
       </section>
+
+      {answer && (
+        <>
+          <JsonLd data={faqPage(answer.faq)} />
+          <SearchAnswer a={answer} className="mt-16 max-md:order-5 md:mt-24" />
+        </>
+      )}
     </main>
   );
 }

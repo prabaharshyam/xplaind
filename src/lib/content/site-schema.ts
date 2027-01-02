@@ -53,10 +53,26 @@ export const Changelog = z.strictObject({
 });
 export type Changelog = z.infer<typeof Changelog>;
 
-export type SiteContent = { capstones: Capstones | null; comparisons: z.infer<typeof Comparisons> | null; resumeSample: ResumeSample | null; changelog: Changelog | null };
+/** SE-22: the short answer, steps and questions for a page people reach from a search. Every fact about someone else names its source. */
+export const SearchAnswer = z.strictObject({
+  title: Text.max(60),
+  short: Text.max(420),
+  terms: z.array(z.strictObject({ term: Text.max(40), meaning: Text.max(120), example: Text.max(90) })),
+  steps_title: Text.max(60).optional(),
+  steps: z.array(z.strictObject({ title: Text.max(60), text: Text.max(240) })).min(3).max(8),
+  faq: z.array(z.strictObject({ q: Text.max(110), a: Text.max(520) })).min(3).max(8),
+  links: z.array(z.strictObject({ href: z.string().regex(/^\/[a-z0-9/-]*$/, "a page on this site"), label: Text.max(50) })).max(6),
+  checked: Day,
+});
+export type SearchAnswer = z.infer<typeof SearchAnswer>;
+export const SearchAnswers = z.strictObject({ ...review, pages: z.strictObject({ "ai-basics": SearchAnswer, switch: SearchAnswer }) });
+export type SearchAnswers = z.infer<typeof SearchAnswers>;
+
+export type SiteContent = { capstones: Capstones | null; comparisons: z.infer<typeof Comparisons> | null; resumeSample: ResumeSample | null; changelog: Changelog | null; answers: SearchAnswers | null };
 export const SITE_FILES = {
   capstones: { file: "site/capstones.yaml", schema: Capstones },
   comparisons: { file: "site/compare.yaml", schema: Comparisons },
   resumeSample: { file: "site/resume-sample.yaml", schema: ResumeSample },
   changelog: { file: "site/changelog.yaml", schema: Changelog },
+  answers: { file: "site/answers.yaml", schema: SearchAnswers },
 } as const;

@@ -7,7 +7,7 @@ import { pad } from "@/components/notebook";
 import { pressItem } from "@/components/ui";
 
 // FT-2 (2026-11-27, owner: the footer holds the site's information with a great design). AQ-3 (2026-12-19, owner:
-// "Yes, build AQ-3"): four written-out columns of about 19 links, not one per menu group plus extras (about 35). The pages
+// "Yes, build AQ-3"): four written-out columns of about 22 links, not one per menu group plus extras (about 35). The pages
 // that left (practice cards, the daily drill, videos, glossary, courses, books, colleges, the AI Studio tools and more)
 // stay live and are listed on /explore, in search and in the sitemap. On phones each column folds into a row (FT-1).
 type FooterLink = { href: string; label: string };
@@ -18,6 +18,10 @@ export const FOOTER_COLUMNS: Col[] = [
     links: [
       { href: "/switch", label: "Switch to AI" },
       { href: "/paths", label: "All roadmaps" },
+      // SE-22: the three roadmaps people search for most, one link from every page.
+      { href: "/roadmap/ai-engineer", label: "AI Engineer roadmap" },
+      { href: "/roadmap/forward-deployed-engineer", label: "FDE roadmap" },
+      { href: "/roadmap/genai-engineer", label: "Gen AI roadmap" },
       { href: "/library", label: "Library" },
       { href: "/xplorables", label: "Xplorables" },
       { href: "/projects", label: "Projects" },

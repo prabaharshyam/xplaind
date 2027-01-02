@@ -465,7 +465,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   }
 
   // ---- capstones and comparisons (CP-1, CP-3) ---------------------------------
-  const { capstones, comparisons, resumeSample } = bundle.site;
+  const { capstones, comparisons, resumeSample, answers } = bundle.site;
   if (capstones) {
     const file = SITE_FILES.capstones.file;
     const known = new Set(bundle.projects.map((p) => p.data.id));
@@ -487,6 +487,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (!isHumanName(comparisons.reviewed_by)) gap(file, "no person has reviewed the comparisons yet", "ED-4");
   }
   if (resumeSample && !isHumanName(resumeSample.reviewed_by)) gap(SITE_FILES.resumeSample.file, "no person has reviewed the sample resume yet", "ED-4");
+  if (answers && !isHumanName(answers.reviewed_by)) gap(SITE_FILES.answers.file, "no person has reviewed the search answers yet", "ED-4");
 
   // ---- expert tier and its practice (EX-1 to EX-3) ---------------------------
   const drillIds = new Set(bundle.drills.map((d) => d.data.id));
@@ -622,7 +623,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (daysBetween(opts.today, b.published_on) > 0) error(file, `published_on ${b.published_on} is in the future`);
     for (const id of b.related_paths) if (!goalIds.has(id)) error(file, `related path "${id}" does not exist`);
     for (const id of b.related_lessons) if (!stopById.has(id)) error(file, `related lesson "${id}" does not exist`);
-    if (/[{<]/.test(b.body.replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, ""))) {
+    // SE-22: <RoleTable /> on a line of its own is the one component a guide may use.
+    if (/[{<]/.test(b.body.replace(/^<RoleTable \/>$/m, "").replace(/```[\s\S]*?```/g, "").replace(/`[^`]*`/g, ""))) {
       error(file, "use no { or < outside code; MDX reads them as code");
     }
     if (!isHumanName(b.reviewed_by)) gap(file, `reviewed_by "${b.reviewed_by}" is not a person; a human must review this article`, "ED-9");
