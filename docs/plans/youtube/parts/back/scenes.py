@@ -35,12 +35,18 @@ def further():
     t = "o03:explained"; k = P(t, .6); marker(700, 88, 520, 76, k); head("Ready to go further?", 960, 150, 84, INK, "c", "o03", a=1 - P(t + "-0.15", .25)); head("xplaind.app", 960, 152, 100, DEEP, "c", t)
     for i, f in enumerate((("Roadmaps", "t", d_road), ("Interview Q&As", "i", d_qa), ("Projects", "a", d_proj), ("Papers", "i", d_paper), ("AI mock interview", "t", d_call), ("Your interview report", "a", d_rep))): feature(i, *f)
 def bye():
-    a = P("o04-0.35", .6); head("See you in the next one", 960, 190, 112, INK, "c", "o04"); x, y, w, h = 130, 300, 960, 540; card(x, y, w, h, "w", a, 26, hard=DEEP); txt("Watch next", x + 60, y + 90, 40, TEAL, "semi", a=a); N = I.NEXT; ws = N.split(); rows = [""]
-    for s in ws:
-        if tw(rows[-1] + " " + s, 92, "head") > w - 130: rows.append("")
-        rows[-1] = (rows[-1] + " " + s).strip()
-    for i, s in enumerate(rows): txt(s, x + 60, y + 215 + 100 * i, 92, INK, "head", a=a)
-    under(x + 62, y + 250 + 100 * (len(rows) - 1), 330, P("o04+0.5", .6), GOLD, 12); logo(x + 60, y + h - 86, 34, a); q = P("o04+0.6", .5); disc("play", x + w - 130, y + h - 130, 74, q, "g")
+    a = P("o04-0.35", .6); head("See you in the next one", 960, 190, 112, INK, "c", "o04"); x, y, w, h = 130, 300, 960, 540; card(x, y, w, h, "w", a, 26, hard=DEEP); txt("Watch next", x + 60, y + 90, 40, TEAL, "semi", a=a); N = I.NEXT
+    def wrap(size):
+        rows = [""]
+        for s in N.split():
+            if tw(rows[-1] + " " + s, size, "head") > w - 130: rows.append("")
+            rows[-1] = (rows[-1] + " " + s).strip()
+        return rows
+    rows, size, y0, dy = wrap(92), 92, 215, 100
+    if len(rows) > 2: rows, size, y0, dy = wrap(80), 80, 185, 86          # a long title: smaller, so its line stays clear of the logo
+    if size == 80 and len(rows) == 2: y0 = 205
+    for i, s in enumerate(rows): txt(s, x + 60, y + y0 + dy * i, size, INK, "head", a=a)
+    under(x + 62, y + y0 + 35 + dy * (len(rows) - 1), 330, P("o04+0.5", .6), GOLD, 12); logo(x + 60, y + h - 86, 34, a); q = P("o04+0.6", .5); disc("play", x + w - 130, y + h - 130, 74, q, "g")
     me(1455, 500, 180, P("o04-0.1", .6)); txt("Subscribe to master AI", 1455, 775, 50, INK, "head", "c", P("o04+0.3")); txt("and move into an AI role", 1455, 832, 42, SOFT, "sans", "c", P("o04+0.45"))
     txt("xplaind.app", 960, 965, 76, DEEP, "head", "c", P("o04+0.8"))
 SCENES = [("o01", ask, "r"), ("o02", more, "r"), ("o03", further, "d"), ("o04", bye, "r")]

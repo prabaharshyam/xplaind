@@ -1769,3 +1769,11 @@ The owner removed "See your roles and first month without signing up." It read a
 - **30 days** is the promise on the privacy page (Meta allows up to 180), so the audience in Ads Manager must be set to 30 days or fewer.
 - **Turning off does not empty Meta's list.** Our site stops sending at once, but Meta keeps a visitor in the audience until the period ends. The privacy page says so.
 - **Unchanged:** who the Pixel loads for, the 7 days, and Meta's 90-day cookies. So only people who came from a paid Meta ad can be shown ads again.
+
+## YouTube versions of the basics videos (VID-5, 2 January 2027)
+
+- **Two sets.** YouTube gets 4K with intro, lesson and outro. The app gets 1080p with only the title card (VID-4). The owner set this the same day, after first saying 1080p.
+- **4K is drawn again, not enlarged.** The drawings are vectors, so every line is sharp. The one soft part is the owner's photo, which is 640 by 800 pixels.
+- **Sound and timing come from one place.** The 1080p join is made first, and the 4K film takes its sound, captions and chapters from it, so the two can't differ. `make4k.sh` stops when the recordings don't give a film of the same length: once they didn't, and the pictures ran ahead of the voice.
+- **Drawing time, not money.** About 20 to 25 minutes a film on four cores, no paid service.
+- **Subscribe card:** the place is picked where that corner stays emptiest near the middle, then looked at by eye.

@@ -26,4 +26,4 @@ for i, (d, ws) in enumerate(lines):
     if k < len(W): gap, cut = quiet(w[-1]["start"] + .1, W[k]["end"]); print(d, "silence after it", round(gap / sr, 2), "s"); assert gap > .2 * sr; n = cut
     s = np.nonzero(loud[a:n])[0]; A = max(a, a + s[0] - int(.06 * sr)); B = min(n, a + s[-1] + int(.16 * sr)); y = x[A:B].copy(); f = int(.02 * sr); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); sf.write(f"{O}/{d}.flac", y, sr); T = []; last = 0
     for q, t in zip(w, ws): st = max(on(max(q["start"], A / sr)), last) if q["end"] - q["start"] > .25 or not T else q["start"]; st = min(st, q["end"] - .05); last = q["end"]; T.append({"word": t, "start": round(max(st - A / sr, 0), 3), "end": round(min(q["end"], B / sr) - A / sr, 3)})
-    T[-1]["end"] = round((B - A) / sr - .14, 3); json.dump(T, open(f"{O}/{d}.json", "w")); print("  ", round((B - A) / sr, 2), "s", T[0], T[-1])
+    T[0]["start"] = max(T[0]["start"], .05); [w.update(end=max(w["end"], w["start"] + .02)) for w in T]; T[-1]["end"] = round((B - A) / sr - .14, 3); json.dump(T, open(f"{O}/{d}.json", "w")); print("  ", round((B - A) / sr, 2), "s", T[0], T[-1])

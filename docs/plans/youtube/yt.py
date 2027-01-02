@@ -94,7 +94,7 @@ def frame(c, t):
         with grp(0, 0, 1920 * (1 - q), 0): title()
     txt("xplaind.app", 1790, 1040, 26, mix(SOFT, PAPER, .15), "monob", "r", 1, 0)
 def image(t, scale=1.0): s = skia.Surface(int(W * scale), int(H * scale)); c = s.getCanvas(); c.scale(scale, scale); frame(c, t); return s
-def encoder(out): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W * SCALE}x{H * SCALE}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
+def encoder(out): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W * SCALE}x{H * SCALE}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-x264-params", "me=dia:subme=1", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
     "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-threads", "1", out], stdin=subprocess.PIPE)          # the lesson's own settings, so the pieces join without a new encode
 def piece(i, n, d):
     global _Z

@@ -30,7 +30,7 @@ if __name__ == "__main__":
         x, y = film.POS[-1]; open(f"{A[0]}/grid.txt", "w").write(f"{x * .55 % 48},{y * .55 % 48}")
     elif cmd == "piece":
         i, n, d = int(A[0]), int(A[1]), A[2]; end = json.load(open(f"{d}/plan.json"))["end"]; a, b = end * i // n, end * (i + 1) // n; one = drawn(d)
-        p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W * S}x{H * S}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
+        p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W * S}x{H * S}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-x264-params", "me=dia:subme=1", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
             "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-threads", "1", f"{d}/lesson-{i:02d}.part.mp4"], stdin=subprocess.PIPE)
         for f in range(a, b): p.stdin.write(one(f).data)
         p.stdin.close(); assert p.wait() == 0; os.replace(f"{d}/lesson-{i:02d}.part.mp4", f"{d}/lesson-{i:02d}.mp4")
