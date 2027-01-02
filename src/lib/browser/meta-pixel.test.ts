@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ON_SALE_PLAN_IDS } from "@/lib/billing/plans";
 import { allowPixel, arrive, fromMetaAd, metaEvent, metaVisitor, pixelEvent, pixelMode, pixelOn, pixelPage, refusePixel, safeAddress } from "./meta-pixel";
 
 const AD = "?utm_source=instagram&utm_medium=paid&utm_campaign=newyear2027";
@@ -24,10 +25,11 @@ describe("who the Meta Pixel is for (AN-4)", () => {
     for (const [p, q] of [["/library/lessons", "?q=my+name"], ["/pricing/return", ""], ["/settings", ""], ["/auth/callback", ""], ["/u/asha", ""], ["/r/ABC", ""], ["/", "?token=x"]]) expect(safeAddress(p, q)).toBe(false);
   });
 
-  it("sends only the three sales steps, with no plan or learner details", () => {
-    expect(metaEvent("signup")).toEqual(["CompleteRegistration"]);
-    expect(metaEvent("checkout_start", { plan: "pass_year" })).toEqual(["InitiateCheckout"]);
-    expect(metaEvent("purchase", { plan: "pass_year", currency: "INR", value: 2027, email: "a@b.c" })).toEqual(["Purchase", { value: 2027, currency: "INR" }]);
+  it("sends only the three sales steps, and nothing about the learner", () => {
+    expect(metaEvent("signup")).toEqual(["CompleteRegistration", { content_name: "free" }]);
+    expect(metaEvent("checkout_start", { plan: "pass_month", currency: "INR", value: 399 })).toEqual(["InitiateCheckout", { value: 399, currency: "INR", content_name: "Pro 30 days" }]);
+    expect(metaEvent("purchase", { plan: "pass_year", currency: "INR", value: 2027, email: "a@b.c" })).toEqual(["Purchase", { value: 2027, currency: "INR", content_name: "Pro 12 months" }]);
+    for (const plan of ON_SALE_PLAN_IDS) expect(metaEvent("purchase", { plan })![1].content_name).toMatch(/^Pro \d/);
     for (const e of ["quiz_started", "stop_done", "interview_started"]) expect(metaEvent(e)).toBeNull();
   });
 });
@@ -83,6 +85,16 @@ describe("the choice (AN-4)", () => {
     expect(sent()).toHaveLength(2);
     expect(visit("Asia/Kolkata", AD)).toBe("none");
     expect(pixelOn()).toBe(false);
+  });
+
+  it("sends an order once, with its number for Meta to match, even if it is reported again", () => {
+    visit("Asia/Kolkata", AD);
+    const sale = { plan: "pass_month", value: 399, currency: "INR" };
+    pixelEvent("checkout_start", sale, "xp_order_1");
+    for (const id of ["xp_order_1", "xp_order_1", "xp_order_2"]) pixelEvent("purchase", sale, id);
+    const tracked = win.fbq!.queue.filter((q) => q[0] === "track");
+    expect(tracked.map((q) => [q[1], q[3]])).toEqual([["InitiateCheckout", undefined], ["Purchase", { eventID: "xp_order_1" }], ["Purchase", { eventID: "xp_order_2" }]]);
+    expect(pixelOn()).toBe(true); // Remembering the order keeps the choice and its 7 days.
   });
 
   it("in Europe loads and stores nothing before a yes", () => {

@@ -1769,3 +1769,12 @@ The owner removed "See your roles and first month without signing up." It read a
 - **30 days** is the promise on the privacy page (Meta allows up to 180), so the audience in Ads Manager must be set to 30 days or fewer.
 - **Turning off does not empty Meta's list.** Our site stops sending at once, but Meta keeps a visitor in the audience until the period ends. The privacy page says so.
 - **Unchanged:** who the Pixel loads for, the 7 days, and Meta's 90-day cookies. So only people who came from a paid Meta ad can be shown ads again.
+
+## What Meta hears about a sale (AN-4, 2 January 2027)
+
+The owner wants the traffic campaign to aim at sign-ups and sales, not only visits. The three events were already live; this fills them in.
+
+- **Checkout and purchase carry the amount, the currency and the pass name** ("Pro 30 days"). The currency is the order's own, so a sale in dollars is not reported as rupees.
+- **A purchase carries our order number as Meta's `eventID`.** It was left out before as unneeded. It stops a double count now, and would match a server event if the Conversions API is ever added. It names no one. The privacy page said we never send it, so that line changed. The purposes did not, so nobody is asked again (`WORDS` stays 2).
+- **The gate is unchanged.** In India the Pixel is on at arrival with the notice, so an event can go out before OK is pressed. Waiting for OK would be the stricter rule, and the owner can still choose it.
+- **A free promo pass is not a purchase**, and a payment still being confirmed is not one either. The new browser test found that it was: our server answers 202 while Razorpay is unsure, `fetch` calls that ok, and PostHog, Google and Meta were all told of a sale. Now only a 200 counts.

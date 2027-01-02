@@ -196,8 +196,9 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           const v = await fetch("/api/billing/verify-payment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r) }).catch(() => null);
           const body = (await v?.json().catch(() => null)) as { order?: string; error?: string } | null;
           // Verified or still being confirmed: the return page shows the outcome from our records.
-          if (v && (v.ok || v.status === 202)) {
-            if (v.ok) track("purchase", { plan: planId, currency: order.currency, value: order.amount / 100 }, order.receipt); // AN-3
+          if (v?.ok) {
+            // AN-3: only a confirmed payment is a sale. 202, still being confirmed, is "ok" to fetch too.
+            if (v.status === 200) track("purchase", { plan: planId, currency: order.currency, value: order.amount / 100 }, order.receipt);
             rememberPass("pro"); // PAY-23: the next lesson opens behind a placeholder, not the pass card.
             return router.push(`/pricing/return?order_id=${encodeURIComponent(body?.order ?? order.receipt)}`);
           }

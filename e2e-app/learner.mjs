@@ -8,5 +8,5 @@ export const USER = {
   last_sign_in_at: new Date().toISOString(),
   created_at: new Date(Date.now() - 86_400_000).toISOString(),
   app_metadata: { provider: "email", providers: ["email"] },
-  user_metadata: {},
+  user_metadata: { adult_confirmed_at: new Date(Date.now() - 86_400_000).toISOString() },
 };
