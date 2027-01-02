@@ -25,7 +25,7 @@ if cmd == "plan":
         if (z < 215).sum() < 40: end = f + 2; break
     assert end and end < n, "no empty moment found before the end card"
     z = grey(end / FPS)[130:1000].astype(float); x = z.mean(0); y = z.mean(1); gx = min(range(48), key=lambda k: x[k::48].mean()); gy = min(range(48), key=lambda k: y[k::48].mean())
-    gy = (gy + 130) % 48; json.dump({"end": end}, open(f"{D}/plan.json", "w")); open(f"{D}/grid.txt", "w").write(f"{-gx % 48},{(12 - gy) % 48}"); print("subscribe at", round(at, 2), "lesson ends at", round(end / FPS, 2), "of", round(n / FPS, 2), "grid", gx, gy)
+    gy = (gy + 130) % 48; json.dump({"end": end, "film": n}, open(f"{D}/plan.json", "w")); open(f"{D}/grid.txt", "w").write(f"{-gx % 48},{(12 - gy) % 48}"); print("subscribe at", round(at, 2), "lesson ends at", round(end / FPS, 2), "of", round(n / FPS, 2), "grid", gx, gy)
 else:
     out = sys.argv[5]; end = json.load(open(f"{D}/plan.json"))["end"]; m = json.load(open(f"{D}/middle.json")); a, b = round(m["from"] * FPS), round(m["to"] * FPS)
     keys = [round(float(v) * FPS) for v in probe(F, ["-skip_frame", "nokey", "-show_entries", "frame=pts_time"])]; k = max(v for v in keys if v <= end)

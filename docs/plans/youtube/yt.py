@@ -62,14 +62,17 @@ sp.loader.exec_module(L); SC = L.SCENES; TR = .95
 START = [at(s[0]) - (.5 if i else 9) for i, s in enumerate(SC)]; POS = [(0, 0)]
 for s in SC[1:]: x, y = POS[-1]; gx, gy = {"r": (1920, 0), "d": (0, 1152), "u": (0, -1152), "l": (-1920, 0)}[s[2]]; POS.append((x + gx, y + gy))
 LAND = TL.TOTAL          # the camera reaches the lesson's title, or the end screen stays
-_bg = None
+_bg = _Z = _B = None
 def paper(cx, cy):
-    global _bg
+    global _bg, _B
     if _bg is None:
         s = skia.Surface((W + 96) * SCALE, (H + 96) * SCALE); b = s.getCanvas(); b.scale(SCALE, SCALE); b.clear(col(PAPER))
         for x in range(0, W + 96, 48): b.drawRect(rect(x, 0, 1, H + 96), fill(DEEP, .055))
         for y in range(12, H + 96, 48): b.drawRect(rect(0, y, W + 96, 1), fill(DEEP, .055))
         _bg = s.makeImageSnapshot()
+    if _Z is not None:          # a whole film piece: copied in, which is far quicker than drawing it
+        if _B is None: _B = _bg.toarray(colorType=skia.kRGBA_8888_ColorType)
+        q = 48 * SCALE; x, y = q - (-round(cx * SCALE) % q), q - (-round(cy * SCALE) % q); _Z[:] = _B[y:y + H * SCALE, x:x + W * SCALE]; return
     n = G.c.save(); G.c.scale(1 / SCALE, 1 / SCALE); G.c.drawImage(_bg, -round(cx * SCALE) % (48 * SCALE) - 48 * SCALE, -round(cy * SCALE) % (48 * SCALE) - 48 * SCALE); G.c.restoreToCount(n)
 def title():
     """The lesson's title page, exactly as the lesson draws it in its first frame (engine/film.py), so the intro hands over without a jump."""
@@ -94,7 +97,8 @@ def image(t, scale=1.0): s = skia.Surface(int(W * scale), int(H * scale)); c = s
 def encoder(out): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W * SCALE}x{H * SCALE}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-tune", "animation", "-g", str(FPS * 4), "-pix_fmt", "yuv420p",
     "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-threads", "1", out], stdin=subprocess.PIPE)          # the lesson's own settings, so the pieces join without a new encode
 def piece(i, n, d):
-    N = round(TL.TOTAL * FPS); a, b = N * i // n, N * (i + 1) // n; p = encoder(f"{d}/{SIDE}-{i}.mp4"); z = np.zeros((H * SCALE, W * SCALE, 4), np.uint8); s = skia.Surface(z); c = s.getCanvas()
+    global _Z
+    N = round(TL.TOTAL * FPS); a, b = N * i // n, N * (i + 1) // n; p = encoder(f"{d}/{SIDE}-{i}.mp4"); z = _Z = np.zeros((H * SCALE, W * SCALE, 4), np.uint8); s = skia.Surface.MakeRasterDirect(skia.ImageInfo.Make(W * SCALE, H * SCALE, skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType), z, W * SCALE * 4); c = s.getCanvas()
     for f in range(a, b): c.resetMatrix(); c.scale(SCALE, SCALE); frame(c, f / FPS); p.stdin.write(z.data)
     p.stdin.close(); assert p.wait() == 0
 # ---- the Subscribe moment, on top of the lesson

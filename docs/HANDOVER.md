@@ -1147,6 +1147,17 @@ Then: "Also, mention all these in the handover document, every single thing, so 
 
 Also: "so when giving me the final video, give the video with the intro and outro attached with the lesson video." And on thumbnails: "for creating a thumbnail for all these videos, I'll create a separate session in CLaude code so that I can have that dedicatedly for the thumbnails going forward."
 
+### Two sets of every lesson (owner, 2 Jan 2027)
+
+> there are 2 set of videos we're creating. 1. for YT - 4k videos, with intro, lessons, outro 2. for the app - 1080p videos with intro, lessons, outro
+
+and a few minutes later: "sorry the app video 1080p without into and outro - just with the title card as we decided earlier". So:
+
+- **YouTube:** 4K (3840x2160), opening, intro, lesson with the Subscribe card, outro. This section.
+- **The app:** 1080p, the lesson alone, opening on its title card. Those are the films of the long-video task (VID-4), not made here.
+
+This settles the size for all 71 and replaces "1080p for these 11", said earlier the same day. The 1080p join that `make.sh` makes is only a working step: the 4K film takes its sound, timing and captions from it. Don't hand it over.
+
 ### Each YouTube video, start to end
 
 One file per lesson, everything joined and ready to upload, with a captions file that fits the joined video. How it is made: `docs/plans/youtube/README.md`.
@@ -1162,7 +1173,7 @@ With each video: a **title**, and a **description** built on keywords that were 
 
 1. Intro and outro copy. Final since 2 Jan.
 2. Visuals and voice, with What AI is as the sample. Done on 2 Jan.
-3. Every lesson that is already in the owner's voice: 11 more, in 1080p. **We are here.** The owner, 2 Jan: "give the all finished 11+ videos (with intro and outro + cloned voice)", and on the size: "1080p for these 11".
+3. Every lesson that is already in the owner's voice: 11 more, in 4K. **We are here.** The owner, 2 Jan: "give the all finished 11+ videos (with intro and outro + cloned voice)".
 4. The other 59 in batches, as each lesson is finished in the owner's voice: opening recorded and drawn, title, description, Subscribe moment.
 
 ### What it rests on
@@ -1231,8 +1242,9 @@ Checked for the next 11 (2 Jan 2027), what the search box suggests and the title
 ### Still open
 
 - **The sample, What AI is, is made** (2 Jan 2027, 12:50, all in the owner's voice: opening and intro 30.7 s, lesson 11:54 without its own end card, outro 25 s with a 9-second end screen for YouTube's own end cards). The owner then asked for all the finished ones. The file is handed over in the project chat, not kept in this repo.
-- **The 11 now under way** (2 Jan 2027): use-an-assistant, what-is-automation, use-ai-safely, prompting-without-jargon, mapping-a-process, writing-tests, checking-ai-answers, ai-for-writing, and what-ai-cannot-do, web-apis-json, terminal-and-git, whose lesson films were still being made by the long-video task. Openings, titles, descriptions and chapters are in `docs/plans/youtube/lessons/<id>/`. Missing: their recorded opening lines, and the Subscribe moment for the last three.
-- **1080p or 4K for YouTube: 1080p for these 11 (owner, 2 Jan 2027); open for the other 59.** On 2 Jan 2027 they asked "Remake sample in 4K", to compare. `make4k.sh` draws the whole film again at 3840x2160 (nothing is enlarged), with the sound, timing, captions and description of the 1080p film. The site's long videos stay 1080p. What is known: YouTube's Help pages don't name resolution as something that helps a video get recommended; they say 4K uploads get more watch time on TVs. Its upload page suggests 53 to 68 Mbps for 4K at 60 frames a second and 12 Mbps for 1080p, sets no limit, and our flat drawings need far less. The 4K sample is 263 MB against 130 MB and takes about 33 minutes to draw, so all 71 would be about 19 GB to upload and about 39 hours of drawing.
+- **The 11 now under way** (2 Jan 2027): use-an-assistant, what-is-automation, use-ai-safely, prompting-without-jargon, mapping-a-process, writing-tests, checking-ai-answers, ai-for-writing, what-ai-cannot-do, web-apis-json, terminal-and-git. Openings, titles, descriptions and chapters are in `docs/plans/youtube/lessons/<id>/`. The first six openings were recorded on 2 Jan; the other five follow.
+- **Use the recordings the film was made from.** The 4K drawing takes its timing from the lesson's recordings. For use-an-assistant the saved archive holds the raw ones, before the long-video task trimmed them, so the first 4K film ran ahead of its own sound by up to 26 seconds. `make4k.sh` now stops when the recordings don't give a film of the same length. Trim raw ones with that task's own steps (word times, trim and level, short pauses).
+- **4K:** `make4k.sh` draws the whole film again at 3840x2160 (nothing is enlarged), with the sound, timing, captions and description of the 1080p join. What is known: YouTube's Help pages don't name resolution as something that helps a video get recommended; they say 4K uploads get more watch time on TVs. Its upload page suggests 53 to 68 Mbps for 4K at 60 frames a second, sets no limit, and our flat drawings need far less: about 260 MB for a 13-minute film, so about 19 GB for all 71.
 - The photo of the owner is the one part that is not true 4K: the About page's picture is 640 by 800 pixels, and the round crop is 330 pixels wide but shown up to 1,160 wide in 4K. A larger original, given through `YT_PHOTO` and `YT_CROP` and kept out of this repo, fixes it.
 - The intro and outro recordings are the same for every video, so they don't need recording again. Like all voice files, they stay out of this repo.
 - The other 59: opening recordings and drawings, titles, descriptions and a YouTube search check.
