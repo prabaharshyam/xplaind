@@ -98,12 +98,12 @@ def s_traps():
     for _ in on("d08"): [(card(170 + 820 * i, 230, 760, 360, "w", P(c), 28, hard=RED), txt(s, 550 + 820 * i, 380, 84, INK, "semi", "c", P(c)), txt(s2, 550 + 820 * i, 500, 66, RED, "monob", "c", P(c))) for i, (s, s2, c) in enumerate((("one falls out", "4 → 3", "d08:one falls"), ("one gets doubled", "20 → 40", "d08:and one")))]; head("count the rows, before and after", 960, 800, 96, TEAL, "c", "d08:and that's why")
 def s_four():
     for _ in on("e01", "e03"):
-        [waiting(190 + 156 * i, 740, 110, 90, V("e01:the ten", c), "?", 14, 46) for i, c in enumerate(("e01:they waited one", "e01:one day#2", "e01:two", "e01:two+0.35", "e01:two+0.7", "e01:two+1.05", "e01:three", "e01:three+0.4", "e01:four", "e01:and one poor"))]
-        txt("July", 180, 250, 84, INK, "bold", a=P("e01")); cs = ("e01:they waited one", "e01:one day#2", "e01:two", "e01:two+0.35", "e01:two+0.7", "e01:two+1.05", "e01:three", "e01:three+0.4", "e01:four", "e01:and one poor")
+        [waiting(190 + 156 * i, 740, 110, 90, V("e01:the ten", c), "?", 14, 46) for i, c in enumerate(("e01:they waited one", "e01:one day#2", "e01:two", "e01:two#2", "e01:two#3", "e01:two#4", "e01:three", "e01:three#2", "e01:four", "e01:and one poor"))]
+        txt("July", 180, 250, 84, INK, "bold", a=P("e01")); cs = ("e01:they waited one", "e01:one day#2", "e01:two", "e01:two#2", "e01:two#3", "e01:two#4", "e01:three", "e01:three#2", "e01:four", "e01:and one poor")
         for i, d in enumerate(JUL): X = 190 + 156 * i; p = P(cs[i]); vbar(X, 830, 110, 29 * d, p, "r" if d == 20 else "t", 1, 10); txt(str(d), X + 55, 830 - 29 * d - 18, 56, INK, "bold", "c", p); ic("user-round", X + 55, 890, 80, P(at("e01:the ten") + .05 * i), SOFT)
         txt("days waited", 400, 250, 56, SOFT, "semi", a=P("e01")); q = P("e02"); txt("40 days", 930, 400, 110, INK, "bold", "r", P("e02:that's forty")); txt("÷ 10 =", 975, 400, 100, SOFT, "bold", "l", P("e02:divided by")); txt("4", 1390, 405, 150, TEAL, "bold", "c", P("e02:that's four")); mark(1524, 355, True, P("e02:that's right"), 42)
     for _ in on("e03", "e06"):
-        txt("August", 180, 250, 84, INK, "bold", a=P("e03")); cs = ("e03:one", "e03:two", "e03:two+0.35", "e03:two+0.7", "e03:two+1.05", "e03:three")
+        txt("August", 180, 250, 84, INK, "bold", a=P("e03")); cs = ("e03:one", "e03:two", "e03:two#2", "e03:two#3", "e03:two#4", "e03:three")
         for i, d in enumerate(AUG):
             X = 190 + 156 * i
             if d: p = P(cs[i]); vbar(X, 830, 110, 52 * d, p, "t", 1, 10); txt(str(d), X + 55, 830 - 52 * d - 18, 56, INK, "bold", "c", p); ic("user-round", X + 55, 890, 80, P(at("e03") + .05 * i), SOFT)
