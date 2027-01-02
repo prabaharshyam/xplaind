@@ -41,6 +41,7 @@ It costs nothing: no Vercel build, no paid voice, no paid tool.
 ### Checking a finished film
 
 - `python engine/allcues.py` with `FILM_LESSON` set to the lesson folder: every cue is really said.
+- `engine/bare.py`: moments with almost nothing drawn, read from the drawings in about 20 seconds, before a film is made.
 - `engine/measure.sh <lesson>` runs the next two, the loudness and the captions on /tmp/out/<lesson>.mp4.
 - `python engine/finished.py film.mp4 <lesson>`: size, lengths, and the corner address on two frames a second.
 - `python engine/blank.py film.mp4`: moments of almost bare paper, and pictures that hold still for over 4 seconds.
